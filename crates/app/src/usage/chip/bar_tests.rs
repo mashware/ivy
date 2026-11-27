@@ -63,6 +63,7 @@ pub(super) fn codex() -> (Source, Source) {
             },
         }],
         last_failure: None,
+        ..Default::default()
     };
     (Source::Off, Source::Read(reading))
 }

@@ -1178,6 +1178,18 @@ const MODULES: &[(&str, &str)] = &[
         include_str!("../src/usage/chip.rs"),
     ),
     (
+        "app/src/usage/oauth.rs",
+        include_str!("../src/usage/oauth.rs"),
+    ),
+    (
+        "app/src/usage/oauth/feed.rs",
+        include_str!("../src/usage/oauth/feed.rs"),
+    ),
+    (
+        "app/src/usage/oauth/tests.rs",
+        include_str!("../src/usage/oauth/tests.rs"),
+    ),
+    (
         "app/src/usage/chip/bar_tests.rs",
         include_str!("../src/usage/chip/bar_tests.rs"),
     ),

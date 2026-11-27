@@ -104,8 +104,9 @@ where
         Source::Read(reading) => reading,
     };
     let age = now - reading.observed_at;
-    let stale = age > STALE_AFTER;
-    let stale_note = stale.then(|| format!("Stale · no new reading for {}", duration(age)));
+    let stale = reading.stale || age > STALE_AFTER;
+    let stale_note =
+        (age > STALE_AFTER).then(|| format!("Stale · no new reading for {}", duration(age)));
     let body = if reading.windows.is_empty() {
         Body::Message {
             text: "No windows reported yet.".into(),

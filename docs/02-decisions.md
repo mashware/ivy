@@ -12793,3 +12793,53 @@ accepted above.
 - Waking on every Claude frame, as D128 already discarded for the closed view.
 - Pausing the Codex cadence while a narrow window hides the chip: the figure's freshness would
   depend on the window's width.
+
+## D135 — Read allowances with the installed client's sign-in, read-only and opt-in
+
+**Decision.** When a person enables it for a provider, read that provider's subscription
+allowance with the sign-in its official client keeps on disk. This replaces D134's primary
+source and supersedes the credential-access alternative discarded in D128 and D129. D134's
+chip, input behavior, source ordering, stale-state rules, official-client identity checks,
+accepted compatibility risk and scope remain in force. Its deferred AC7 verification remains
+with PR3; this source change does not complete it.
+
+- **The source.** Codex's sign-in is `auth.json` in `CODEX_HOME` or `~/.codex`; the usage
+  endpoint is `https://chatgpt.com/backend-api/wham/usage`, with that account's header.
+  Claude Code's sign-in is `.credentials.json` in `CLAUDE_CONFIG_DIR` or `~/.claude`; the
+  endpoint is `https://api.anthropic.com/api/oauth/usage`. Both hosts are fixed and redirects
+  are refused.
+- **Read-only.** Read the token on a worker thread for one request, use it only in that
+  request's Authorization header, then drop it. Never renew it, write it back, copy it, cache
+  it, log it or quote it in an error. Failures use fixed sentences. An expired token is not
+  sent; an expired or refused token retains the last reading, greyed, with «Sign in again by
+  using Claude» or «… Codex». Renewal belongs to the client.
+- **Consent.** Off by default, with one toggle per provider in AI usage. Each toggle discloses
+  the file read and the destination host. Turning it off drops the read in flight and forgets
+  its observation immediately.
+- **Fallbacks.** With no sign-in on disk, retain D129's official Codex client read and D128's
+  Claude reporting launch as amended by D134. A failure with a sign-in present does not fall
+  back. The Codex fallback keeps the complete stable session/user/workspace tuple, matching
+  response workspace ID and boolean `ordinaryUsageAllowed` witness; D134's accepted
+  cross-release semantic gap remains explicit.
+- **Cadence.** Read again five minutes after the previous read finishes while the chip shows
+  that provider, with at most one read in flight. Opening the summary or AI usage requests a
+  new reading when the last one is older than one minute. Honor a provider's Retry-After.
+  A narrow window retains the cadence and a measured run reads nothing. Claude fallback
+  notifications keep D134's receipt ordering and coalescing of unchanged fresh snapshots.
+
+**Why.** Version churn made the official Codex protocol source depend on each client's release;
+Claude's reporting launch only supplies allowances for sessions started through Ivy. The
+provider sign-in and usage endpoint are the approach already used by CodexBar and Syrtis.
+The adopted constraint is read-only access: stale credentials fail closed and their owner
+renews them. D4 remains in force: the request asks for account usage, never calls a model and
+does not introduce a model API bill. Five minutes balances update frequency and request cost;
+it does not bound how far usage can move between reads.
+
+**Discarded.** Renewing with token write-back, as Syrtis does, can race the client that owns the
+file and sign a person out of a running session. Session logs supply only the last session's
+figures. Requiring one admitted Codex release per version breaks reads on client updates.
+Keeping reads only while AI usage is open leaves the chip stale when it is useful. A shorter
+cadence issues more requests, and timing start to start can overlap slow reads. Waking on every
+Claude frame remains discarded by D128 and D134. Claude Code's macOS keychain access remains
+follow-up #293; this delivery reads the file when present. Cost #301 and preferences #302
+remain separate work.

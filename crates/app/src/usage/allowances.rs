@@ -530,6 +530,7 @@ fn reading_of(
         observed_at: observation.observed_at,
         windows: windows.collect(),
         last_failure: failure.map(|failure| format!("Last read failed: {}", failure_text(failure))),
+        ..Reading::default()
     }
 }
 

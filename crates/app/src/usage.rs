@@ -10,6 +10,7 @@ use usage_core::{DateRange, Granularity, Provider, Service, Snapshot, Status};
 mod allowances;
 mod chip;
 mod codex_controls;
+mod oauth;
 mod paint;
 mod report;
 #[cfg(all(test, unix))]
@@ -86,6 +87,7 @@ pub(crate) struct View {
     /// A measured run starts no background read: its process would be work nobody declared (D13).
     measuring: bool,
     chip: chip::Chip,
+    oauth: oauth::Feeds,
     #[cfg(target_os = "linux")]
     quota: quota_view::QuotaView,
 }
@@ -452,6 +454,7 @@ pub(crate) fn open(window: &mut Window, ctx: &egui::Context) {
     }
     view.focus = ctx.memory(|memory| memory.focused());
     view.open = true;
+    view.oauth.opened();
     #[cfg(target_os = "linux")]
     view.quota.open(ctx);
     view.blocked_frame = Some(ctx.cumulative_frame_nr());
@@ -486,9 +489,13 @@ pub(crate) fn begin_pass(window: &mut Window, ui: &mut egui::Ui) {
     }
     if !view.measuring {
         let started = Instant::now();
-        view.allowances.tick(&ctx, started, true);
+        view.oauth.begin_pass(&ctx, started);
+        // Every enabled agent is on the chip until its items can be chosen (#283, PR 3); a
+        // provider read through its sign-in no longer needs its fallback read (D135).
+        let codex_fallback = view.oauth.codex.source().is_none();
+        view.allowances.tick(&ctx, started, codex_fallback);
         #[cfg(target_os = "linux")]
-        view.quota.chip_frame(true);
+        view.quota.chip_frame(view.oauth.claude.source().is_none());
         chip::begin_pass(view, &ctx);
         window.timed_separately += view.timing.record(report::CHIP, started.elapsed());
     }
@@ -575,6 +582,8 @@ fn show(
                     ui.small("Claude allowance unavailable · This platform has not been verified.");
                     ui.separator();
                     view.allowances.show(ui);
+                    ui.separator();
+                    view.oauth.show(ui);
                     ui.separator();
                     view.body(ui);
                 });

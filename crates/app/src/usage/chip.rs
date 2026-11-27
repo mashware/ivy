@@ -23,11 +23,21 @@ pub(crate) fn fixture_codex_reading(view: &mut super::View) {
 /// land in the frame undeclared (D13).
 pub(super) fn begin_pass(view: &mut super::View, ctx: &egui::Context) {
     let now = chrono::Utc::now().timestamp();
+    if view.chip.popover && !view.chip.was_open {
+        view.oauth.opened();
+    }
+    view.chip.was_open = view.chip.popover;
+    // A provider read through its sign-in is the source; its own client's read is the fallback.
     #[cfg(target_os = "linux")]
-    let claude = view.quota.chip_source();
+    let fallback = view.quota.chip_source();
     #[cfg(not(target_os = "linux"))]
-    let claude = Source::Unsupported;
-    let codex = view.allowances.chip_source(now);
+    let fallback = Source::Unsupported;
+    let claude = view.oauth.claude.source().unwrap_or(fallback);
+    let codex = view
+        .oauth
+        .codex
+        .source()
+        .unwrap_or_else(|| view.allowances.chip_source(now));
     #[cfg(test)]
     let (claude, codex) = view.chip.forced.clone().unwrap_or((claude, codex));
     view.chip.update(ctx, claude, codex, now);
@@ -136,7 +146,7 @@ pub(super) struct Named {
     pub(super) window: Allowance,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Reading {
     /// Seconds since the epoch.
     pub(super) observed_at: i64,
@@ -144,6 +154,10 @@ pub(super) struct Reading {
     pub(super) windows: Vec<Named>,
     /// Why the latest read did not replace this reading, when it did not.
     pub(super) last_failure: Option<String>,
+    /// Shown as stale whatever its age: the sign-in it came from was refused or has expired.
+    pub(super) stale: bool,
+    /// The plan the provider names, when it names one.
+    pub(super) plan: Option<String>,
 }
 
 impl Reading {
@@ -237,7 +251,7 @@ pub(super) fn headline(agent: Agent, source: &Source, now: i64) -> Option<(f64, 
         .window(length)
         .filter(|window| !window.expired)?
         .used?;
-    let tone = if now - reading.observed_at > STALE_AFTER {
+    let tone = if reading.stale || now - reading.observed_at > STALE_AFTER {
         Tone::Stale
     } else {
         tone_of(used)
@@ -342,7 +356,7 @@ where
         Source::Failed(_) => return without("!", Tone::Failed),
         _ => return without("—", Tone::Unavailable),
     };
-    if now - reading.observed_at > STALE_AFTER {
+    if reading.stale || now - reading.observed_at > STALE_AFTER {
         return without("—", Tone::Stale);
     }
     let Some(window) = reading.window(length).filter(|window| !window.expired) else {

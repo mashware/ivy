@@ -47,6 +47,8 @@ pub(crate) struct Chip {
     live: f32,
     measured_for: Option<(bool, bool, u32)>,
     pub(super) popover: bool,
+    /// Whether the summary was open on the last pass, to tell when it opens.
+    pub(super) was_open: bool,
     pub(super) tab: Option<Agent>,
     /// Where the summary fell this frame, for the title bar's pointer claim.
     pub(super) summary: Option<Rect>,

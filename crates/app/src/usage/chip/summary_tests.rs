@@ -191,11 +191,13 @@ fn both() -> (Source, Source) {
             named("Weekly", WEEK, 6.0),
         ],
         last_failure: None,
+        ..Default::default()
     };
     let codex = Reading {
         observed_at: now,
         windows: vec![named("Weekly", WEEK, 85.0)],
         last_failure: None,
+        ..Default::default()
     };
     (Source::Read(claude), Source::Read(codex))
 }

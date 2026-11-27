@@ -466,6 +466,7 @@ fn chip_source(snapshots: &[(u64, Snapshot)], disconnected: bool) -> super::chip
                     .flatten()
                     .collect(),
                     last_failure: None,
+                    ..Reading::default()
                 },
             )),
             _ => None,
