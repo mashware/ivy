@@ -2,19 +2,58 @@ use crate::{Window, theme::Theme};
 use chrono::{Local, NaiveDate, TimeDelta, TimeZone};
 use eframe::egui;
 use std::{
-    io::{self, Write},
     path::PathBuf,
     time::{Duration, Instant},
 };
 use usage_core::{DateRange, Granularity, Provider, Service, Snapshot, Status};
 
 mod allowances;
+mod chip;
 mod codex_controls;
 mod paint;
+mod report;
+#[cfg(all(test, unix))]
+pub(crate) use chip::fixture_codex_reading;
+pub(crate) use chip::{paint as paint_chip, show_summary};
 use paint::paint_summary;
+pub(crate) use report::configure_measurement;
+
+/// The title bar's slot for the allowance chip, in points; zero when there is no chip.
+pub(crate) fn chip_slot(view: &View) -> f32 {
+    view.chip.slot()
+}
+
+pub(crate) fn chip_rect(view: &View, slot: egui::Rect) -> egui::Rect {
+    view.chip.hugged(slot)
+}
+
+/// The chip's summary while it is open, for the title bar's pointer claim.
+pub(crate) fn chip_summary(view: &View) -> Option<egui::Rect> {
+    view.chip.summary()
+}
+
+pub(crate) fn close_summary(view: &mut View) {
+    view.chip.close_summary();
+}
+
+/// Declares what painting the chip and its summary cost, under the chip's own series; the caller
+/// adds the returned cost to the window's set-aside work and takes it out of its own.
+pub(crate) fn declare_chip(view: &mut View, cost: Duration) -> Duration {
+    view.timing.record(report::CHIP, cost)
+}
+use report::{Measurement, Timing};
 
 #[cfg(target_os = "linux")]
 mod quota_broker;
+#[cfg(all(test, windows))]
+mod quota_broker {
+    mod tests {
+        crate::windows_unix_omission!(
+            the_chip_follows_receipt_order_between_launches_in_the_same_second,
+            "unix-only: Claude allowance reporting requires Linux socket peer and process-scope verification"
+        );
+    }
+}
 #[cfg(target_os = "linux")]
 mod quota_setup;
 #[cfg(target_os = "linux")]
@@ -44,6 +83,9 @@ pub(crate) struct View {
     requested_range: Option<DateRange>,
     timing: Timing,
     measured: Option<Measurement>,
+    /// A measured run starts no background read: its process would be work nobody declared (D13).
+    measuring: bool,
+    chip: chip::Chip,
     #[cfg(target_os = "linux")]
     quota: quota_view::QuotaView,
 }
@@ -120,7 +162,6 @@ impl View {
 
     fn close(&mut self, ctx: &egui::Context) {
         self.open = false;
-        self.allowances.close();
         self.confirm_clear = false;
         #[cfg(target_os = "linux")]
         self.quota.close();
@@ -400,41 +441,6 @@ fn status_label(status: Status) -> &'static str {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Measurement {
-    Open,
-    Closed,
-    Allowances,
-}
-
-pub(crate) fn configure_measurement(window: &mut Window, ctx: &egui::Context, measuring: bool) {
-    if !measuring {
-        return;
-    }
-    let mode = match std::env::var("MEASURE_USAGE").ok().as_deref() {
-        Some("open") => Measurement::Open,
-        Some("closed") => Measurement::Closed,
-        Some("allowances") => Measurement::Allowances,
-        _ => return,
-    };
-    let Some(root) = std::env::var_os("MEASURE_USAGE_ROOT").map(PathBuf::from) else {
-        return;
-    };
-    let Some(cache) = std::env::var_os("MEASURE_USAGE_CACHE").map(PathBuf::from) else {
-        return;
-    };
-    let ctx = ctx.clone();
-    let service = Service::new(cache, move || ctx.request_repaint());
-    service.enable(vec![root]);
-    window.usage.service = Some(service);
-    window.usage.measured = Some(mode);
-    window.usage.open = matches!(mode, Measurement::Open | Measurement::Allowances);
-    if matches!(mode, Measurement::Allowances) {
-        window.usage.allowances.prepare_measurement();
-    }
-    request_comparison(&mut window.usage);
-}
-
 pub(crate) fn open(window: &mut Window, ctx: &egui::Context) {
     let view = &mut window.usage;
     let started = Instant::now();
@@ -471,13 +477,21 @@ fn cache_directory() -> Option<PathBuf> {
 
 pub(crate) fn begin_pass(window: &mut Window, ui: &mut egui::Ui) {
     let view = &mut window.usage;
+    let ctx = ui.ctx().clone();
     if view.service.is_some() || view.allowances.polling() {
         let started = Instant::now();
         view.install_snapshot();
-        view.allowances.poll();
+        view.allowances.poll(started);
         window.timed_separately += view.timing.record(0, started.elapsed());
     }
-    let ctx = ui.ctx().clone();
+    if !view.measuring {
+        let started = Instant::now();
+        view.allowances.tick(&ctx, started, true);
+        #[cfg(target_os = "linux")]
+        view.quota.chip_frame(true);
+        chip::begin_pass(view, &ctx);
+        window.timed_separately += view.timing.record(report::CHIP, started.elapsed());
+    }
     if !view.blocks(&ctx) {
         return;
     }
@@ -571,57 +585,6 @@ fn show(
             launch.take();
         }
         view.close(ctx);
-    }
-}
-
-#[derive(Default)]
-struct Timing {
-    pending: [Option<Duration>; 2],
-    series: [crate::measure::Series; 2],
-    totals: [Duration; 2],
-    frames: [usize; 2],
-}
-
-impl Timing {
-    fn record(&mut self, index: usize, cost: Duration) -> Duration {
-        *self.pending[index].get_or_insert_default() += cost;
-        cost
-    }
-}
-
-impl View {
-    pub(crate) fn close_frame(&mut self) {
-        let timing = &mut self.timing;
-        for (index, pending) in timing.pending.iter_mut().enumerate() {
-            if let Some(cost) = pending.take() {
-                timing.series[index].record(cost);
-                timing.totals[index] += cost;
-                timing.frames[index] += 1;
-            }
-        }
-    }
-
-    pub(crate) fn publish(&self, to: &mut dyn Write) -> io::Result<()> {
-        let mode = match self.measured {
-            Some(Measurement::Open) => "open",
-            Some(Measurement::Closed) => "closed",
-            Some(Measurement::Allowances) => "allowances",
-            None => "none",
-        };
-        let tokens = self.snapshot.as_ref().map_or(0, |s| s.totals.tokens);
-        writeln!(to, "usage measurement: {mode}, tokens={tokens}")?;
-        writeln!(
-            to,
-            "allowance fixture windows: {}",
-            self.allowances.measured_windows()
-        )?;
-        for (index, name) in ["Usage snapshot", "Usage paint"].into_iter().enumerate() {
-            let frames = self.timing.frames[index];
-            let total = self.timing.totals[index];
-            writeln!(to, "{name}: frames={frames}, total={total:?}")?;
-            writeln!(to, "{name} series: {}", self.timing.series[index])?;
-        }
-        Ok(())
     }
 }
 

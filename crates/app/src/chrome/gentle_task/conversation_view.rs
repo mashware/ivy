@@ -9,6 +9,8 @@ pub(super) struct HistoryView {
 
 pub(super) fn show(window: &mut Window, ui: &mut egui::Ui) -> bool {
     let ctx = ui.ctx().clone();
+    let summary_captured = window.chrome.summary_held
+        || window.chrome.summary_frame == Some(ctx.cumulative_frame_nr());
     let state = &mut window.chrome.gentle_task;
     state.conversation_rect = None;
     if !window.gentle_enabled
@@ -93,12 +95,15 @@ pub(super) fn show(window: &mut Window, ui: &mut egui::Ui) -> bool {
         });
     let rect = response.as_ref().map(|r| r.response.rect);
     state.conversation_rect = rect;
+    let pointer = ctx.input(|i| i.pointer.interact_pos());
     let over = selector_open
-        || ctx.input(|i| {
-            i.pointer
-                .interact_pos()
-                .is_some_and(|p| rect.is_some_and(|r| r.contains(p)))
-        });
+        || (!summary_captured
+            && pointer.is_some_and(|pos| {
+                response.as_ref().is_some_and(|response| {
+                    response.response.rect.contains(pos)
+                        && ctx.layer_id_at(pos) == Some(response.response.layer_id)
+                })
+            }));
     let released_owned = state.conversation_pointer;
     if ctx.input(|i| i.pointer.any_pressed()) {
         state.conversation_pointer = over;

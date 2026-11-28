@@ -298,6 +298,30 @@ impl QuotaView {
         self.disconnected = false;
     }
 
+    // A pending wake must be acknowledged before another producer change can wake the window.
+    pub(super) fn chip_frame(&self, shown: bool) {
+        if let Some(wake) = &self.wake {
+            let shown = shown && self.enabled.load(Ordering::Acquire);
+            wake.set_chip(shown);
+            if shown {
+                wake.begin_frame();
+            }
+        }
+    }
+
+    /// A timer expiry is not evidence of a newer producer receipt (D134).
+    pub(super) fn chip_source(&self) -> super::chip::Source {
+        if !self.enabled.load(Ordering::Acquire) {
+            return super::chip::Source::Off;
+        }
+        let snapshots: Vec<_> = self
+            .brokers
+            .iter()
+            .map(|(_, broker)| broker.ordered_snapshot())
+            .collect();
+        chip_source(&snapshots, self.disconnected)
+    }
+
     pub(super) fn install(&mut self, name: usize, broker: Arc<Broker>) {
         self.brokers.push((name, broker));
     }
@@ -399,6 +423,84 @@ fn paint_window(ui: &mut egui::Ui, label: &str, state: WindowState) {
     ui.label(format!("{label} · {value}"));
 }
 
+/// The chip's reading from the launches' snapshots.
+fn chip_source(snapshots: &[(u64, Snapshot)], disconnected: bool) -> super::chip::Source {
+    use super::chip::{Allowance, FIVE_HOURS, Named, Reading, Source, WEEK};
+    let named = |name: &str, length: i64, state: WindowState| {
+        let window = match state {
+            WindowState::Absent => return None,
+            WindowState::Expired => Allowance {
+                used: None,
+                resets_at: None,
+                expired: true,
+            },
+            WindowState::Reported(window) => Allowance {
+                used: window.used_percentage,
+                resets_at: window.resets_at,
+                expired: false,
+            },
+        };
+        Some(Named {
+            name: name.into(),
+            length,
+            extra: false,
+            window,
+        })
+    };
+    let latest = snapshots
+        .iter()
+        .filter_map(|(publication, snapshot)| match *snapshot {
+            Snapshot::Observed {
+                received_at,
+                five_hour,
+                seven_day,
+            } => Some((
+                *publication,
+                Reading {
+                    observed_at: received_at,
+                    windows: [
+                        named("5-hour session", FIVE_HOURS, five_hour),
+                        named("Weekly", WEEK, seven_day),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .collect(),
+                    last_failure: None,
+                },
+            )),
+            _ => None,
+        })
+        .max_by_key(|(publication, _)| *publication)
+        .map(|(_, reading)| reading);
+    // An error comes from the launch's statusline or from Ivy's own receiver; the words blame
+    // neither, and a newer error on one launch is not hidden behind another launch's reading.
+    const STOPPED: &str = "Claude reporting stopped with an error.";
+    let errored = snapshots
+        .iter()
+        .any(|(_, snapshot)| *snapshot == Snapshot::ProducerError);
+    let waiting = snapshots
+        .iter()
+        .any(|(_, snapshot)| *snapshot == Snapshot::Waiting);
+    // A launch ended when its snapshot says so, or when AI usage already pruned it.
+    let ended = disconnected
+        || snapshots
+            .iter()
+            .any(|(_, snapshot)| *snapshot == Snapshot::Disconnected);
+    // A reading outranks everything, and a launch still to report outranks a failed or ended one.
+    match latest {
+        Some(mut reading) => {
+            reading.last_failure = errored.then(|| STOPPED.to_owned());
+            Source::Read(reading)
+        }
+        None if waiting || (!errored && !ended) => {
+            Source::Waiting("Reporting on · launch Claude with it from AI usage".into())
+        }
+        None if errored => Source::Failed(STOPPED.into()),
+        // Every launch that could report has ended: there is nothing left to wait for.
+        None => Source::Ended("Start Claude Code with reporting from AI usage.".into()),
+    }
+}
+
 #[cfg(target_os = "linux")]
 pub(super) fn launch_in_window(window: &mut crate::Window, ctx: &egui::Context, launch: Launch) {
     let started = std::time::Instant::now();
@@ -473,6 +575,110 @@ mod tests {
         view.open(&ctx);
         wake.changed();
         assert_eq!(repaints.load(Ordering::Relaxed), 2);
+    }
+
+    /// With AI usage closed, the window's own pass is what lets a launch wake it for the chip:
+    /// a change after that pass repaints, and none does in a measured run.
+    #[test]
+    fn the_window_pass_lets_a_changed_launch_wake_the_closed_view_for_the_chip() {
+        use std::sync::atomic::AtomicUsize;
+        let ctx = egui::Context::default();
+        for measuring in [false, true] {
+            let wakes = Arc::new(AtomicUsize::new(0));
+            let count = Arc::clone(&wakes);
+            let wake = Wake::new(move || {
+                count.fetch_add(1, Ordering::Relaxed);
+            });
+            let broker = Arc::new(Broker::prepare(Arc::clone(&wake)).unwrap());
+            let mut window = crate::tests::window_of_tabs([["sleep 30", "sleep 30"]]);
+            window.usage.measuring = measuring;
+            window
+                .usage
+                .quota
+                .install_fixture(Arc::clone(&broker), Arc::clone(&wake));
+            let mut output = ctx.run_ui(Default::default(), |ui| {
+                crate::usage::begin_pass(&mut window, ui)
+            });
+            output.textures_delta.clear();
+            assert!(!window.usage.open);
+            broker.stop();
+            assert_eq!(
+                wakes.load(Ordering::Relaxed),
+                usize::from(!measuring),
+                "measuring: {measuring}"
+            );
+        }
+    }
+
+    /// Several launches can report; the chip shows the one heard from last, and nothing once the
+    /// reporting is disabled.
+    #[test]
+    fn the_chip_reads_the_most_recently_updated_launch() {
+        use super::super::chip::Source;
+        use panel_control::quota::Window;
+        let wake = Wake::new(|| {});
+        let observed = |received_at, used| Snapshot::Observed {
+            received_at,
+            five_hour: WindowState::Reported(Window {
+                used_percentage: Some(used),
+                resets_at: Some(i64::MAX / 2),
+            }),
+            seven_day: WindowState::Expired,
+        };
+        let mut view = QuotaView::default();
+        assert_eq!(view.chip_source(), Source::Off);
+        let waiting = Arc::new(Broker::prepare(Arc::clone(&wake)).unwrap());
+        view.install_fixture(Arc::clone(&waiting), Arc::clone(&wake));
+        assert!(matches!(view.chip_source(), Source::Waiting(_)));
+        let failing = Arc::new(Broker::prepare(Arc::clone(&wake)).unwrap());
+        failing.observe_for_test(Snapshot::ProducerError);
+        view.install(1, Arc::clone(&failing));
+        assert!(
+            matches!(view.chip_source(), Source::Waiting(_)),
+            "a launch still to report outranks a failed one"
+        );
+        waiting.stop();
+        assert!(
+            matches!(view.chip_source(), Source::Failed(_)),
+            "with no launch left to wait for, the error says so"
+        );
+        for (received_at, used) in [(200, 20.0), (300, 30.0), (100, 10.0)] {
+            let broker = Arc::new(Broker::prepare(Arc::clone(&wake)).unwrap());
+            broker.observe_for_test(observed(received_at, used));
+            view.install(1, broker);
+        }
+        let Source::Read(reading) = view.chip_source() else {
+            panic!("a reading was expected");
+        };
+        assert_eq!(reading.observed_at, 100);
+        assert_eq!(
+            reading.last_failure.as_deref(),
+            Some("Claude reporting stopped with an error."),
+            "another launch's error is not hidden behind this reading"
+        );
+        let five_hour = reading.window(super::super::chip::FIVE_HOURS).unwrap();
+        assert_eq!(five_hour.used, Some(10.0));
+        assert!(reading.window(super::super::chip::WEEK).unwrap().expired);
+        view.disable();
+        assert_eq!(view.chip_source(), Source::Off);
+    }
+
+    /// A launch that ended is said to have ended — before AI usage prunes it, and after —
+    /// rather than read as a launch still to come.
+    #[test]
+    fn a_launch_that_ended_is_not_waiting_even_after_ai_usage_prunes_it() {
+        use super::super::chip::Source;
+        let wake = Wake::new(|| {});
+        let mut view = QuotaView::default();
+        let broker = Arc::new(Broker::prepare(Arc::clone(&wake)).unwrap());
+        view.install_fixture(Arc::clone(&broker), wake);
+        broker.stop();
+        assert!(matches!(view.chip_source(), Source::Ended(_)));
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(Default::default(), |ui| view.paint_snapshots(ui));
+        output.textures_delta.clear();
+        assert!(view.brokers.is_empty(), "AI usage prunes the ended launch");
+        assert!(matches!(view.chip_source(), Source::Ended(_)));
     }
 
     #[test]

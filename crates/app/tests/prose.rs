@@ -903,6 +903,11 @@ const SOURCES: &[(&str, &str, usize)] = &[
         include_str!("../src/chrome/traffic_lights.rs"),
         1,
     ),
+    (
+        "src/chrome/input.rs",
+        include_str!("../src/chrome/input.rs"),
+        1,
+    ),
     ("src/chrome.rs", include_str!("../src/chrome.rs"), 1),
     (
         "src/header/integrated.rs",
@@ -1141,6 +1146,46 @@ const SOURCES: &[(&str, &str, usize)] = &[
     (
         "src/usage/paint.rs",
         include_str!("../src/usage/paint.rs"),
+        1,
+    ),
+    (
+        "src/usage/chip.rs",
+        include_str!("../src/usage/chip.rs"),
+        10,
+    ),
+    (
+        "src/usage/chip/surface.rs",
+        include_str!("../src/usage/chip/surface.rs"),
+        3,
+    ),
+    (
+        "src/usage/chip/bar_tests.rs",
+        include_str!("../src/usage/chip/bar_tests.rs"),
+        2,
+    ),
+    (
+        "src/usage/chip/popover.rs",
+        include_str!("../src/usage/chip/popover.rs"),
+        3,
+    ),
+    (
+        "src/usage/chip/summary.rs",
+        include_str!("../src/usage/chip/summary.rs"),
+        3,
+    ),
+    (
+        "src/usage/chip/tests.rs",
+        include_str!("../src/usage/chip/tests.rs"),
+        3,
+    ),
+    (
+        "src/usage/chip/summary_tests.rs",
+        include_str!("../src/usage/chip/summary_tests.rs"),
+        3,
+    ),
+    (
+        "src/usage/report.rs",
+        include_str!("../src/usage/report.rs"),
         1,
     ),
     (

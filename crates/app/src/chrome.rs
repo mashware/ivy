@@ -12,6 +12,7 @@ pub(crate) fn strip(window: &Window, area: Rect) -> strip::Strip {
         sizes.bar_height(),
         sizes.tab_height(),
         connection::compact_reserve,
+        crate::usage::chip_slot(&window.usage),
     )
 }
 
@@ -37,6 +38,8 @@ pub(crate) struct Chrome {
     gentle_task: gentle_task::GentleTasks,
     updates: updates::Dialog,
     held: bool,
+    summary_held: bool,
+    summary_frame: Option<u64>,
     /// Passes in a row that had to move macOS's window buttons back.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     buttons_moved: u8,
@@ -132,6 +135,7 @@ mod branding;
 mod connection;
 mod gentle;
 pub(crate) mod gentle_task;
+mod input;
 mod menu;
 pub(crate) mod strip;
 mod tools;
@@ -294,6 +298,8 @@ pub(crate) fn before_keys(window: &mut Window, ui: &mut egui::Ui, metrics: &Cell
         Stroke::new(1.0, roles.line),
     );
     let mut action = None;
+    // Declared under the chip's own series and taken out of the chrome's (D13, #283).
+    let mut chip_cost = Duration::ZERO;
     let compact = geometry.compact();
     if let Some(logo) = geometry.logo {
         branding::paint_logo(ui, logo);
@@ -326,6 +332,11 @@ pub(crate) fn before_keys(window: &mut Window, ui: &mut egui::Ui, metrics: &Cell
             }
         }
         action = tools::show(window, ui, &geometry, hover, fg).or(action);
+        if let Some(rect) = geometry.chip {
+            let painting = Instant::now();
+            crate::usage::paint_chip(window, ui, rect);
+            chip_cost += painting.elapsed();
+        }
         for x in slots.separators.into_iter().filter(|x| x.is_finite()) {
             ui.painter().line_segment(
                 [
@@ -376,14 +387,16 @@ pub(crate) fn before_keys(window: &mut Window, ui: &mut egui::Ui, metrics: &Cell
             ctx.send_viewport_cmd(ViewportCommand::StartDrag);
         }
     }
-    if task_owned
-        || window.settings_editor.is_open()
+    let modal_owned = window.settings_editor.is_open()
         || window.pane_view.is_modal()
         || window.usage.blocks(&ctx)
-        || window.chrome.dialogs_block_input(&ctx)
-    {
+        || window.chrome.dialogs_block_input(&ctx);
+    if task_owned || modal_owned {
         action = None;
         window.chrome.menu = false;
+    }
+    if modal_owned {
+        crate::usage::close_summary(&mut window.usage);
     }
     if matches!(action, Some(Action::Menu)) {
         window.chrome.menu = !window.chrome.menu;
@@ -394,57 +407,21 @@ pub(crate) fn before_keys(window: &mut Window, ui: &mut egui::Ui, metrics: &Cell
     }
     let (menu_rect, menu_action) = menu::show(window, ui, row, area, compact);
     action = menu_action.or(action);
-    let frame = ctx.cumulative_frame_nr();
-    let pointer = ctx.input(|i| i.pointer.interact_pos());
-    let over = pointer.is_some_and(|p| {
-        (row.contains(p) && !tabs.is_some_and(|tabs| tabs.contains(p)))
-            || (window.chrome.menu && menu_rect.contains(p))
-    });
-    let gesture = ctx.input(|i| {
-        i.pointer.any_pressed() || i.pointer.any_released() || i.smooth_scroll_delta != Vec2::ZERO
-    });
-    let edge = pointer.and_then(|p| resize_direction(area, p));
-    if !cfg!(target_os = "macos")
-        && ui.is_enabled()
-        && !maximized
-        && !window.settings_editor.is_open()
-        && !task_owned
-        && let Some(edge) = edge
-        && ctx.input(|i| i.pointer.primary_pressed())
-    {
-        ctx.send_viewport_cmd(ViewportCommand::BeginResize(edge));
+    let summarizing = Instant::now();
+    if crate::usage::show_summary(window, &ctx, geometry.chip) {
+        action = Some(Action::Usage);
     }
-    let menu_owned = window.chrome.menu;
-    if menu_owned
-        && (ctx.input(|i| i.key_pressed(egui::Key::Escape))
-            || (ctx.input(|i| i.pointer.primary_pressed()) && !over))
-    {
-        window.chrome.menu = false;
+    if geometry.chip.is_some() {
+        chip_cost += summarizing.elapsed();
     }
-    let owned = task_owned
-        || window.chrome.dialogs_block_input(&ctx)
-        || window.usage.blocks(&ctx)
-        || menu_owned
-        || ((over || edge.is_some()) && gesture)
-        || window.chrome.held
-        || window.chrome.blocked_frame == Some(frame);
-    if owned {
-        window.chrome.blocked_frame = Some(frame);
-        window.chrome.held = ctx.input(|i| i.focused && i.pointer.any_down());
-        window.header_input.block_for_settings(frame);
-        ctx.input_mut(|i| {
-            i.events.retain(|e| {
-                matches!(
-                    e,
-                    egui::Event::ModifiersChanged(_)
-                        | egui::Event::WindowFocused(_)
-                        | egui::Event::PointerButton { pressed: false, .. }
-                )
-            })
-        });
-    }
+    let owned = input::claim(
+        window, ui, &geometry, tabs, menu_rect, maximized, task_owned,
+    );
     let elapsed = started.elapsed();
-    window.chrome.record_work(elapsed);
+    window.chrome.record_work(elapsed.saturating_sub(chip_cost));
+    if geometry.chip.is_some() {
+        window.timed_separately += crate::usage::declare_chip(&mut window.usage, chip_cost);
+    }
     if window.settings_editor.is_open()
         || window.pane_view.is_modal()
         || window.usage.blocks(&ctx)

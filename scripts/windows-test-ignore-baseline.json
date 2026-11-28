@@ -14,6 +14,12 @@
   {
     "platform": "linux",
     "binary": "app/app:lib",
+    "name": "usage::allowances::native::tests::installed_codex_returns_the_identity_evidence",
+    "reason": "reads the installed Codex client with the person's own account"
+  },
+  {
+    "platform": "linux",
+    "binary": "app/app:lib",
     "name": "control::tests::measure_a_patch_at_the_ceiling",
     "reason": "manual release-mode latency measurement"
   },

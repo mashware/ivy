@@ -312,6 +312,159 @@ for line in sys.stdin:
         std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(window.chrome.gentle_task.selected_conversation, Some(1));
+    // A foreground summary keeps its pointer while the original console keeps the keys.
+    window.headers = window.headers.integrated(true);
+    crate::usage::fixture_codex_reading(&mut window.usage);
+    for _ in 0..2 {
+        frame(&mut window, &ctx, vec![]);
+    }
+    let area = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1400., 950.));
+    let slot = crate::chrome::strip(&window, area).chip.unwrap();
+    let chip = crate::usage::chip_rect(&window.usage, slot);
+    click(&mut window, &ctx, chip.center());
+    let labels = frame(&mut window, &ctx, vec![]);
+    assert!(labels.iter().any(|(text, _)| text == "Open AI usage"));
+    let summary = crate::usage::chip_summary(&window.usage).unwrap();
+    let native = window.chrome.gentle_task.conversation_rect.unwrap();
+    let body = egui::Rect::from_min_max(
+        native.min + egui::vec2(8., 45.),
+        native.max - egui::vec2(8., 8.),
+    );
+    let overlap = body.intersect(summary.shrink(10.));
+    assert!(
+        overlap.is_positive(),
+        "native body {body:?}, summary {summary:?}"
+    );
+    assert!(overlap.top() > crate::chrome::strip(&window, area).row.bottom());
+    let focused = window.active().focus;
+    let draft = window.chrome.gentle_task.sessions[&1].follow_up.clone();
+    let labels = frame(
+        &mut window,
+        &ctx,
+        vec![
+            Input::PointerMoved(overlap.center()),
+            Input::Text("SUMMARY_TEXT".into()),
+            Input::ModifiersChanged(egui::Modifiers {
+                ctrl: true,
+                shift: true,
+                ..Default::default()
+            }),
+            Input::Paste("_PASTE".into()),
+            Input::ModifiersChanged(egui::Modifiers::NONE),
+        ],
+    );
+    window
+        .pane_called(focused)
+        .unwrap()
+        .pty
+        .write(b"|SUMMARY_END|")
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let got = loop {
+        let got = fs::read(&receiver).unwrap_or_default();
+        if got.ends_with(b"|SUMMARY_END|") {
+            break got;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "summary input sentinel never arrived: {got:?}"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    let summary_painted = labels.iter().any(|(text, _)| text == "Open AI usage");
+    assert!(
+        summary_painted && got == b"NSUMMARY_TEXT_PASTE|SUMMARY_END|",
+        "summary_painted={summary_painted}, console input={:?}",
+        String::from_utf8_lossy(&got)
+    );
+    assert_eq!(window.active().focus, focused);
+    assert_eq!(window.chrome.gentle_task.sessions[&1].follow_up, draft);
+    let uncovered = egui::pos2(body.left() + 10., body.bottom() - 10.);
+    assert!(body.contains(uncovered) && !summary.contains(uncovered));
+    let labels = frame(&mut window, &ctx, vec![Input::PointerMoved(uncovered)]);
+    assert!(
+        labels.iter().any(|(text, _)| text == "Open AI usage"),
+        "ordinary conversation motion dismissed the non-modal summary"
+    );
+    let pressed = frame(
+        &mut window,
+        &ctx,
+        vec![
+            Input::PointerMoved(overlap.center()),
+            Input::PointerButton {
+                pos: overlap.center(),
+                button: egui::PointerButton::Secondary,
+                pressed: true,
+                modifiers: Default::default(),
+            },
+            Input::Text("PRESS".into()),
+        ],
+    );
+    let held = frame(
+        &mut window,
+        &ctx,
+        vec![
+            Input::PointerMoved(uncovered),
+            Input::Text("HOLD".into()),
+            Input::ModifiersChanged(egui::Modifiers {
+                ctrl: true,
+                shift: true,
+                ..Default::default()
+            }),
+            Input::Paste("_HOLD_PASTE".into()),
+            Input::ModifiersChanged(egui::Modifiers::NONE),
+        ],
+    );
+    let released = frame(
+        &mut window,
+        &ctx,
+        vec![
+            Input::PointerButton {
+                pos: uncovered,
+                button: egui::PointerButton::Secondary,
+                pressed: false,
+                modifiers: Default::default(),
+            },
+            Input::Text("RELEASE".into()),
+            Input::ModifiersChanged(egui::Modifiers {
+                ctrl: true,
+                shift: true,
+                ..Default::default()
+            }),
+            Input::Paste("_RELEASE_PASTE".into()),
+            Input::ModifiersChanged(egui::Modifiers::NONE),
+        ],
+    );
+    window
+        .pane_called(focused)
+        .unwrap()
+        .pty
+        .write(b"|CAPTURE_END|")
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let got = loop {
+        let got = fs::read(&receiver).unwrap_or_default();
+        if got.ends_with(b"|CAPTURE_END|") {
+            break got;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "captured summary input sentinel never arrived: {got:?}"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    let painted = [&pressed, &held, &released]
+        .map(|labels| labels.iter().any(|(text, _)| text == "Open AI usage"));
+    assert!(
+        painted == [true; 3]
+            && got
+                == b"NSUMMARY_TEXT_PASTE|SUMMARY_END|PRESSHOLD_HOLD_PASTERELEASE_RELEASE_PASTE|CAPTURE_END|",
+        "summary paint per capture phase={painted:?}, console input={:?}",
+        String::from_utf8_lossy(&got)
+    );
+    assert_eq!(window.active().focus, focused);
+    assert_eq!(window.chrome.gentle_task.sessions[&1].follow_up, draft);
+    crate::usage::close_summary(&mut window.usage);
     let labels = frame(&mut window, &ctx, vec![]);
     let title = point(&labels, "Gentle conversation");
     frame(&mut window, &ctx, vec![Input::PointerMoved(title)]);
@@ -365,7 +518,7 @@ for line in sys.stdin:
         "Answer noisy"
     );
     println!(
-        "native workload: 640 text deltas; 2621440 text bytes; cache gap=true; question reached and answered; neighbor receiver=N; follow-up isolated"
+        "native workload: 640 text deltas; 2621440 text bytes; cache gap=true; question reached and answered; neighbor received N and allowance-summary text/paste; follow-up isolated"
     );
     // Closing retains history and draft; explicit discard is the only removal.
     window
