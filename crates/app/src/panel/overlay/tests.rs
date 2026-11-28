@@ -60,7 +60,22 @@ impl ClientFixture {
     fn build(discover: bool) -> Self {
         let directory = PanelDir::create().unwrap();
         let executable = directory.path().join("fixture-claude");
-        std::fs::copy("/usr/bin/python3", &executable).unwrap();
+        // A sibling PTY fork can inherit a writable executable image until its own exec.
+        // Prepare this distinct client in a separate process so that race cannot hold its writer.
+        let copied = std::process::Command::new("/usr/bin/python3")
+            .args([
+                "-c",
+                "import shutil,sys; shutil.copyfile(sys.argv[1],sys.argv[2])",
+                "/usr/bin/python3",
+            ])
+            .arg(&executable)
+            .output()
+            .unwrap();
+        assert!(
+            copied.status.success(),
+            "fixture executable copy failed: {}",
+            String::from_utf8_lossy(&copied.stderr)
+        );
         std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
         let endpoint = directory.path().join(panel_contract::CONTROL_SOCKET);
         let (pty, output) = Pty::spawn(
