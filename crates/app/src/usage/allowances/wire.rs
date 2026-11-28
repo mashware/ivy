@@ -41,28 +41,37 @@ impl Account {
 pub(super) fn bind_observation(
     before: Account,
     after: Account,
-    result: Result<Value, i64>,
+    response: Value,
     observed_at: i64,
 ) -> Result<Observation, Failure> {
     if !before.matches(&after) {
-        return Err(Failure::Unavailable);
+        return Err(Failure::Identity(
+            "Codex's account changed during the read.",
+        ));
     }
-    let response = result.map_err(|code| match code {
-        -32601 => Failure::Unsupported,
-        _ => Failure::Unavailable,
-    })?;
-    // In the admitted client this field, including false, survives only when the backend's
-    // account AND user match active auth. accountId alone would accept another user in the workspace.
-    if response["accountId"].as_str() != Some(after.workspace.as_str())
-        || !response["ordinaryUsageAllowed"].is_boolean()
-    {
-        return Err(Failure::Unavailable);
+    if response["accountId"].as_str() != Some(after.workspace.as_str()) {
+        return Err(Failure::Identity("Codex answered for another workspace."));
+    }
+    // In 0.167.2 this field, including false, survives only when the backend's account AND user
+    // match active auth; accountId alone would accept another user in the workspace. With no
+    // release pinned it is the evidence every read must carry, and its absence is a refusal.
+    // Residual risk (D134): its meaning as a witness was proven for 0.167.2 only; 0.172.0 was
+    // seen to send it for a matching user, not to withhold it for another. A release that sends
+    // it unconditionally would let another user's reading through this check.
+    if !response["ordinaryUsageAllowed"].is_boolean() {
+        return Err(Failure::Identity(
+            "Codex sent no identity witness (ordinaryUsageAllowed).",
+        ));
     }
     let buckets = parse_buckets(&response).map_err(|_| Failure::SameAccount(after.clone()))?;
+    let main_bucket = optional_text(&response["rateLimits"]["limitId"])
+        .map_err(|_| Failure::SameAccount(after.clone()))?
+        .map(str::to_owned);
     Ok(Observation {
         account: after,
         observed_at,
         buckets,
+        main_bucket,
     })
 }
 
@@ -97,6 +106,7 @@ fn parse_bucket(id: &str, value: &Value) -> Result<Bucket, Failure> {
         .filter(|name| *name != id)
         .map_or_else(|| id.to_owned(), |name| format!("{name} ({id})"));
     Ok(Bucket {
+        id: id.into(),
         label,
         primary: parse_window(&value["primary"])?,
         secondary: parse_window(&value["secondary"])?,
@@ -114,7 +124,9 @@ fn parse_window(value: &Value) -> Result<Option<AllowanceWindow>, Failure> {
         value.as_f64().filter(|used| (0.0..=100.0).contains(used))
     })?;
     let minutes = optional(&value["windowDurationMins"], |value| {
-        value.as_i64().filter(|minutes| *minutes > 0)
+        value
+            .as_i64()
+            .filter(|minutes| (1..=super::MAX_WINDOW / 60).contains(minutes))
     })?;
     let resets_at = optional(&value["resetsAt"], |value| {
         value.as_i64().filter(|seconds| {
@@ -184,9 +196,16 @@ mod tests {
         })
     }
 
+    fn refusal(result: Result<Observation, Failure>) -> &'static str {
+        match result {
+            Err(Failure::Identity(reason)) => reason,
+            other => panic!("a refusal was expected: {other:?}"),
+        }
+    }
+
     #[test]
     fn preserves_bucket_identity_and_distinguishes_zero_from_unreported() {
-        let snapshot = bind_observation(account("a"), account("a"), Ok(quotas()), 1729).unwrap();
+        let snapshot = bind_observation(account("a"), account("a"), quotas(), 1729).unwrap();
         assert_eq!(snapshot.observed_at, 1729);
         assert_eq!(snapshot.buckets.len(), 2);
         assert_eq!(
@@ -197,22 +216,30 @@ mod tests {
         assert_eq!(snapshot.buckets[1].secondary.as_ref().unwrap().used, None);
     }
 
+    /// The identity evidence is the gate, whatever the release: a changed user, another
+    /// workspace, or a missing witness is refused with what was missing — never a reading. A
+    /// witness of `false` is still a witness.
     #[test]
-    fn rejects_changed_user_and_unbound_quota_even_when_workspace_matches() {
-        assert!(matches!(
-            bind_observation(account("a"), account("b"), Ok(quotas()), 1),
-            Err(Failure::Unavailable)
-        ));
-        let mut unknown = quotas();
-        unknown["ordinaryUsageAllowed"] = Value::Null;
-        assert!(matches!(
-            bind_observation(account("a"), account("a"), Ok(unknown), 1),
-            Err(Failure::Unavailable)
-        ));
-        assert!(matches!(
-            bind_observation(account("a"), account("a"), Err(-32600), 1),
-            Err(Failure::Unavailable)
-        ));
+    fn refuses_a_changed_user_another_workspace_or_a_missing_witness_by_name() {
+        assert_eq!(
+            refusal(bind_observation(account("a"), account("b"), quotas(), 1)),
+            "Codex's account changed during the read."
+        );
+        let mut elsewhere = quotas();
+        elsewhere["accountId"] = json!("other");
+        assert_eq!(
+            refusal(bind_observation(account("a"), account("a"), elsewhere, 1)),
+            "Codex answered for another workspace."
+        );
+        for missing in [Value::Null, json!("false")] {
+            let mut unknown = quotas();
+            unknown["ordinaryUsageAllowed"] = missing;
+            assert_eq!(
+                refusal(bind_observation(account("a"), account("a"), unknown, 1)),
+                "Codex sent no identity witness (ordinaryUsageAllowed)."
+            );
+        }
+        assert!(bind_observation(account("a"), account("a"), quotas(), 1).is_ok());
     }
 
     #[test]
@@ -220,9 +247,62 @@ mod tests {
         let mut invalid = quotas();
         invalid["rateLimitsByLimitId"]["codex"]["primary"]["usedPercent"] = json!(101);
         assert!(matches!(
-            bind_observation(account("a"), account("a"), Ok(invalid), 1),
+            bind_observation(account("a"), account("a"), invalid, 1),
             Err(Failure::SameAccount(_))
         ));
+        // A window longer than a year and a day is refused as out of range, not multiplied.
+        for minutes in [i64::MAX, 366 * 24 * 60 + 1] {
+            let mut absurd = quotas();
+            absurd["rateLimitsByLimitId"]["codex"]["primary"]["windowDurationMins"] =
+                json!(minutes);
+            assert!(matches!(
+                bind_observation(account("a"), account("a"), absurd, 1),
+                Err(Failure::SameAccount(_))
+            ));
+        }
+        let mut year = quotas();
+        year["rateLimitsByLimitId"]["codex"]["primary"]["windowDurationMins"] =
+            json!(366 * 24 * 60);
+        assert!(bind_observation(account("a"), account("a"), year, 1).is_ok());
+    }
+
+    #[test]
+    fn the_response_main_id_selects_the_chip_and_ambiguous_maps_select_nothing() {
+        let mut response = json!({"accountId": "shared", "ordinaryUsageAllowed": true,
+        "rateLimits": {"limitId": "primary"},
+        "rateLimitsByLimitId": {
+            "code_review": {"primary": {"usedPercent": 99, "windowDurationMins": 300}},
+            "primary": {"primary": {"usedPercent": 42, "windowDurationMins": 300}}
+        }});
+        let read = |response| {
+            let observation = bind_observation(account("a"), account("a"), response, 1).unwrap();
+            super::super::reading_of(&observation, None, 2)
+        };
+        assert_eq!(
+            read(response.clone())
+                .window(super::super::super::chip::FIVE_HOURS)
+                .unwrap()
+                .used,
+            Some(42.0)
+        );
+        response["rateLimits"] = Value::Null;
+        let ambiguous = read(response.clone());
+        assert_eq!(
+            ambiguous.window(super::super::super::chip::FIVE_HOURS),
+            None
+        );
+        assert!(ambiguous.windows.iter().all(|window| window.extra));
+        response["rateLimitsByLimitId"]
+            .as_object_mut()
+            .unwrap()
+            .remove("code_review");
+        assert_eq!(
+            read(response)
+                .window(super::super::super::chip::FIVE_HOURS)
+                .unwrap()
+                .used,
+            Some(42.0)
+        );
     }
 
     #[test]

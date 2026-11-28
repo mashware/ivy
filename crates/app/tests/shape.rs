@@ -670,6 +670,10 @@ const MODULES: &[(&str, &str)] = &[
         "src/chrome/traffic_lights.rs",
         include_str!("../src/chrome/traffic_lights.rs"),
     ),
+    (
+        "src/chrome/input.rs",
+        include_str!("../src/chrome/input.rs"),
+    ),
     ("src/chrome.rs", include_str!("../src/chrome.rs")),
     (
         "src/header/integrated.rs",
@@ -825,11 +829,40 @@ const MODULES: &[(&str, &str)] = &[
         "src/usage/allowances/wire.rs",
         include_str!("../src/usage/allowances/wire.rs"),
     ),
+    ("src/usage/chip.rs", include_str!("../src/usage/chip.rs")),
+    (
+        "src/usage/chip/surface.rs",
+        include_str!("../src/usage/chip/surface.rs"),
+    ),
+    (
+        "src/usage/chip/bar_tests.rs",
+        include_str!("../src/usage/chip/bar_tests.rs"),
+    ),
+    (
+        "src/usage/chip/popover.rs",
+        include_str!("../src/usage/chip/popover.rs"),
+    ),
+    (
+        "src/usage/chip/summary.rs",
+        include_str!("../src/usage/chip/summary.rs"),
+    ),
+    (
+        "src/usage/chip/tests.rs",
+        include_str!("../src/usage/chip/tests.rs"),
+    ),
+    (
+        "src/usage/chip/summary_tests.rs",
+        include_str!("../src/usage/chip/summary_tests.rs"),
+    ),
     (
         "src/usage/codex_controls.rs",
         include_str!("../src/usage/codex_controls.rs"),
     ),
     ("src/usage/paint.rs", include_str!("../src/usage/paint.rs")),
+    (
+        "src/usage/report.rs",
+        include_str!("../src/usage/report.rs"),
+    ),
     (
         "src/usage/quota_broker.rs",
         include_str!("../src/usage/quota_broker.rs"),

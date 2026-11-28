@@ -1013,6 +1013,10 @@ const MODULES: &[(&str, &str)] = &[
         "app/src/chrome/traffic_lights.rs",
         include_str!("../src/chrome/traffic_lights.rs"),
     ),
+    (
+        "app/src/chrome/input.rs",
+        include_str!("../src/chrome/input.rs"),
+    ),
     ("app/src/chrome.rs", include_str!("../src/chrome.rs")),
     (
         "app/src/header/integrated.rs",
@@ -1196,6 +1200,38 @@ const MODULES: &[(&str, &str)] = &[
     (
         "app/src/usage/paint.rs",
         include_str!("../src/usage/paint.rs"),
+    ),
+    (
+        "app/src/usage/chip.rs",
+        include_str!("../src/usage/chip.rs"),
+    ),
+    (
+        "app/src/usage/chip/bar_tests.rs",
+        include_str!("../src/usage/chip/bar_tests.rs"),
+    ),
+    (
+        "app/src/usage/chip/popover.rs",
+        include_str!("../src/usage/chip/popover.rs"),
+    ),
+    (
+        "app/src/usage/chip/summary.rs",
+        include_str!("../src/usage/chip/summary.rs"),
+    ),
+    (
+        "app/src/usage/chip/summary_tests.rs",
+        include_str!("../src/usage/chip/summary_tests.rs"),
+    ),
+    (
+        "app/src/usage/chip/tests.rs",
+        include_str!("../src/usage/chip/tests.rs"),
+    ),
+    (
+        "app/src/usage/chip/surface.rs",
+        include_str!("../src/usage/chip/surface.rs"),
+    ),
+    (
+        "app/src/usage/report.rs",
+        include_str!("../src/usage/report.rs"),
     ),
     (
         "app/src/restoration.rs",

@@ -46,7 +46,12 @@ pub(super) struct Wake {
 #[derive(Default)]
 struct WakeState {
     visible: bool,
+    /// The title bar must not wake on every statusline redraw (D134).
+    chip: bool,
     pending: bool,
+    /// Switching producer is visible even when both publish identical windows.
+    last_publisher: usize,
+    publication: u64,
 }
 
 impl Wake {
@@ -70,13 +75,61 @@ impl Wake {
         self.state.lock().unwrap().pending = false;
     }
 
+    pub(super) fn set_chip(&self, shown: bool) {
+        self.state.lock().unwrap().chip = shown;
+    }
+
+    /// Something only the open view shows changed, such as when a frame was received.
     pub(super) fn changed(&self) {
+        self.wake(false);
+    }
+
+    /// A window's figure, reset or state changed, which the chip shows too.
+    fn value_changed(&self) {
+        self.wake(true);
+    }
+
+    fn receipt(&self, launch: usize) -> (u64, bool) {
         let mut state = self.state.lock().unwrap();
-        if state.visible && !state.pending {
+        state.publication += 1;
+        let other_launch = std::mem::replace(&mut state.last_publisher, launch) != launch;
+        (state.publication, other_launch)
+    }
+
+    fn published(&self, same: bool, was_stale: bool, other_launch: bool) {
+        if same && !was_stale && !other_launch {
+            self.changed();
+        } else {
+            self.value_changed();
+        }
+    }
+
+    fn wake(&self, value: bool) {
+        let mut state = self.state.lock().unwrap();
+        if (state.visible || (value && state.chip)) && !state.pending {
             state.pending = true;
             // Serialize the request with hiding the view. The callback queues a repaint.
             (self.repaint)();
         }
+    }
+}
+
+/// Whether two snapshots show the same windows, whenever they were received.
+fn same_value(old: &Snapshot, new: &Snapshot) -> bool {
+    match (old, new) {
+        (
+            Snapshot::Observed {
+                five_hour,
+                seven_day,
+                ..
+            },
+            Snapshot::Observed {
+                five_hour: new_five_hour,
+                seven_day: new_seven_day,
+                ..
+            },
+        ) => five_hour == new_five_hour && seven_day == new_seven_day,
+        _ => old == new,
     }
 }
 
@@ -109,12 +162,18 @@ impl Root {
 struct Model {
     root: Option<Arc<Root>>,
     snapshot: Snapshot,
+    publication: u64,
     stopped: bool,
 }
 
 struct BrokerState {
     model: Mutex<Model>,
     wake: Arc<Wake>,
+    /// Frames published, counted after their wake was decided, for tests to wait on.
+    #[cfg(test)]
+    published: std::sync::atomic::AtomicUsize,
+    #[cfg(test)]
+    receipt_time: Mutex<Option<i64>>,
 }
 
 impl BrokerState {
@@ -129,7 +188,7 @@ impl BrokerState {
         model.snapshot = snapshot;
         model.root = None;
         drop(model);
-        self.wake.changed();
+        self.wake.value_changed();
     }
 
     fn publish(&self, root: &Arc<Root>, frame: Frame) {
@@ -145,7 +204,9 @@ impl BrokerState {
             return;
         }
         let now = unix_seconds();
-        model.snapshot = match frame.outcome {
+        #[cfg(test)]
+        let now = self.receipt_time.lock().unwrap().unwrap_or(now);
+        let snapshot = match frame.outcome {
             Outcome::Observed {
                 five_hour,
                 seven_day,
@@ -156,11 +217,29 @@ impl BrokerState {
             },
             Outcome::ProducerError => Snapshot::ProducerError,
         };
+        let same = same_value(&model.snapshot, &snapshot);
+        let was_stale = match model.snapshot {
+            Snapshot::Observed { received_at, .. } => now - received_at > super::chip::STALE_AFTER,
+            _ => false,
+        };
+        let launch = std::ptr::from_ref(self) as usize;
+        let (publication, other_launch) = self.wake.receipt(launch);
+        model.snapshot = snapshot;
+        model.publication = publication;
         drop(model);
-        self.wake.changed();
+        // A statusline repeats itself on every redraw; only what the chip would show differently
+        // is worth a frame.
+        self.wake.published(same, was_stale, other_launch);
+        #[cfg(test)]
+        self.published
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
 
     fn expire(&self) -> Option<Duration> {
+        self.expire_at(chrono::Utc::now())
+    }
+
+    fn expire_at(&self, now: chrono::DateTime<chrono::Utc>) -> Option<Duration> {
         let mut model = self.model.lock().unwrap();
         let mut changed = false;
         let next = if let Snapshot::Observed {
@@ -169,7 +248,6 @@ impl BrokerState {
             ..
         } = &mut model.snapshot
         {
-            let now = chrono::Utc::now();
             changed = expire(five_hour, now.timestamp()) | expire(seven_day, now.timestamp());
             [deadline(five_hour), deadline(seven_day)]
                 .into_iter()
@@ -181,7 +259,7 @@ impl BrokerState {
         };
         drop(model);
         if changed {
-            self.wake.changed();
+            self.wake.value_changed();
         }
         next
     }
@@ -215,9 +293,14 @@ impl Broker {
             model: Mutex::new(Model {
                 root: None,
                 snapshot: Snapshot::Waiting,
+                publication: 0,
                 stopped: false,
             }),
             wake,
+            #[cfg(test)]
+            published: Default::default(),
+            #[cfg(test)]
+            receipt_time: Mutex::new(None),
         });
         let worker_state = state.clone();
         std::thread::Builder::new()
@@ -269,7 +352,14 @@ impl Broker {
     }
 
     pub(super) fn snapshot(&self) -> Snapshot {
-        let mut snapshot = self.state.model.lock().unwrap().snapshot;
+        self.ordered_snapshot().1
+    }
+
+    pub(super) fn ordered_snapshot(&self) -> (u64, Snapshot) {
+        let (publication, mut snapshot) = {
+            let model = self.state.model.lock().unwrap();
+            (model.publication, model.snapshot)
+        };
         if let Snapshot::Observed {
             five_hour,
             seven_day,
@@ -281,7 +371,25 @@ impl Broker {
             expire(five_hour, now);
             expire(seven_day, now);
         }
-        snapshot
+        (publication, snapshot)
+    }
+
+    #[cfg(test)]
+    pub(super) fn published_for_test(&self) -> usize {
+        self.state
+            .published
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    #[cfg(test)]
+    pub(super) fn observe_for_test(&self, snapshot: Snapshot) {
+        let mut model = self.state.model.lock().unwrap();
+        model.snapshot = snapshot;
+        model.publication = self
+            .state
+            .wake
+            .receipt(std::ptr::from_ref(self.state.as_ref()) as usize)
+            .0;
     }
 
     pub(super) fn startup_failed(&self) {

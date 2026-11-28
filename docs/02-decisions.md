@@ -12719,3 +12719,65 @@ would make the same gesture jump in different visual directions after a split.
 **Reason.** Console review sends through a PTY and clears on a queue write, while a native prompt is accepted asynchronously. A Gentle change root is an opaque session handle; its diff identifies HEAD at read time without a commit hash. These boundaries require separate feedback acceptance and explicit source identity.
 
 **Discarded.** A second filesystem tracker would duplicate the runtime owner. Automatically forwarding file or transcript contents would send material the person had not selected. Changing the diff's responsive UI wrapper during a press/release gesture changes widget ancestry; keep its wrapper tree stable across heights. Casting session IDs to pane IDs or choosing the current focus at send time could route a review to another project. Mapping root labels to local paths would confuse worktrees with the same name. A replacement connection generation is unnecessary while each process gets a non-reused task ID and reconnection remains out of scope.
+
+## D134 — The title bar chip reads allowances with AI usage closed
+
+**Decision.** A chip in the wide title bar shows the subscription allowances a person has enabled
+in this window (#283). It amends D128 and D129 in four places:
+
+- Closing AI usage no longer revokes Codex allowance reads. Only «Disable allowance reads» does,
+  and it still clears the observation and cancels a request in flight at once.
+- While reads are enabled and the chip shows Codex, Ivy reads again five minutes after the last
+  read finished. The first read starts as soon as reads are enabled. One read is in flight at
+  most, and a read that was revoked does not start the clock.
+- While the chip shows Claude, a launch's broker wakes the window when the windows it reports
+  change, another launch becomes the latest source, or a stale reading is renewed. Unchanged
+  snapshots from the same launch do not wake it while the displayed reading remains fresh.
+- The Codex read no longer requires release 0.167.2. Any `codex-cli <semver>` is read, and the
+  app-server must report the same release. Every read must still carry D129's identity
+  evidence:
+  - the complete, stable session, user and workspace tuple before and after;
+  - the response's workspace ID matching that tuple;
+  - the `ordinaryUsageAllowed` binding witness.
+
+  Missing evidence is refused with a reason naming what was missing, never shown as a reading.
+  A refused startup option or RPC is reported without quoting the client's raw error output;
+  the operation and numeric RPC code are named when known. Codex CLI 0.172.0 returned every
+  witness on 27 November 2026.
+
+  **Accepted compatibility risk.** The binding meaning of `ordinaryUsageAllowed` was verified
+  with matching and mismatching users on 0.167.2 only. The 0.172.0 check observed a matching
+  user, not a mismatching one. A release that sends this boolean unconditionally could pass
+  the witness check for another user in the same workspace. Removing the release pin accepts
+  this gap; the shape checks alone do not prove that every release preserves its semantics.
+
+The chip shows the most recently updated Claude launch. A reading older than 30 minutes is greyed
+as stale rather than shown as a current figure. With no reading, a grey marker distinguishes
+waiting, unavailable and failed states; it never invents zero usage. «Shows» means the agent is one of the chip's
+items, not that the bar is wide enough to draw it. A narrow window that hides the chip keeps the
+cadence, so the figure is current when the window widens. A measured run starts no background
+read.
+
+**Why.** A glance at the bar is only worth something if the figure is current with AI usage
+closed, which is where a person spends their time. D129's revoke-on-close made every Codex figure
+disappear the moment it was read. Five minutes balances update frequency with starting the
+official client about twelve times an hour; it is not a bound on how far usage can move between
+reads. Timing from the end of a read, rather than its start, keeps a slow client from overlapping
+itself. Suppressing unchanged fresh snapshots keeps a statusline that repeats itself on every
+redraw from repainting the window.
+The release pin refused every person whose client had updated: the installed 0.172.0 could not
+be read at all. The identity checks remain on every read, with the cross-release semantic gap
+accepted above.
+
+**Discarded.**
+- Pinning one admitted release per version: each Codex update would break reads until Ivy
+  shipped again.
+- Reading Codex's local session logs: they hold only the last session's figures, not a current
+  account-bound observation.
+- Keeping revoke-on-close and reading only while AI usage is open: the chip would be stale
+  whenever it is useful.
+- A shorter cadence: it spawns the client more often for a figure that moves slowly.
+- Reading on a timer from start to start: a slow read would overlap the next one.
+- Waking on every Claude frame, as D128 already discarded for the closed view.
+- Pausing the Codex cadence while a narrow window hides the chip: the figure's freshness would
+  depend on the window's width.
