@@ -164,16 +164,19 @@ pub(super) enum Source {
     /// Enabled, and the last read failed with nothing earlier to show; the text says why.
     Failed(String),
     /// Enabled, and every launch that could report has ended; the text says how to get one.
+    #[cfg(any(test, target_os = "linux"))]
     Ended(String),
     Read(Reading),
 }
 
 impl Source {
     pub(super) fn enabled(&self) -> bool {
-        matches!(
-            self,
-            Self::Waiting(_) | Self::Failed(_) | Self::Ended(_) | Self::Read(_)
-        )
+        match self {
+            Self::Waiting(_) | Self::Failed(_) | Self::Read(_) => true,
+            #[cfg(any(test, target_os = "linux"))]
+            Self::Ended(_) => true,
+            _ => false,
+        }
     }
 
     pub(super) fn reading(&self) -> Option<&Reading> {

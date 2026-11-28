@@ -76,6 +76,7 @@ struct AllowanceWindow {
 #[derive(Debug)]
 enum Failure {
     Unsupported,
+    #[cfg(any(test, all(target_os = "linux", target_arch = "x86_64")))]
     Unavailable,
     Internal(&'static str),
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -137,6 +138,7 @@ fn failure_text(failure: &Failure) -> String {
         Failure::Exited => "Codex's app-server closed before answering.".into(),
         #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
         Failure::Rpc { method, code } => format!("Codex answered {method} with error {code}."),
+        #[cfg(any(test, all(target_os = "linux", target_arch = "x86_64")))]
         Failure::Unavailable => "Ivy could not complete the allowance read.".into(),
         Failure::Internal(reason) => (*reason).into(),
         #[cfg(all(target_os = "linux", target_arch = "x86_64"))]

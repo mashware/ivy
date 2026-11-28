@@ -89,6 +89,7 @@ where
                 Tone::Unavailable,
             );
         }
+        #[cfg(any(test, target_os = "linux"))]
         Source::Ended(hint) => {
             return message(
                 "The launch that reported it has ended.",
