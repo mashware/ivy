@@ -1,11 +1,10 @@
 use super::super::{
     code,
-    load::{Job, Kind, Loaded, Picture},
+    load::{Job, Loaded, Picture},
     palette::Palette,
 };
 use eframe::egui;
 use std::{
-    hash::{Hash, Hasher},
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
@@ -18,11 +17,105 @@ pub(super) struct Local {
     pub observed: Option<SystemTime>,
     document: Option<Loaded>,
     code: code::CodeState,
-    text_job: Option<(PathBuf, Job)>,
-    image_job: Option<(PathBuf, Job<(Picture, u64)>)>,
+    text_job: Option<(PathBuf, Job<(Loaded, u64, SystemTime)>)>,
+    image_job: Option<(PathBuf, Job<(Picture, u64, SystemTime)>)>,
     image: Option<egui::TextureHandle>,
     scale: f32,
     pub error: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    #[test]
+    fn delayed_poll_keeps_the_worker_snapshot_and_observation_time() {
+        let path = std::env::temp_dir().join(format!(
+            "ivy-native-local-{}-{:?}.txt",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        std::fs::write(&path, "original snapshot").unwrap();
+        let ctx = egui::Context::default();
+        let mut local = Local {
+            path: path.to_string_lossy().into_owned(),
+            ..Default::default()
+        };
+        local.start(&std::env::temp_dir(), &ctx);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let result = loop {
+            if let Some(value) =
+                super::super::super::load::take(&local.text_job.as_ref().unwrap().1)
+            {
+                break value;
+            }
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        };
+        let after_read = SystemTime::now();
+        let expected_observed = result.as_ref().unwrap().2;
+        let expected_digest = result.as_ref().unwrap().1;
+        std::thread::sleep(Duration::from_millis(10));
+        let (job, sender) = super::super::super::load::stalled();
+        sender
+            .send(result)
+            .unwrap_or_else(|_| panic!("receiver dropped"));
+        local.text_job.as_mut().unwrap().1 = job;
+        std::fs::write(&path, "changed on disk").unwrap();
+        local.poll(&ctx);
+        assert_eq!(local.document.as_ref().unwrap().text, "original snapshot");
+        assert_eq!(local.observed, Some(expected_observed));
+        assert_eq!(local.digest, expected_digest);
+        assert!(local.observed.unwrap() <= after_read);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn delayed_image_poll_preserves_worker_observation_time() {
+        let path = std::env::temp_dir().join(format!(
+            "ivy-native-image-{}-{:?}.png",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([4, 5, 6, 255]))
+            .save(&path)
+            .unwrap();
+        let ctx = egui::Context::default();
+        let mut local = Local {
+            path: path.to_string_lossy().into_owned(),
+            ..Default::default()
+        };
+        local.start(&std::env::temp_dir(), &ctx);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let result = loop {
+            if let Some(value) =
+                super::super::super::load::take(&local.image_job.as_ref().unwrap().1)
+            {
+                break value;
+            }
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        };
+        let after_read = SystemTime::now();
+        let expected_observed = result.as_ref().unwrap().2;
+        let expected_digest = result.as_ref().unwrap().1;
+        std::thread::sleep(Duration::from_millis(10));
+        let (job, sender) = super::super::super::load::stalled();
+        sender
+            .send(result)
+            .unwrap_or_else(|_| panic!("receiver dropped"));
+        local.image_job.as_mut().unwrap().1 = job;
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([7, 8, 9, 255]))
+            .save(&path)
+            .unwrap();
+        local.poll(&ctx);
+        assert!(local.image.is_some());
+        assert_eq!(local.observed, Some(expected_observed));
+        assert_eq!(local.digest, expected_digest);
+        assert!(local.observed.unwrap() <= after_read);
+        std::fs::remove_file(path).unwrap();
+    }
 }
 
 impl Local {
@@ -55,12 +148,7 @@ impl Local {
                 Err(error) => self.error = error,
             }
         } else {
-            match Job::start_with_base(
-                path.clone(),
-                Kind::of_document(&path),
-                String::new(),
-                ctx.clone(),
-            ) {
+            match Job::native_text(path.clone(), ctx.clone()) {
                 Ok(job) => self.text_job = Some((path, job)),
                 Err(error) => self.error = error,
             }
@@ -68,14 +156,12 @@ impl Local {
     }
     pub fn poll(&mut self, ctx: &egui::Context) {
         if let Some((path, job)) = &self.text_job
-            && let Some(result) = job.poll()
+            && let Some(result) = super::super::load::take(job)
         {
             match result {
-                Ok(document) => {
-                    let mut hash = std::collections::hash_map::DefaultHasher::new();
-                    document.text.hash(&mut hash);
-                    self.digest = hash.finish();
-                    self.observed = Some(SystemTime::now());
+                Ok((document, digest, observed)) => {
+                    self.digest = digest;
+                    self.observed = Some(observed);
                     self.source = Some(path.clone());
                     self.document = Some(document);
                     self.image = None;
@@ -87,13 +173,13 @@ impl Local {
             self.text_job = None;
         }
         if let Some((path, job)) = &self.image_job
-            && let Some(result) = job.poll()
+            && let Some(result) = super::super::load::take(job)
         {
             match result {
-                Ok((picture, digest)) => {
+                Ok((picture, digest, observed)) => {
                     let (_, display) = picture.into_parts();
                     self.digest = digest;
-                    self.observed = Some(SystemTime::now());
+                    self.observed = Some(observed);
                     self.source = Some(path.clone());
                     self.document = None;
                     self.image = Some(ctx.load_texture(

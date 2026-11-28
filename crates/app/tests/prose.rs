@@ -603,6 +603,11 @@ const SOURCES: &[(&str, &str, usize)] = &[
         0,
     ),
     (
+        "src/viewer/load/native.rs",
+        include_str!("../src/viewer/load/native.rs"),
+        0,
+    ),
+    (
         "src/viewer/load.rs",
         include_str!("../src/viewer/load.rs"),
         0,

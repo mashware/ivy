@@ -796,6 +796,10 @@ const MODULES: &[(&str, &str)] = &[
         include_str!("../src/viewer/focus.rs"),
     ),
     (
+        "app/src/viewer/load/native.rs",
+        include_str!("../src/viewer/load/native.rs"),
+    ),
+    (
         "app/src/viewer/load.rs",
         include_str!("../src/viewer/load.rs"),
     ),

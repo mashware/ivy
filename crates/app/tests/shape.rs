@@ -426,6 +426,10 @@ const MODULES: &[(&str, &str)] = &[
     ("src/viewer.rs", include_str!("../src/viewer.rs")),
     ("src/viewer/load.rs", include_str!("../src/viewer/load.rs")),
     (
+        "src/viewer/load/native.rs",
+        include_str!("../src/viewer/load/native.rs"),
+    ),
+    (
         "src/viewer/markdown.rs",
         include_str!("../src/viewer/markdown.rs"),
     ),

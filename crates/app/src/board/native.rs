@@ -44,9 +44,11 @@ fn visible(entry: &gentle_task::BoardEntry, filter: &super::filter::Filter) -> b
     if filter.claiming_only && entry.questions.is_empty() {
         return false;
     }
+    let Destination::Gentle(id) = entry.destination else {
+        return false;
+    };
     let text = format!(
-        "Gentle session {:?} {} {}",
-        entry.destination,
+        "Gentle session #{id} · {}\n{}",
         entry.directory.display(),
         entry.questions.join("\n")
     );
@@ -63,19 +65,7 @@ pub(super) fn paint(window: &mut Window, ui: &mut egui::Ui, key: &Option<Key>) {
         let Destination::Gentle(id) = entry.destination else {
             continue;
         };
-        if window.board.filter.claiming_only && entry.questions.is_empty() {
-            continue;
-        }
-        let text = format!(
-            "Gentle session #{id} · {}\n{}",
-            entry.directory.display(),
-            entry.questions.join("\n")
-        );
-        if !window.board.filter.query.is_empty()
-            && !text
-                .to_lowercase()
-                .contains(&window.board.filter.query.to_lowercase())
-        {
+        if !visible(entry, &window.board.filter) {
             continue;
         }
         egui::Frame::group(ui.style()).show(ui, |ui| {
@@ -97,5 +87,26 @@ pub(super) fn paint(window: &mut Window, ui: &mut egui::Ui, key: &Option<Key>) {
                 window.board.native_activate = Some(entry.destination);
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn literal_session_number_is_visible_to_the_filter() {
+        let entry = gentle_task::BoardEntry {
+            destination: Destination::Gentle(1),
+            directory: std::env::temp_dir(),
+            project: None,
+            questions: vec![],
+            connected: true,
+        };
+        let mut filter = super::super::filter::Filter::default();
+        filter.query = "#1".into();
+        assert!(visible(&entry, &filter));
+        filter.query = "#2".into();
+        assert!(!visible(&entry, &filter));
     }
 }

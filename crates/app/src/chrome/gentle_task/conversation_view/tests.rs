@@ -1,3 +1,4 @@
+#![cfg(test)]
 use super::*;
 use egui::{Event as Input, Pos2};
 use std::{
@@ -617,6 +618,14 @@ fn native_review_sends_only_to_its_owner_with_delayed_receipt() {
     fs::set_permissions(&exe, fs::Permissions::from_mode(0o700)).unwrap();
     for name in ["a", "b"] {
         fs::create_dir(root.0.join(name)).unwrap();
+        assert!(
+            std::process::Command::new("git")
+                .args(["init", "-q"])
+                .current_dir(root.0.join(name))
+                .status()
+                .unwrap()
+                .success()
+        );
     }
     let mut window = crate::tests::window_of_tabs([["sleep 120", "sleep 120"]]);
     let ctx = egui::Context::default();
@@ -646,6 +655,9 @@ fn native_review_sends_only_to_its_owner_with_delayed_receipt() {
         std::thread::sleep(Duration::from_millis(5));
     }
     crate::sidebar::select(&mut window, crate::sidebar::Tool::Board);
+    let labels = wait(&mut window, &ctx, "a");
+    click(&mut window, &ctx, point(&labels, "Filter consoles"));
+    frame(&mut window, &ctx, vec![Input::Text("#1".into())]);
     let labels = wait(&mut window, &ctx, "Open Gentle session #1");
     click(&mut window, &ctx, point(&labels, "Open Gentle session #1"));
     let labels = wait(&mut window, &ctx, "Review work");

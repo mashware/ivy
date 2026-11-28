@@ -119,7 +119,6 @@ fn decode(line: &[u8], assistant_failed: &mut bool) -> Result<Option<Incoming>, 
 #[derive(Default)]
 struct DesktopChannel {
     sequence: u64,
-    switching: bool,
 }
 
 fn decode_record(
@@ -172,17 +171,6 @@ fn decode_record(
                         updates(Some(envelope));
                     }
                 } else if envelope["kind"] == "response" {
-                    let changed = envelope["ok"] == true
-                        && envelope["data"]["changed"] == true
-                        && envelope["data"]["id"].is_string();
-                    let switching =
-                        envelope["ok"] == false && envelope["error"]["code"] == "session_switching";
-                    if changed || (switching && !channel.switching) {
-                        updates(None);
-                        channel.sequence = 0;
-                        *reset = true;
-                    }
-                    channel.switching = switching;
                     if let Some(id) = envelope["requestId"].as_str() {
                         let pending = registry.lock().unwrap_or_else(|e| e.into_inner());
                         if let Some(request) = pending.get(id) {
@@ -442,11 +430,65 @@ mod tests {
         assert!(record(event("agents_update", 1)));
         assert_eq!(&*callback.borrow(), &[Some(4), None, Some(1)]);
         let switching = json!({"schema":stop::SCHEMA,"kind":"response","ok":false,"error":{"code":"session_switching"}});
-        assert!(record(switching.clone()));
+        assert!(!record(switching.clone()));
         assert!(!record(switching));
-        assert!(record(
+        assert!(!record(
             json!({"schema":stop::SCHEMA,"kind":"response","ok":true,"data":{"changed":true,"id":"new-session"}})
         ));
+    }
+
+    #[test]
+    fn foreign_reset_responses_cannot_retire_a_pending_diff() {
+        use super::super::changes::{Monitor, Read};
+        let mut monitor = Monitor::default();
+        let request = monitor.request(Read::Diff("root".into(), "file".into()), Instant::now());
+        let id = request["id"].as_str().unwrap().to_owned();
+        let mut bytes = Vec::new();
+        for (request_id, ok, data, error, extra) in [
+            (
+                "foreign",
+                true,
+                json!({"changed":true,"id":"other"}),
+                json!(null),
+                "x".repeat(128 * 1024),
+            ),
+            (
+                "foreign",
+                false,
+                json!(null),
+                json!({"code":"session_switching"}),
+                String::new(),
+            ),
+            (
+                id.as_str(),
+                true,
+                json!({"changed":true,"id":"other"}),
+                json!(null),
+                String::new(),
+            ),
+        ] {
+            let inner = json!({"schema":stop::SCHEMA,"kind":"response","requestId":request_id,"ok":ok,"data":data,"error":error,"extra":extra});
+            let outer = json!({"type":"extension_ui_request","method":"setWidget","widgetKey":"gentle-desktop-rpc","widgetLines":[inner.to_string()]});
+            bytes.extend(serde_json::to_vec(&outer).unwrap());
+            bytes.push(b'\n');
+        }
+        let (send, receive) = std::sync::mpsc::sync_channel(8);
+        let display = super::super::conversation::Display::new(std::sync::Arc::new(|| {}));
+        let updates = std::cell::Cell::new(0);
+        let _ = receive_projected(
+            Cursor::new(bytes),
+            &send,
+            &|_| updates.set(updates.get() + 1),
+            &display,
+            &monitor.pending,
+        );
+        assert_eq!(updates.get(), 0);
+        assert!(monitor.pending.lock().unwrap().contains_key(&id));
+        assert!(matches!(
+            receive.try_recv(),
+            Ok(Message::Incoming(Incoming::ChangesControl(_)))
+        ));
+        assert!(receive.try_recv().is_err());
     }
 
     #[test]
