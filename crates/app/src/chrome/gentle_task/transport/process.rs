@@ -191,6 +191,8 @@ pub(super) fn run(
     };
     let stdout = owned.child.stdout.take().expect("piped stdout");
     let mut stdin = owned.child.stdin.take().expect("piped stdin");
+    let changes = super::changes::Monitor::default();
+    let reader_registry = changes.pending.clone();
     let reader = inbox.clone();
     let feed = Arc::new(Mutex::new(HelperFeed::default()));
     let reader_feed = feed.clone();
@@ -210,6 +212,7 @@ pub(super) fn run(
                         .publish(event);
                 },
                 &reader_display,
+                &reader_registry,
             ) && let Err(
                 mpsc::TrySendError::Full(Message::Failed(reason))
                 | mpsc::TrySendError::Disconnected(Message::Failed(reason)),
@@ -278,6 +281,7 @@ pub(super) fn run(
         helpers.start(&writer);
     }
     let mut snapshot = super::snapshot::SnapshotMonitor::default();
+    let mut changes = changes;
     let mut expected_prompt = (!ready).then(|| wire::PROMPT_ID.to_owned());
     let mut has_assignment = !ready;
     let mut stop_after_ack = None;
@@ -302,6 +306,12 @@ pub(super) fn run(
         let tick = stop.tick(Instant::now());
         apply_stop(tick, &mut stop, &writer, &mut dialogs, &mut ready, emit)?;
         dialogs.expire(emit);
+        for read in changes.expired(Instant::now()) {
+            emit(super::changes::failure(
+                read,
+                "Gentle changes request timed out.",
+            ));
+        }
         helpers.poll(&writer);
         let (request, update) = snapshot.tick(helpers.monitor.supports_snapshot(), Instant::now());
         if let Some(update) = update {
@@ -325,6 +335,26 @@ pub(super) fn run(
             }
         };
         match msg {
+            Message::ReadChanges(read) => {
+                let request =
+                    match changes.checked(read, helpers.monitor.supports_changes(), Instant::now())
+                    {
+                        Ok(request) => request,
+                        Err(event) => {
+                            emit(event);
+                            continue;
+                        }
+                    };
+                let id = request["id"].as_str().unwrap().to_owned();
+                if writer.try_send(Outgoing::Command(request)).is_err()
+                    && let Some(read) = changes.take(&id)
+                {
+                    emit(super::changes::failure(
+                        read,
+                        "Gentle could not send the changes request.",
+                    ));
+                }
+            }
             Message::StopTask(visible) => {
                 dialogs.visible_at_stop = visible;
                 ready = false;
@@ -368,12 +398,40 @@ pub(super) fn run(
                     }
                 }
             }
+            Message::Incoming(Incoming::ChangesReset(reads)) => {
+                for read in reads {
+                    emit(super::changes::failure(
+                        read,
+                        "Gentle changed sessions before the read completed.",
+                    ));
+                }
+            }
+            Message::Incoming(Incoming::ChangesFailure(id)) => {
+                if let Some(read) = changes.take(&id) {
+                    emit(super::changes::failure(
+                        read,
+                        "Gentle sent an oversized changes response.",
+                    ));
+                }
+            }
+            Message::Incoming(Incoming::ChangesControl(value)) => {
+                if let Some(event) = changes.observe(&value) {
+                    emit(event);
+                }
+            }
             Message::Incoming(Incoming::SnapshotControl(value)) => {
                 if let Some(update) = snapshot.observe(&value, Instant::now()) {
                     emit(Event::Snapshot(update));
                 }
             }
             Message::Incoming(Incoming::HelperReset) => {
+                emit(Event::OwnerChanged);
+                for read in changes.reset() {
+                    emit(super::changes::failure(
+                        read,
+                        "Gentle changed sessions before the read completed.",
+                    ));
+                }
                 emit(Event::Snapshot(snapshot.reset()));
                 helpers.epoch += 1;
                 if has_assignment {
