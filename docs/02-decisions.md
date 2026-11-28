@@ -12858,4 +12858,5 @@ Effective window expiry is derived at display time without renewing the original
 timestamp or replacing an unknown percentage with zero. The chip, summary and full AI usage
 show the selected source; inactive fallback figures do not masquerade as current OAuth data.
 Both standard Retry-After forms are accepted, preserving the complete wait with bounded
-arithmetic instead of shortening a provider deadline.
+arithmetic instead of shortening a provider deadline. Window wake intervals are bounded
+separately: a wake rechecks the original provider hold and does not admit an early request.

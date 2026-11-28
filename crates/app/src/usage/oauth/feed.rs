@@ -178,7 +178,8 @@ impl Feed {
     fn tick(&mut self, ctx: &egui::Context, now: Instant) {
         match self.due(now) {
             Some(Duration::ZERO) => self.start(ctx),
-            Some(wait) => ctx.request_repaint_after(wait),
+            // D135 preserves the provider hold separately from the native window's wake horizon.
+            Some(wait) => ctx.request_repaint_after(wait.min(CADENCE)),
             None => {}
         }
     }
@@ -477,6 +478,44 @@ mod tests {
                     Some(Duration::ZERO)
                 );
             }
+        }
+    }
+
+    #[test]
+    fn provider_holds_schedule_safe_native_wakes_without_admitting_an_early_read() {
+        for seconds in [u64::MAX, 7200] {
+            let mut feed = Feed::new(Agent::Codex);
+            feed.enabled = true;
+            let now = Instant::now();
+            install(
+                &mut feed,
+                outcome(Some("a"), Err(Problem::Busy(seconds))),
+                now,
+            );
+            feed.wanted = true;
+            let ctx = egui::Context::default();
+            for _ in 0..4 {
+                let mut output = ctx.run_ui(Default::default(), |_| {});
+                output.textures_delta.clear();
+            }
+            let (sender, received) = mpsc::channel();
+            ctx.set_request_repaint_callback(move |request| {
+                // eframe 0.36.1 native glow and wgpu callbacks add this duration unchecked.
+                let deadline = Instant::now() + request.delay;
+                sender.send((request.delay, deadline)).unwrap();
+            });
+            let later = now + Duration::from_secs(90);
+            feed.tick(&ctx, later);
+            let (delay, deadline) = received
+                .recv_timeout(WAIT)
+                .expect("the provider hold must schedule a native wake");
+            assert!(delay > Duration::ZERO && delay <= CADENCE);
+            assert!(deadline > Instant::now());
+            assert_eq!(
+                feed.due(later),
+                Some(Duration::from_secs(seconds - 90)),
+                "a bounded wake must not shorten the provider admission hold"
+            );
         }
     }
 
