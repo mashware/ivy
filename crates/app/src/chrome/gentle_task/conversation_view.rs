@@ -34,6 +34,7 @@ pub(super) fn show(window: &mut Window, ui: &mut egui::Ui) -> bool {
     }
     let mut open = true;
     let mut action = None;
+    let mut review_action = None;
     let mut selector_open = false;
     let bounds = ctx.content_rect();
     let available = egui::Rect::from_min_max(
@@ -73,23 +74,42 @@ pub(super) fn show(window: &mut Window, ui: &mut egui::Ui) -> bool {
             if let Some(issue) = &task.issue {
                 ui.label(issue);
             }
-            egui::ScrollArea::vertical()
-                .id_salt(("native-history", id))
-                .max_height((bounds.height() - 450.).clamp(80., 320.))
-                .min_scrolled_height(80.)
-                .stick_to_bottom(true)
-                .show_viewport(ui, |ui, viewport| {
-                    history(ui, &task.transcript, &mut task.history_view, viewport);
-                });
-            egui::ScrollArea::vertical()
-                .id_salt(("native-state", id))
-                .max_height(105.)
-                .show(ui, |ui| {
-                    producer(ui, &task.snapshot);
-                    if let Some(list) = &task.helpers {
-                        view::helper_rows(ui, list);
-                    }
-                });
+            let native = task.review.get_or_insert_with(|| {
+                crate::viewer::native::SessionReview::new(id, task.directory.clone())
+            });
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut native.open, false, "Conversation");
+                if ui
+                    .selectable_value(&mut native.open, true, "Review work")
+                    .clicked()
+                {
+                    review_action = Some(crate::viewer::native::Action::Refresh);
+                }
+            });
+            if native.open {
+                let can_send = task.session.is_some() && task.turn == Turn::Ready;
+                if let Some(selected) = native.show(ui, &window.theme, can_send) {
+                    review_action = Some(selected);
+                }
+            } else {
+                egui::ScrollArea::vertical()
+                    .id_salt(("native-history", id))
+                    .max_height((bounds.height() - 450.).clamp(80., 320.))
+                    .min_scrolled_height(80.)
+                    .stick_to_bottom(true)
+                    .show_viewport(ui, |ui, viewport| {
+                        history(ui, &task.transcript, &mut task.history_view, viewport);
+                    });
+                egui::ScrollArea::vertical()
+                    .id_salt(("native-state", id))
+                    .max_height(105.)
+                    .show(ui, |ui| {
+                        producer(ui, &task.snapshot);
+                        if let Some(list) = &task.helpers {
+                            view::helper_rows(ui, list);
+                        }
+                    });
+            }
             ui.separator();
             action = controls(ui, task, id);
         });
@@ -143,6 +163,11 @@ pub(super) fn show(window: &mut Window, ui: &mut egui::Ui) -> bool {
     let owned = pointer_owned;
     if !ctx.input(|i| i.pointer.any_down()) {
         state.conversation_pointer = false;
+    }
+    if let Some(action) = review_action
+        && let Some(task) = state.sessions.get_mut(&id)
+    {
+        super::review::dispatch(task, action);
     }
     dispatch(state, action, &ctx);
     if !open {
@@ -206,7 +231,9 @@ fn controls(ui: &mut egui::Ui, task: &mut Task, id: u64) -> Option<view::Action>
             action = Some(view::Action::OpenConversation(id));
         }
     });
-    if task.session.is_none() || task.turn == Turn::Ready {
+    if !task.review.as_ref().is_some_and(|review| review.open)
+        && (task.session.is_none() || task.turn == Turn::Ready)
+    {
         ui.add(
             egui::TextEdit::multiline(&mut task.follow_up)
                 .id_salt(("native-composer", id))
@@ -250,10 +277,7 @@ fn dispatch(state: &mut GentleTasks, action: Option<view::Action>, ctx: &egui::C
             }
         }
         Some(view::Action::DiscardConversation(id)) => {
-            if state.sessions.get(&id).is_some_and(|t| t.session.is_none()) {
-                state.sessions.remove(&id);
-                state.selected_conversation = None;
-            }
+            super::review::discard(state, id);
         }
         Some(view::Action::OpenConversation(_)) => {
             state.previous_focus = ctx.memory(|m| m.focused());
@@ -355,6 +379,10 @@ mod tests;
 
 #[cfg(all(test, windows))]
 mod tests {
+    crate::windows_unix_omission!(
+        native_review_sends_only_to_its_owner_with_delayed_receipt,
+        "unix-only: drives executable Python shebang clients and private process pipes"
+    );
     crate::windows_unix_omission!(
         native_transcript_composer_and_neighbor_console_own_their_input_under_flood,
         "unix-only: drives executable Python shebang clients and a POSIX PTY receiver"

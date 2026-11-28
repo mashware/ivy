@@ -40,6 +40,7 @@ struct Pending {
 pub(super) struct Monitor {
     next_id: u64,
     supports_snapshot: Option<bool>,
+    supports_changes: Option<(bool, bool)>,
     pending: Option<Pending>,
     refresh: Option<(Instant, Read)>,
     event_support: bool,
@@ -57,12 +58,17 @@ pub(super) fn our_id(v: &Value) -> bool {
 }
 
 impl Monitor {
+    pub(super) fn supports_changes(&self) -> Option<(bool, bool)> {
+        self.supports_changes
+    }
+
     pub(super) fn supports_snapshot(&self) -> Option<bool> {
         self.supports_snapshot
     }
 
     pub(super) fn start(&mut self, now: Instant) -> Update {
         self.supports_snapshot = None;
+        self.supports_changes = None;
         self.event_support = false;
         self.sequence = 0;
         self.refresh = None;
@@ -180,6 +186,10 @@ impl Monitor {
                     .filter(|m| m.iter().all(Value::is_string))
                 {
                     self.supports_snapshot = Some(methods.iter().any(|m| m == "get_snapshot"));
+                    self.supports_changes = Some((
+                        methods.iter().any(|m| m == "get_changes"),
+                        methods.iter().any(|m| m == "get_change_diff"),
+                    ));
                 }
                 if !has(&data["methods"], "list_subagents") {
                     return (None, Some(Snapshot::Unavailable));

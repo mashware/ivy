@@ -11,6 +11,8 @@ use std::time::Duration;
 #[cfg(all(test, unix))]
 use std::time::Instant;
 
+mod native;
+
 const MARKDOWN_LIMIT: usize = 1024 * 1024;
 const CODE_LIMIT: usize = 1024 * 1024;
 /// How far into a file a NUL byte is looked for before it is called binary.

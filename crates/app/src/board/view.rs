@@ -86,6 +86,19 @@ fn paint_contents(
         &roles,
         &mut window.board.surface.child_hits,
     );
+    if !window.board.native_entries.is_empty() {
+        let waiting = window
+            .board
+            .native_entries
+            .iter()
+            .filter(|entry| !entry.questions.is_empty())
+            .count();
+        ui.label(format!(
+            "{} Gentle conversations · {} waiting for you",
+            window.board.native_entries.len(),
+            waiting
+        ));
+    }
     if sections.is_empty() && window.board.filter.is_active() {
         ui.weak(
             "No console matches this filter. Clear the field or choose All to see every console.",
@@ -207,6 +220,7 @@ fn paint_contents(
                         })
                         .inner;
                     window.board.surface.milestones = milestone_reader;
+                    super::native::paint(window, ui, &section.key);
                     if let Some(hit) = source_hit {
                         window.board.surface.child_hits.push(hit);
                     }
@@ -219,7 +233,7 @@ fn paint_contents(
                 }
                 // «By state» is about consoles: a project known only by its roadmap lives in
                 // «By milestone», which lays the whole plan out.
-                if section.entries.is_empty() {
+                if section.entries.is_empty() && !super::native::has(window, &section.key) {
                     continue;
                 }
                 let context_top = ui.next_widget_position().y;
@@ -228,6 +242,7 @@ fn paint_contents(
                     .inner_margin(egui::Margin::symmetric(super::bar::GUTTER, 4))
                     .show(ui, |ui| {
                         super::milestones::project_header(ui, section, claims, false, &roles);
+                        super::native::paint(window, ui, &section.key);
                     });
                 if stacked {
                     for c in COLUMNS {

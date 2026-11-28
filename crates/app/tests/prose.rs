@@ -76,6 +76,41 @@ use std::path::Path;
 /// entry down.
 const SOURCES: &[(&str, &str, usize)] = &[
     (
+        "src/board/native.rs",
+        include_str!("../src/board/native.rs"),
+        0,
+    ),
+    (
+        "src/chrome/gentle_task/projection.rs",
+        include_str!("../src/chrome/gentle_task/projection.rs"),
+        0,
+    ),
+    (
+        "src/chrome/gentle_task/review.rs",
+        include_str!("../src/chrome/gentle_task/review.rs"),
+        0,
+    ),
+    (
+        "src/chrome/gentle_task/transport/changes.rs",
+        include_str!("../src/chrome/gentle_task/transport/changes.rs"),
+        0,
+    ),
+    (
+        "src/viewer/native.rs",
+        include_str!("../src/viewer/native.rs"),
+        0,
+    ),
+    (
+        "src/viewer/native/ui.rs",
+        include_str!("../src/viewer/native/ui.rs"),
+        0,
+    ),
+    (
+        "src/viewer/native/local.rs",
+        include_str!("../src/viewer/native/local.rs"),
+        0,
+    ),
+    (
         "src/board/milestones/columns.rs",
         include_str!("../src/board/milestones/columns.rs"),
         0,
@@ -565,6 +600,11 @@ const SOURCES: &[(&str, &str, usize)] = &[
     (
         "src/viewer/focus.rs",
         include_str!("../src/viewer/focus.rs"),
+        0,
+    ),
+    (
+        "src/viewer/load/native.rs",
+        include_str!("../src/viewer/load/native.rs"),
         0,
     ),
     (

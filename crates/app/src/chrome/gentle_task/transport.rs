@@ -1,4 +1,5 @@
 //! Each native task owns the pipes of the client that accepted its prompt.
+pub(super) mod changes;
 pub(crate) mod conversation;
 mod helpers;
 pub(super) mod snapshot;
@@ -44,6 +45,9 @@ pub(super) enum Answer {
 
 #[derive(Debug)]
 pub(super) enum Event {
+    OwnerChanged,
+    Changes(Result<changes::Changes, String>),
+    ChangeDiff(Result<changes::ChangeDiff, String>),
     Helpers(HelperList),
     Snapshot(snapshot::SnapshotUpdate),
     PromptAccepted,
@@ -60,6 +64,7 @@ pub(super) enum Event {
 }
 
 enum Message {
+    ReadChanges(changes::Read),
     StopTask(Vec<String>),
     FollowUp(String),
     Submit(String, Answer),
@@ -290,6 +295,17 @@ impl Session {
 
     pub(super) fn display(&self) -> conversation::Display {
         self.display.clone()
+    }
+
+    pub(super) fn request_changes(&self) -> Result<(), String> {
+        self.enqueue(Message::ReadChanges(changes::Read::Changes))
+    }
+
+    pub(super) fn request_diff(&self, root: &str, path: &str) -> Result<(), String> {
+        self.enqueue(Message::ReadChanges(changes::Read::Diff(
+            root.into(),
+            path.into(),
+        )))
     }
 
     pub(super) fn request_stop(&mut self) -> Result<(), String> {

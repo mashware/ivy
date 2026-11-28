@@ -31,6 +31,9 @@ pub(super) struct Review {
     mode: Mode,
     draft: Option<Draft>,
     comments: Vec<Comment>,
+    comment_ids: Vec<u64>,
+    next_comment_id: u64,
+    native: bool,
     hunk: usize,
     scroll_to: Option<usize>,
     preview: bool,
@@ -47,6 +50,9 @@ impl Default for Review {
             mode: Mode::Unified,
             draft: None,
             comments: Vec::new(),
+            comment_ids: Vec::new(),
+            next_comment_id: 0,
+            native: false,
             hunk: 0,
             scroll_to: None,
             preview: false,
@@ -57,6 +63,27 @@ impl Default for Review {
 }
 
 impl Review {
+    pub(super) fn discard_comments(&mut self) {
+        self.comments.clear();
+        self.comment_ids.clear();
+        self.draft = None;
+        self.preview = false;
+    }
+    pub(super) fn native(&mut self) {
+        self.native = true;
+    }
+    pub(super) fn comment_ids(&self) -> Vec<u64> {
+        self.comment_ids.clone()
+    }
+    pub(super) fn remove_submitted(&mut self, ids: &[u64]) {
+        for index in (0..self.comment_ids.len()).rev() {
+            if ids.contains(&self.comment_ids[index]) {
+                self.comment_ids.remove(index);
+                self.comments.remove(index);
+            }
+        }
+        self.preview = false;
+    }
     pub(super) fn set_theme(&mut self, theme: crate::theme::Theme) {
         self.theme = theme;
     }
@@ -154,18 +181,14 @@ impl Review {
         height: f32,
         can_send: bool,
     ) -> Option<String> {
-        if height < 360.0 {
-            egui::ScrollArea::vertical()
-                .id_salt("review-short-column")
-                .max_height(height)
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    right_column_content(self, ui, doc, source_label, repository, height, can_send)
-                })
-                .inner
-        } else {
-            right_column_content(self, ui, doc, source_label, repository, height, can_send)
-        }
+        egui::ScrollArea::vertical()
+            .id_salt("review-short-column")
+            .max_height(height)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                right_column_content(self, ui, doc, source_label, repository, height, can_send)
+            })
+            .inner
     }
 }
 
@@ -208,10 +231,26 @@ fn right_column_content(
     }
     let mut send = None;
     if review.preview {
-        let text = preview_text(review, source_label, repository);
+        let text = if review.native {
+            preview_text(review, source_label, repository).replacen(
+                "Git review for console",
+                "Git review for Gentle session",
+                1,
+            )
+        } else {
+            preview_text(review, source_label, repository)
+        };
         ui.separator();
-        ui.label("Preview for console");
-        ui.label("The text is inserted without Enter. Submit it in the source console when ready.");
+        ui.label(if review.native {
+            "Preview for Gentle session"
+        } else {
+            "Preview for console"
+        });
+        ui.label(if review.native {
+            "Send this feedback to its owning session."
+        } else {
+            "The text is inserted without Enter. Submit it in the source console when ready."
+        });
         egui::Frame::new()
             .fill(review.theme.background())
             .inner_margin(8.0)
@@ -232,6 +271,8 @@ fn right_column_content(
                 Color32::RED,
                 "Comments cannot contain control characters other than tabs and newlines.",
             );
+        } else if review.native && text.len() > 16 * 1024 {
+            ui.colored_label(Color32::RED, "Feedback exceeds 16 KiB.");
         } else if !review.comments.is_empty() {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -239,8 +280,12 @@ fn right_column_content(
                         .add_enabled(
                             can_send,
                             egui::Button::new(
-                                RichText::new("Insert into console")
-                                    .color(review.theme.background()),
+                                RichText::new(if review.native {
+                                    "Send to session"
+                                } else {
+                                    "Insert into console"
+                                })
+                                .color(review.theme.background()),
                             )
                             .fill(review.theme.foreground()),
                         )
@@ -249,7 +294,11 @@ fn right_column_content(
                         send = Some(text);
                     }
                     if !can_send {
-                        ui.label("Origin console unavailable; comments cannot be inserted.");
+                        ui.label(if review.native {
+                            "Session unavailable; comments are retained."
+                        } else {
+                            "Origin console unavailable; comments cannot be inserted."
+                        });
                     }
                 });
             });
@@ -1083,6 +1132,63 @@ mod tests {
         assert_eq!(
             sent,
             "Git review for console \"console\"\nRepository: \"/repo\"\n\nFile: \"a.txt\"\nold line 1\nPlease revise\n"
+        );
+    }
+
+    #[test]
+    fn comment_click_survives_column_height_crossing_resize_threshold() {
+        let doc = Document::parse(
+            "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+new\n",
+        )
+        .unwrap();
+        let mut review = Review::default();
+        let ctx = egui::Context::default();
+        let mut run = |height: f32, events: Vec<egui::Event>| {
+            let output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1100., 900.),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    review.right_column(ui, &doc, "source", Path::new("/repo"), height, true);
+                },
+            );
+            let mut labels = Vec::new();
+            fn collect(shape: &Shape, labels: &mut Vec<(String, egui::Pos2)>) {
+                match shape {
+                    Shape::Text(text) => labels.push((
+                        text.galley.job.text.clone(),
+                        text.pos + text.galley.rect.center().to_vec2(),
+                    )),
+                    Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, labels)),
+                    _ => {}
+                }
+            }
+            for shape in &output.shapes {
+                collect(&shape.shape, &mut labels);
+            }
+            output.drop_without_applying_deltas();
+            labels
+        };
+        let labels = run(337., vec![]);
+        let pos = labels.iter().find(|(s, _)| s.ends_with("  old")).unwrap().1;
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        run(337., vec![egui::Event::PointerMoved(pos)]);
+        run(337., vec![button(true)]);
+        run(387., vec![button(false)]);
+        let labels = run(387., vec![]);
+        assert!(
+            labels.iter().any(|(s, _)| s == "Add comment"),
+            "comment editor not visible after resize: {labels:?}"
         );
     }
     #[test]

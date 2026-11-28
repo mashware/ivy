@@ -75,6 +75,34 @@ use std::path::Path;
 /// to.
 const MODULES: &[(&str, &str)] = &[
     (
+        "app/src/board/native.rs",
+        include_str!("../src/board/native.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/projection.rs",
+        include_str!("../src/chrome/gentle_task/projection.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/review.rs",
+        include_str!("../src/chrome/gentle_task/review.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/transport/changes.rs",
+        include_str!("../src/chrome/gentle_task/transport/changes.rs"),
+    ),
+    (
+        "app/src/viewer/native.rs",
+        include_str!("../src/viewer/native.rs"),
+    ),
+    (
+        "app/src/viewer/native/ui.rs",
+        include_str!("../src/viewer/native/ui.rs"),
+    ),
+    (
+        "app/src/viewer/native/local.rs",
+        include_str!("../src/viewer/native/local.rs"),
+    ),
+    (
         "app/src/usage/quota_broker.rs",
         include_str!("../src/usage/quota_broker.rs"),
     ),
@@ -766,6 +794,10 @@ const MODULES: &[(&str, &str)] = &[
     (
         "app/src/viewer/focus.rs",
         include_str!("../src/viewer/focus.rs"),
+    ),
+    (
+        "app/src/viewer/load/native.rs",
+        include_str!("../src/viewer/load/native.rs"),
     ),
     (
         "app/src/viewer/load.rs",

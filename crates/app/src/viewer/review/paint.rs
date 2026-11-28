@@ -16,7 +16,9 @@ pub(super) fn paint_line(
         "new"
     });
     let number = if side == "old" { line.old } else { line.new };
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::click());
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
+    let id = ui.make_persistent_id(("review-line", path, side, number));
+    let response = ui.interact(rect, id, egui::Sense::click());
     let ink = match line.kind {
         Change::Added => Some(review.theme.color(term_core::TermColor::Indexed(2))),
         Change::Removed => Some(review.theme.color(term_core::TermColor::Indexed(1))),
@@ -126,6 +128,8 @@ pub(super) fn comments(review: &mut Review, ui: &mut egui::Ui) {
         }
         if add {
             let draft = review.draft.take().unwrap();
+            review.next_comment_id += 1;
+            review.comment_ids.push(review.next_comment_id);
             review.comments.push(Comment {
                 location: draft.location,
                 text: draft.text,
@@ -152,6 +156,9 @@ pub(super) fn comments(review: &mut Review, ui: &mut egui::Ui) {
     }
     if let Some(index) = remove {
         review.comments.remove(index);
+        if index < review.comment_ids.len() {
+            review.comment_ids.remove(index);
+        }
         review.preview = false;
     }
 }

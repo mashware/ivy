@@ -1,7 +1,12 @@
 //! Window-owned interactions for explicitly submitted Gentle tasks.
 mod conversation_view;
+mod projection;
+mod review;
 mod transport;
 mod view;
+pub(crate) use projection::{
+    Entry as BoardEntry, entries as board_entries, open as open_conversation,
+};
 pub(crate) use transport::shutdown;
 
 use crate::Window;
@@ -47,6 +52,8 @@ enum Surface {
 
 struct Task {
     directory: PathBuf,
+    project: projection::Project,
+    review: Option<crate::viewer::native::SessionReview>,
     display: transport::conversation::Display,
     transcript: transport::conversation::Cache,
     snapshot: transport::snapshot::SnapshotState,
@@ -108,6 +115,9 @@ impl Task {
 
     fn receive(&mut self, event: Event) {
         match event {
+            Event::OwnerChanged => self.disconnect("Gentle changed its owning session. Start a new task; this review keeps its original source.".into()),
+            Event::Changes(result) => review::changes(self, result),
+            Event::ChangeDiff(result) => review::diff(self, result),
             Event::Snapshot(snapshot) => self.snapshot.apply(snapshot),
             Event::Helpers(list) => self.helpers = Some(list),
             Event::Question(question) => {
@@ -128,13 +138,17 @@ impl Task {
             Event::Uncertain(id) => self.set_status(&id, Status::Uncertain),
             Event::Expired(id) => self.dialogs.retain(|d| d.question.id != id),
             Event::PromptAccepted => {
-                if std::mem::take(&mut self.awaiting_prompt_receipt) {
+                if self.review.as_ref().is_some_and(|r| r.awaiting_receipt()) {
+                    self.review.as_mut().unwrap().accepted();
+                    self.awaiting_prompt_receipt = false;
+                } else if std::mem::take(&mut self.awaiting_prompt_receipt) {
                     self.follow_up.clear();
                 }
             }
             Event::Handled => self.initial_handled = true,
             Event::Notice(reason) => self.issue = Some(reason),
             Event::TurnFailed(reason) => {
+                review::failed(self, &reason, false);
                 self.failed = true;
                 self.awaiting_prompt_receipt = false;
                 self.turn = Turn::Ready;
@@ -150,6 +164,9 @@ impl Task {
                 message,
                 can_continue,
             } => {
+                if self.review.as_ref().is_some_and(|review| review.is_pending()) {
+                    review::failed(self, &message, true);
+                }
                 self.turn = if can_continue {
                     Turn::Ready
                 } else {
@@ -220,6 +237,7 @@ impl Task {
     }
 
     fn disconnect(&mut self, reason: String) {
+        review::failed(self, &reason, true);
         self.session = None;
         self.snapshot.unavailable = true;
         if let Some(list) = &mut self.helpers {
@@ -305,6 +323,8 @@ impl GentleTasks {
                 self.sessions.insert(
                     self.next,
                     Task {
+                        project: Default::default(),
+                        review: None,
                         display: session.display(),
                         transcript: Default::default(),
                         snapshot: Default::default(),
@@ -394,7 +414,11 @@ pub(crate) fn poll(window: &mut Window, ctx: &egui::Context) {
         state.selected_conversation = None;
         return;
     }
-    for task in state.sessions.values_mut() {
+    for (&id, task) in &mut state.sessions {
+        task.project.poll(&task.directory, ctx);
+        task.review.get_or_insert_with(|| {
+            crate::viewer::native::SessionReview::new(id, task.directory.clone())
+        });
         // Leave frame time for review when several sessions publish together.
         for _ in 0..16 {
             let Some(event) = task.session.as_mut().and_then(|s| s.try_event()) else {
@@ -432,6 +456,8 @@ mod tests {
     #[test]
     fn disconnect_keeps_unconfirmed_submission_and_clears_unanswered_routes() {
         let mut task = Task {
+            project: Default::default(),
+            review: None,
             display: transport::conversation::Display::new(Arc::new(|| {})),
             transcript: Default::default(),
             snapshot: Default::default(),
@@ -467,6 +493,8 @@ mod tests {
     #[test]
     fn stop_preserves_unconfirmed_work_and_drafts_until_the_client_reconciles_them() {
         let mut task = Task {
+            project: Default::default(),
+            review: None,
             display: transport::conversation::Display::new(Arc::new(|| {})),
             transcript: Default::default(),
             snapshot: Default::default(),
@@ -520,6 +548,8 @@ mod tests {
     #[test]
     fn acknowledgement_clears_only_a_submitted_follow_up_and_loss_preserves_its_draft() {
         let mut task = Task {
+            project: Default::default(),
+            review: None,
             display: transport::conversation::Display::new(Arc::new(|| {})),
             transcript: Default::default(),
             snapshot: Default::default(),
@@ -565,6 +595,8 @@ mod tests {
             ..Default::default()
         };
         let mut task = Task {
+            project: Default::default(),
+            review: None,
             display: transport::conversation::Display::new(Arc::new(|| {})),
             transcript: Default::default(),
             snapshot: Default::default(),
@@ -897,6 +929,8 @@ for line in sys.stdin:
             window.chrome.gentle_task.sessions.insert(
                 id,
                 Task {
+                    project: Default::default(),
+                    review: None,
                     display: session.display(),
                     transcript: Default::default(),
                     snapshot: Default::default(),

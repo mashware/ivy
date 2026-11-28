@@ -48,6 +48,34 @@ use std::path::Path;
 /// guard with no file to look at reads exactly like a clean one.
 const MODULES: &[(&str, &str)] = &[
     (
+        "src/board/native.rs",
+        include_str!("../src/board/native.rs"),
+    ),
+    (
+        "src/chrome/gentle_task/projection.rs",
+        include_str!("../src/chrome/gentle_task/projection.rs"),
+    ),
+    (
+        "src/chrome/gentle_task/review.rs",
+        include_str!("../src/chrome/gentle_task/review.rs"),
+    ),
+    (
+        "src/chrome/gentle_task/transport/changes.rs",
+        include_str!("../src/chrome/gentle_task/transport/changes.rs"),
+    ),
+    (
+        "src/viewer/native.rs",
+        include_str!("../src/viewer/native.rs"),
+    ),
+    (
+        "src/viewer/native/ui.rs",
+        include_str!("../src/viewer/native/ui.rs"),
+    ),
+    (
+        "src/viewer/native/local.rs",
+        include_str!("../src/viewer/native/local.rs"),
+    ),
+    (
         "src/board/milestones/tests.rs",
         include_str!("../src/board/milestones/tests.rs"),
     ),
@@ -397,6 +425,10 @@ const MODULES: &[(&str, &str)] = &[
     ),
     ("src/viewer.rs", include_str!("../src/viewer.rs")),
     ("src/viewer/load.rs", include_str!("../src/viewer/load.rs")),
+    (
+        "src/viewer/load/native.rs",
+        include_str!("../src/viewer/load/native.rs"),
+    ),
     (
         "src/viewer/markdown.rs",
         include_str!("../src/viewer/markdown.rs"),

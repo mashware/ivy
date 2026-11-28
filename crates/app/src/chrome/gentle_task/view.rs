@@ -55,12 +55,7 @@ fn interact(window: &mut Window, ui: &mut egui::Ui) -> bool {
                 state.close(&ctx);
             }
             Some(Action::DiscardConversation(id)) => {
-                if state.sessions.get(&id).is_some_and(|t| t.session.is_none()) {
-                    state.sessions.remove(&id);
-                    if state.selected_conversation == Some(id) {
-                        state.selected_conversation = None;
-                    }
-                }
+                super::review::discard(state, id);
                 state.prune(&ctx);
             }
             Some(Action::Close) => state.close(&ctx),

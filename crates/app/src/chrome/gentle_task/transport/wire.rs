@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 mod stop;
 pub(super) use stop::Stop;
 
-const MAX_LINE: usize = 2 * 1024 * 1024;
+const MAX_LINE: usize = 4 * 1024 * 1024;
 pub(super) const PROMPT_ID: &str = "ivy-initial-task";
 
 pub(super) enum Incoming {
@@ -24,6 +24,9 @@ pub(super) enum Incoming {
     StopControl(Value),
     HelperControl(Value),
     SnapshotControl(Value),
+    ChangesControl(Value),
+    ChangesFailure(String),
+    ChangesReset(Vec<super::changes::Read>),
     HelperReset,
     CommandError,
 }
@@ -39,6 +42,7 @@ pub(super) fn receive(
         target,
         updates,
         &super::conversation::Display::new(std::sync::Arc::new(|| {})),
+        &Default::default(),
     )
 }
 
@@ -47,6 +51,7 @@ pub(super) fn receive_projected(
     target: &Inbox,
     updates: &impl Fn(Option<Value>),
     display: &super::conversation::Display,
+    registry: &super::changes::Registry,
 ) -> Result<(), String> {
     let mut stream = BufReader::new(stdout);
     let mut line = Vec::new();
@@ -56,13 +61,13 @@ pub(super) fn receive_projected(
         line.clear();
         let len = stream
             .by_ref()
-            .take((MAX_LINE + 1) as u64)
+            .take((MAX_LINE + 2) as u64)
             .read_until(b'\n', &mut line)
             .map_err(|_| "Could not read the Gentle connection.")?;
         if len == 0 {
             return Err("The Gentle connection closed.".into());
         }
-        if len > MAX_LINE || line.last() != Some(&b'\n') {
+        if len > MAX_LINE + 1 || line.last() != Some(&b'\n') {
             return Err("Gentle sent an incomplete or oversized RPC event.".into());
         }
         let projection: Value =
@@ -75,7 +80,15 @@ pub(super) fn receive_projected(
             &mut channel,
             updates,
             &mut reset,
+            registry,
         )?;
+        if reset {
+            let pending = std::mem::take(&mut *registry.lock().unwrap_or_else(|e| e.into_inner()));
+            let reads = pending.into_values().map(|pending| pending.read).collect();
+            target
+                .try_send(Message::Incoming(Incoming::ChangesReset(reads)))
+                .map_err(|_| "Gentle reader control backlog exceeded its limit or closed.")?;
+        }
         if reset
             && target
                 .try_send(Message::Incoming(Incoming::HelperReset))
@@ -99,13 +112,13 @@ fn decode(line: &[u8], assistant_failed: &mut bool) -> Result<Option<Incoming>, 
         &mut DesktopChannel::default(),
         &|_| {},
         &mut false,
+        &Default::default(),
     )
 }
 
 #[derive(Default)]
 struct DesktopChannel {
     sequence: u64,
-    switching: bool,
 }
 
 fn decode_record(
@@ -114,6 +127,7 @@ fn decode_record(
     channel: &mut DesktopChannel,
     updates: &impl Fn(Option<Value>),
     reset: &mut bool,
+    registry: &super::changes::Registry,
 ) -> Result<Option<Incoming>, String> {
     let v: Value = serde_json::from_slice(line).map_err(|_| "Gentle sent an invalid RPC event.")?;
     match v["type"]
@@ -128,10 +142,24 @@ fn decode_record(
             };
             if let [line] = lines.as_slice()
                 && let Some(line) = line.as_str()
-                && let Ok(envelope) = serde_json::from_str::<Value>(line)
-                && envelope["schema"] == stop::SCHEMA
             {
+                let envelope: Value = serde_json::from_str(line)
+                    .map_err(|_| "Gentle sent an invalid desktop envelope.")?;
+                if let Some(id) = envelope["requestId"].as_str() {
+                    let pending = registry.lock().unwrap_or_else(|e| e.into_inner());
+                    if pending.contains_key(id)
+                        && (envelope["schema"] != stop::SCHEMA || envelope["kind"] != "response")
+                    {
+                        return Ok(Some(Incoming::ChangesFailure(id.into())));
+                    }
+                }
+                if envelope["schema"] != stop::SCHEMA {
+                    return Ok(None);
+                }
                 if envelope["kind"] == "event" {
+                    if line.len() > 128 * 1024 {
+                        return Ok(None);
+                    }
                     if let Some(seq) = envelope["seq"].as_u64().filter(|&seq| seq > 0) {
                         if seq < channel.sequence {
                             updates(None);
@@ -143,21 +171,24 @@ fn decode_record(
                         updates(Some(envelope));
                     }
                 } else if envelope["kind"] == "response" {
-                    let changed = envelope["ok"] == true
-                        && envelope["data"]["changed"] == true
-                        && envelope["data"]["id"].is_string();
-                    let switching =
-                        envelope["ok"] == false && envelope["error"]["code"] == "session_switching";
-                    if changed || (switching && !channel.switching) {
-                        updates(None);
-                        channel.sequence = 0;
-                        *reset = true;
+                    if let Some(id) = envelope["requestId"].as_str() {
+                        let pending = registry.lock().unwrap_or_else(|e| e.into_inner());
+                        if let Some(request) = pending.get(id) {
+                            let max = if matches!(request.read, super::changes::Read::Diff(..)) {
+                                super::changes::INNER_MAX
+                            } else {
+                                128 * 1024
+                            };
+                            if line.len() > max {
+                                return Ok(Some(Incoming::ChangesFailure(id.into())));
+                            }
+                            return Ok(Some(Incoming::ChangesControl(envelope)));
+                        }
                     }
-                    channel.switching = switching;
                     if line.len() <= 128 * 1024 && super::snapshot::our_id(&envelope["requestId"]) {
                         return Ok(Some(Incoming::SnapshotControl(envelope)));
                     }
-                    if helpers::our_id(&envelope["requestId"]) {
+                    if line.len() <= 128 * 1024 && helpers::our_id(&envelope["requestId"]) {
                         return Ok(Some(Incoming::HelperControl(envelope)));
                     }
                     if line.len() <= 128 * 1024 && stop::our_id(&envelope["requestId"]) {
@@ -166,6 +197,16 @@ fn decode_record(
                 }
             }
             Ok(None)
+        }
+        "response"
+            if v["id"].as_str().is_some_and(|id| {
+                registry
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .contains_key(id)
+            }) =>
+        {
+            Ok(Some(Incoming::ChangesControl(v)))
         }
         "response" if super::snapshot::our_id(&v["id"]) => Ok(Some(Incoming::SnapshotControl(v))),
         "response" if helpers::our_id(&v["id"]) => Ok(Some(Incoming::HelperControl(v))),
@@ -377,6 +418,7 @@ mod tests {
                         .push(update.map(|v| v["seq"].as_u64().unwrap()));
                 },
                 &mut reset,
+                &Default::default(),
             )
             .unwrap();
             reset
@@ -388,11 +430,65 @@ mod tests {
         assert!(record(event("agents_update", 1)));
         assert_eq!(&*callback.borrow(), &[Some(4), None, Some(1)]);
         let switching = json!({"schema":stop::SCHEMA,"kind":"response","ok":false,"error":{"code":"session_switching"}});
-        assert!(record(switching.clone()));
+        assert!(!record(switching.clone()));
         assert!(!record(switching));
-        assert!(record(
+        assert!(!record(
             json!({"schema":stop::SCHEMA,"kind":"response","ok":true,"data":{"changed":true,"id":"new-session"}})
         ));
+    }
+
+    #[test]
+    fn foreign_reset_responses_cannot_retire_a_pending_diff() {
+        use super::super::changes::{Monitor, Read};
+        let mut monitor = Monitor::default();
+        let request = monitor.request(Read::Diff("root".into(), "file".into()), Instant::now());
+        let id = request["id"].as_str().unwrap().to_owned();
+        let mut bytes = Vec::new();
+        for (request_id, ok, data, error, extra) in [
+            (
+                "foreign",
+                true,
+                json!({"changed":true,"id":"other"}),
+                json!(null),
+                "x".repeat(128 * 1024),
+            ),
+            (
+                "foreign",
+                false,
+                json!(null),
+                json!({"code":"session_switching"}),
+                String::new(),
+            ),
+            (
+                id.as_str(),
+                true,
+                json!({"changed":true,"id":"other"}),
+                json!(null),
+                String::new(),
+            ),
+        ] {
+            let inner = json!({"schema":stop::SCHEMA,"kind":"response","requestId":request_id,"ok":ok,"data":data,"error":error,"extra":extra});
+            let outer = json!({"type":"extension_ui_request","method":"setWidget","widgetKey":"gentle-desktop-rpc","widgetLines":[inner.to_string()]});
+            bytes.extend(serde_json::to_vec(&outer).unwrap());
+            bytes.push(b'\n');
+        }
+        let (send, receive) = std::sync::mpsc::sync_channel(8);
+        let display = super::super::conversation::Display::new(std::sync::Arc::new(|| {}));
+        let updates = std::cell::Cell::new(0);
+        let _ = receive_projected(
+            Cursor::new(bytes),
+            &send,
+            &|_| updates.set(updates.get() + 1),
+            &display,
+            &monitor.pending,
+        );
+        assert_eq!(updates.get(), 0);
+        assert!(monitor.pending.lock().unwrap().contains_key(&id));
+        assert!(matches!(
+            receive.try_recv(),
+            Ok(Message::Incoming(Incoming::ChangesControl(_)))
+        ));
+        assert!(receive.try_recv().is_err());
     }
 
     #[test]
@@ -425,7 +521,14 @@ mod tests {
         }
         bytes.extend_from_slice(b"{\"type\":\"extension_ui_request\",\"method\":\"confirm\",\"id\":\"q\",\"title\":\"Continue?\"}\n");
         let (send, receive) = std::sync::mpsc::sync_channel(1);
-        let error = receive_projected(Cursor::new(bytes), &send, &|_| {}, &display).unwrap_err();
+        let error = receive_projected(
+            Cursor::new(bytes),
+            &send,
+            &|_| {},
+            &display,
+            &Default::default(),
+        )
+        .unwrap_err();
         assert!(error.contains("closed"));
         assert!(
             matches!(receive.try_recv(), Ok(Message::Incoming(Incoming::Question(q))) if q.id == "q")
@@ -476,6 +579,53 @@ mod tests {
             )
             .unwrap(),
             Some(Incoming::SnapshotControl(_))
+        ));
+    }
+    #[test]
+    fn pending_diff_admits_large_and_escaped_payloads_with_independent_limits() {
+        use super::super::changes::{Monitor, Read};
+        let mut monitor = Monitor::default();
+        let request = monitor.request(Read::Diff("root".into(), "file".into()), Instant::now());
+        let id = request["id"].as_str().unwrap();
+        let widget = |id: &str, diff: &str| {
+            let inner = json!({"schema":stop::SCHEMA,"kind":"response","requestId":id,"ok":true,"data":{"root":"root","path":"file","diff":diff,"truncated":false}});
+            serde_json::to_vec(&json!({"type":"extension_ui_request","method":"setWidget","widgetKey":"gentle-desktop-rpc","widgetLines":[inner.to_string()]})).unwrap()
+        };
+        let decode_pending = |line: &[u8]| {
+            decode_record(
+                line,
+                &mut false,
+                &mut DesktopChannel::default(),
+                &|_| {},
+                &mut false,
+                &monitor.pending,
+            )
+            .unwrap()
+        };
+        for diff in ["x".repeat(160 * 1024), "\"\\\n\t".repeat(64 * 1024)] {
+            let Some(Incoming::ChangesControl(value)) = decode_pending(&widget(id, &diff)) else {
+                panic!("valid pending diff rejected")
+            };
+            assert!(
+                matches!(super::super::changes::result(Read::Diff("root".into(), "file".into()), &value), super::super::Event::ChangeDiff(Ok(d)) if d.diff == diff)
+            );
+        }
+        assert!(decode_pending(&widget("ivy-changes-999", &"x".repeat(160 * 1024))).is_none());
+        let Some(Incoming::ChangesControl(value)) =
+            decode_pending(&widget(id, &"x".repeat(256 * 1024 + 1)))
+        else {
+            panic!()
+        };
+        assert!(matches!(
+            super::super::changes::result(Read::Diff("root".into(), "file".into()), &value),
+            super::super::Event::ChangeDiff(Err(_))
+        ));
+        assert!(matches!(
+            decode_pending(&widget(
+                id,
+                &"x".repeat(super::super::changes::INNER_MAX + 1)
+            )),
+            Some(Incoming::ChangesFailure(_))
         ));
     }
 }

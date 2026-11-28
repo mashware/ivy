@@ -60,6 +60,13 @@ const FINISHED_CRATES: &[&str] = &["panel-contract", "host-load", "term-core", "
 /// A crate whose every file ends up here is **not** thereby ready for [`FINISHED_CRATES`]: that list
 /// is the stronger claim, and this one cannot add up to it.
 const GLOSSARY_CLEAN_FILES: &[&str] = &[
+    "app/src/board/native.rs",
+    "app/src/chrome/gentle_task/projection.rs",
+    "app/src/chrome/gentle_task/review.rs",
+    "app/src/chrome/gentle_task/transport/changes.rs",
+    "app/src/viewer/native.rs",
+    "app/src/viewer/native/ui.rs",
+    "app/src/viewer/native/local.rs",
     "app/build.rs",
     "app/src/board/milestones/columns.rs",
     "app/src/board/milestones/compact.rs",
@@ -153,6 +160,7 @@ const GLOSSARY_CLEAN_FILES: &[&str] = &[
     "app/src/viewer.rs",
     "app/src/viewer/focus.rs",
     "app/src/viewer/load.rs",
+    "app/src/viewer/load/native.rs",
     "app/src/viewer/markdown.rs",
     "app/src/viewer/markdown/selection.rs",
     "app/src/viewer/markdown/selection_tests.rs",
@@ -439,6 +447,13 @@ const GLOSSARY_PENDING_FILES: &[&str] = &[
 /// What *can* be enforced here is a **file** name, and [`no_retired_file_name_is_still_cited`] reads
 /// this file for exactly that — it found two.
 const CITATIONS_CHECKED: &[(&str, &str)] = &[
+    ("app/src/board/native.rs", "app"),
+    ("app/src/chrome/gentle_task/projection.rs", "app"),
+    ("app/src/chrome/gentle_task/review.rs", "app"),
+    ("app/src/chrome/gentle_task/transport/changes.rs", "app"),
+    ("app/src/viewer/native.rs", "app"),
+    ("app/src/viewer/native/ui.rs", "app"),
+    ("app/src/viewer/native/local.rs", "app"),
     ("app/build.rs", "app"),
     ("app/tests/scope_launch.rs", "app"),
     ("term-core/src/scope.rs", "term-core"),
@@ -522,6 +537,7 @@ const CITATIONS_CHECKED: &[(&str, &str)] = &[
     ("app/src/viewer.rs", "app"),
     ("app/src/viewer/focus.rs", "app"),
     ("app/src/viewer/load.rs", "app"),
+    ("app/src/viewer/load/native.rs", "app"),
     ("app/src/viewer/markdown.rs", "app"),
     ("app/src/viewer/markdown/selection.rs", "app"),
     ("app/src/viewer/markdown/selection_tests.rs", "app"),

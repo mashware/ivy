@@ -1,13 +1,13 @@
 [
   {
     "binary": "app/app:lib",
-    "name": "usage::allowances::native::tests::scripted_reply_is_independent_of_shared_cleanup_capacity",
-    "reason": "unix-only: requires Linux x86_64 private-stdio Codex client fixtures"
+    "name": "chrome::gentle_task::conversation_view::tests::native_review_sends_only_to_its_owner_with_delayed_receipt",
+    "reason": "unix-only: drives executable Python shebang clients and private process pipes"
   },
   {
     "binary": "app/app:lib",
-    "name": "usage::chip::summary_tests::gentle_composer_takes_over_an_open_summary_without_leaking_its_draft",
-    "reason": "unix-only: uses stty raw mode and cat to witness independent console input"
+    "name": "chrome::gentle_task::conversation_view::tests::native_transcript_composer_and_neighbor_console_own_their_input_under_flood",
+    "reason": "unix-only: drives executable Python shebang clients and a POSIX PTY receiver"
   },
   {
     "binary": "app/app:lib",
@@ -2305,6 +2305,16 @@
   },
   {
     "binary": "app/app:lib",
+    "name": "usage::allowances::native::tests::scripted_reply_is_independent_of_shared_cleanup_capacity",
+    "reason": "unix-only: requires Linux x86_64 private-stdio Codex client fixtures"
+  },
+  {
+    "binary": "app/app:lib",
+    "name": "usage::chip::summary_tests::gentle_composer_takes_over_an_open_summary_without_leaking_its_draft",
+    "reason": "unix-only: uses stty raw mode and cat to witness independent console input"
+  },
+  {
+    "binary": "app/app:lib",
     "name": "usage::quota_broker::tests::the_chip_follows_receipt_order_between_launches_in_the_same_second",
     "reason": "unix-only: Claude allowance reporting requires Linux socket peer and process-scope verification"
   },
@@ -2337,10 +2347,5 @@
     "binary": "app/app:lib",
     "name": "usage::chip::summary_tests::the_summary_blocks_buttons_and_keeps_keyboard_input_during_motion",
     "reason": "unix-only: uses stty raw mode and cat to witness the console program's input"
-  },
-  {
-    "binary": "app/app:lib",
-    "name": "chrome::gentle_task::conversation_view::tests::native_transcript_composer_and_neighbor_console_own_their_input_under_flood",
-    "reason": "unix-only: drives executable Python shebang clients and a POSIX PTY receiver"
   }
 ]
