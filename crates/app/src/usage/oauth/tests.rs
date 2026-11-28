@@ -878,3 +878,189 @@ fn the_real_transport_preserves_long_and_date_form_retry_after_headers() {
             .is_some_and(|seconds| (10_790..=10_800).contains(&seconds))
     );
 }
+
+fn consent_frame(
+    feeds: &mut Feeds,
+    ctx: &egui::Context,
+    events: Vec<egui::Event>,
+) -> Vec<egui::Pos2> {
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1200.0, 1200.0),
+            )),
+            events,
+            ..Default::default()
+        },
+        |ui| feeds.show(ui),
+    );
+    output.textures_delta.clear();
+    output
+        .shapes
+        .iter()
+        .filter_map(|shape| match &shape.shape {
+            egui::Shape::Text(text)
+                if text.galley.text() == "Read the allowance with this sign-in" =>
+            {
+                Some(egui::Rect::from_min_size(text.pos, text.galley.size()).center())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn click_consent(feeds: &mut Feeds, ctx: &egui::Context, provider: usize) {
+    let checkboxes = consent_frame(feeds, ctx, vec![]);
+    assert_eq!(checkboxes.len(), 2, "both consent controls must be painted");
+    let at = checkboxes[provider];
+    for pressed in [true, false] {
+        consent_frame(
+            feeds,
+            ctx,
+            vec![
+                egui::Event::PointerMoved(at),
+                egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+    }
+}
+
+#[test]
+fn visible_consent_controls_are_independent_forget_on_disable_and_restart_off() {
+    use std::sync::{Arc, atomic::AtomicUsize};
+    let ctx = egui::Context::default();
+    let mut view = crate::usage::View::default();
+    let claude_calls = Arc::new(AtomicUsize::new(0));
+    let codex_calls = Arc::new(AtomicUsize::new(0));
+    let calls = Arc::clone(&claude_calls);
+    view.oauth.claude.stub_without_consent(move |_| {
+        calls.fetch_add(1, Ordering::SeqCst);
+        Outcome::from_test_result(Ok(Some(parse_claude(CLAUDE_BODY, NOW).unwrap())))
+    });
+    let calls = Arc::clone(&codex_calls);
+    view.oauth.codex.stub_without_consent(move |_| {
+        calls.fetch_add(1, Ordering::SeqCst);
+        Outcome::from_test_result(Ok(Some(parse_codex(CODEX_BODY, NOW).unwrap())))
+    });
+    let now = Instant::now();
+    view.oauth.begin_pass(&ctx, now);
+    assert_eq!(view.oauth.claude.source(NOW), None);
+    assert_eq!(view.oauth.codex.source(NOW), None);
+    assert_eq!(claude_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(codex_calls.load(Ordering::SeqCst), 0);
+
+    click_consent(&mut view.oauth, &ctx, 0);
+    view.oauth.begin_pass(&ctx, now);
+    view.oauth.claude.complete_worker_at_for_test(now);
+    assert!(matches!(
+        view.oauth.claude.source(NOW),
+        Some(Source::Read(_))
+    ));
+    assert_eq!(view.oauth.codex.source(NOW), None);
+    assert_eq!(claude_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(codex_calls.load(Ordering::SeqCst), 0);
+
+    click_consent(&mut view.oauth, &ctx, 1);
+    view.oauth.begin_pass(&ctx, now);
+    view.oauth.codex.complete_worker_at_for_test(now);
+    assert_eq!(claude_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(codex_calls.load(Ordering::SeqCst), 1);
+    view.open_for_test();
+    view.close(&ctx);
+    assert!(matches!(
+        view.oauth.claude.source(NOW),
+        Some(Source::Read(_))
+    ));
+    assert!(matches!(
+        view.oauth.codex.source(NOW),
+        Some(Source::Read(_))
+    ));
+
+    click_consent(&mut view.oauth, &ctx, 0);
+    assert_eq!(
+        view.oauth.claude.source(NOW),
+        None,
+        "off forgets immediately"
+    );
+    assert!(matches!(
+        view.oauth.codex.source(NOW),
+        Some(Source::Read(_))
+    ));
+    click_consent(&mut view.oauth, &ctx, 0);
+    assert!(
+        matches!(view.oauth.claude.source(NOW), Some(Source::Waiting(_))),
+        "re-enabling must not restore the forgotten figure"
+    );
+    click_consent(&mut view.oauth, &ctx, 0);
+    click_consent(&mut view.oauth, &ctx, 1);
+    assert_eq!(
+        view.oauth.codex.source(NOW),
+        None,
+        "off forgets immediately"
+    );
+    view.oauth.begin_pass(&ctx, now + Duration::from_secs(3600));
+    assert_eq!(claude_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(codex_calls.load(Ordering::SeqCst), 1);
+
+    let reopened = crate::usage::View::default();
+    assert_eq!(reopened.oauth.claude.source(NOW), None);
+    assert_eq!(reopened.oauth.codex.source(NOW), None);
+}
+
+#[test]
+fn measured_frames_do_not_admit_enabled_oauth_workers() {
+    use std::sync::{Arc, atomic::AtomicUsize};
+    let mut window = crate::tests::window_of_tabs([["sleep 30", "sleep 30"]]);
+    let ctx = egui::Context::default();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&calls);
+    window.usage.oauth.codex.stub_outcome(move |_| {
+        counted.fetch_add(1, Ordering::SeqCst);
+        Outcome::from_test_result(Ok(Some(parse_codex(CODEX_BODY, NOW).unwrap())))
+    });
+    let frame = |window: &mut crate::Window| {
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            crate::usage::begin_pass(window, ui);
+        });
+        output.textures_delta.clear();
+    };
+    let now = Instant::now();
+    frame(&mut window);
+    window
+        .usage
+        .oauth
+        .codex
+        .complete_worker_at_for_test(now - Duration::from_secs(301));
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        1,
+        "normal frame launches a read"
+    );
+
+    window.usage.measuring = true;
+    frame(&mut window);
+    // Drain an accidentally admitted real worker so the count assertion cannot race its start.
+    if window.usage.oauth.codex.due_for_test(now).is_none() {
+        window.usage.oauth.codex.complete_worker_at_for_test(now);
+    }
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        1,
+        "a measured frame must not launch the enabled OAuth worker"
+    );
+
+    window.usage.measuring = false;
+    frame(&mut window);
+    window.usage.oauth.codex.complete_worker_at_for_test(now);
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        2,
+        "the due read was preserved"
+    );
+}

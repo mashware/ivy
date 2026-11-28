@@ -326,6 +326,25 @@ mod tests {
             self.stub = Some(Arc::new(stub));
         }
 
+        pub(in crate::usage) fn stub_without_consent(
+            &mut self,
+            stub: impl Fn(&AtomicBool) -> Outcome + Send + Sync + 'static,
+        ) {
+            self.stub = Some(Arc::new(stub));
+        }
+
+        pub(in crate::usage) fn complete_worker_at_for_test(&mut self, now: Instant) {
+            let pending = self
+                .pending
+                .as_mut()
+                .expect("a physical worker was admitted");
+            let reply = pending.result.recv_timeout(WAIT).unwrap();
+            let (sender, result) = mpsc::sync_channel(1);
+            sender.send(reply).unwrap();
+            pending.result = result;
+            self.poll(now);
+        }
+
         pub(in crate::usage) fn wait_for_reply(&mut self) {
             let deadline = Instant::now() + Duration::from_secs(5);
             while self.pending.is_some() && Instant::now() < deadline {
@@ -599,5 +618,61 @@ mod tests {
         assert_eq!(value(&feed, EPOCH).windows[0].window.used, Some(42.0));
         assert_eq!(count.load(Ordering::SeqCst), 2);
         assert_eq!(active.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn physical_reads_follow_completion_and_open_view_boundaries() {
+        let ctx = egui::Context::default();
+        let mut feeds = Feeds::default();
+        let (started, starts) = mpsc::channel();
+        let (release, released) = mpsc::sync_channel(1);
+        let released = Mutex::new(released);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&calls);
+        feeds.codex.stub_outcome(move |_| {
+            let call = count.fetch_add(1, Ordering::SeqCst) + 1;
+            started.send(call).unwrap();
+            if call == 1 {
+                released.lock().unwrap().recv_timeout(WAIT).unwrap();
+            }
+            outcome(Some("cadence"), Ok(Some(reading(42.0))))
+        });
+        let start = Instant::now();
+        feeds.begin_pass(&ctx, start);
+        assert_eq!(starts.recv_timeout(WAIT).unwrap(), 1);
+        let finished = start + Duration::from_secs(600);
+        feeds.begin_pass(&ctx, finished);
+        assert_eq!(calls.load(Ordering::SeqCst), 1, "first worker still runs");
+        release.send(()).unwrap();
+        feeds.codex.complete_worker_at_for_test(finished);
+        feeds.begin_pass(&ctx, finished + Duration::from_secs(299));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            feeds.codex.due(finished + Duration::from_secs(299)),
+            Some(Duration::from_secs(1)),
+            "no second physical worker was admitted before completion + 300s"
+        );
+        let second = finished + Duration::from_secs(300);
+        feeds.begin_pass(&ctx, second);
+        assert_eq!(starts.recv_timeout(WAIT).unwrap(), 2);
+        feeds.codex.complete_worker_at_for_test(second);
+        feeds.opened();
+        feeds.begin_pass(&ctx, second + Duration::from_secs(59));
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert_eq!(
+            feeds.codex.due(second + Duration::from_secs(59)),
+            Some(Duration::from_secs(241)),
+            "opening a view must not admit a worker before one minute"
+        );
+        feeds.begin_pass(&ctx, second + Duration::from_secs(60));
+        assert_eq!(starts.recv_timeout(WAIT).unwrap(), 3);
+        feeds
+            .codex
+            .complete_worker_at_for_test(second + Duration::from_secs(60));
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+        assert_eq!(
+            value(&feeds.codex, EPOCH).windows[0].window.used,
+            Some(42.0)
+        );
     }
 }
