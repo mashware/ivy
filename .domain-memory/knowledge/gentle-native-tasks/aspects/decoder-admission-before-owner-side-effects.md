@@ -19,11 +19,16 @@ tags:
   - review
 feature_id: feat_gentle-native-tasks_1hj07x
 ---
+ ## What it does
 
-## What it does
-
-A foreign or oversized response can retire the active owner if changed or session_switching fields are applied before rejection. Enforce size and exact pending request class before any semantic side effect; an integration that admits no owner-transition command must not treat arbitrary responses as ownership evidence. Pair the foreign-response negative witness with an admitted sequence-rewind event positive control.
+A foreign or oversized response can retire the active owner if changed or
+session_switching fields are applied before rejection. Enforce size and exact
+pending request class before any semantic side effect; an integration that
+admits no owner-transition command must not treat arbitrary responses as
+ownership evidence. Pair the foreign-response negative witness with an admitted
+sequence-rewind event positive control.
 
 ## Where it lives
 
-crates/app/src/chrome/gentle_task/transport/wire.rs, crates/app/src/chrome/gentle_task/transport/process.rs
+crates/app/src/chrome/gentle_task/transport/wire.rs,
+crates/app/src/chrome/gentle_task/transport/process.rs

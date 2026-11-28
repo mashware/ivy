@@ -20,11 +20,15 @@ tags:
   - review
 feature_id: feat_term-core_nx0g1r
 ---
+ ## What it does
 
-## What it does
-
-A conditional ScrollArea changes widget ancestry during a press/release when responsive height crosses its threshold. Stable outer and row IDs alone did not preserve the click: the measured press at 337 px and release at 387 px crossed a 360 px wrapper branch. Keep the wrapper tree stable; a frame-driven click regression killed the original conditional wrapper.
+A conditional ScrollArea changes widget ancestry during a press/release when
+responsive height crosses its threshold. Stable outer and row IDs alone did not
+preserve the click: the measured press at 337 px and release at 387 px crossed a
+360 px wrapper branch. Keep the wrapper tree stable; a frame-driven click
+regression killed the original conditional wrapper.
 
 ## Where it lives
 
-crates/app/src/viewer/review.rs, crates/app/src/chrome/gentle_task/conversation_view/tests.rs
+crates/app/src/viewer/review.rs,
+crates/app/src/chrome/gentle_task/conversation_view/tests.rs

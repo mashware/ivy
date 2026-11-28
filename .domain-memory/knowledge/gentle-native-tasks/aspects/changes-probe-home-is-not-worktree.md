@@ -19,11 +19,15 @@ tags:
   - review
 feature_id: feat_gentle-native-tasks_1hj07x
 ---
+ ## What it does
 
-## What it does
-
-Gentle 5.1.0 intentionally excludes HOME and broad user directories from session changes roots. A real probe with the temporary worktree as HOME advertised change capabilities but returned changes_unavailable; moving isolated profiles outside the projects made both reads work. Unavailable is not evidence of a clean repository.
+Gentle 5.1.0 intentionally excludes HOME and broad user directories from session
+changes roots. A real probe with the temporary worktree as HOME advertised
+change capabilities but returned changes_unavailable; moving isolated profiles
+outside the projects made both reads work. Unavailable is not evidence of a
+clean repository.
 
 ## Where it lives
 
-prototypes/gentle-rpc/conversation.py, crates/app/src/chrome/gentle_task/transport/changes.rs
+prototypes/gentle-rpc/conversation.py,
+crates/app/src/chrome/gentle_task/transport/changes.rs

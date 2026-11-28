@@ -20,11 +20,16 @@ tags:
   - review
 feature_id: feat_gentle-native-tasks_1hj07x
 ---
+ ## What it does
 
-## What it does
-
-Gentle desktop diff admission must distinguish decoded UTF-8 diff bytes, the decoded inner response, and the twice-encoded outer JSONL record. Only an exact pending diff response may use 256 KiB decoded diff and 2 MiB inner under the 4 MiB outer record; ordinary control stays 128 KiB. Exercise the production decoder at ASCII and escape-expansion boundaries: a generous outer line alone does not make a legal diff admissible.
+Gentle desktop diff admission must distinguish decoded UTF-8 diff bytes, the
+decoded inner response, and the twice-encoded outer JSONL record. Only an exact
+pending diff response may use 256 KiB decoded diff and 2 MiB inner under the 4
+MiB outer record; ordinary control stays 128 KiB. Exercise the production
+decoder at ASCII and escape-expansion boundaries: a generous outer line alone
+does not make a legal diff admissible.
 
 ## Where it lives
 
-crates/app/src/chrome/gentle_task/transport/wire.rs, prototypes/gentle-rpc/README.md
+crates/app/src/chrome/gentle_task/transport/wire.rs,
+prototypes/gentle-rpc/README.md

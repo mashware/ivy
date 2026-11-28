@@ -18,10 +18,12 @@ tags:
   - review
 feature_id: feat_gentle-native-tasks_1hj07x
 ---
+ ## What it does
 
-## What it does
-
-Gentle 5.1.0 clips task text in UTF-16 units. A valid 500-character CJK title can occupy 1500 UTF-8 bytes, so a receiver's display byte budget must not invalidate the whole snapshot. Separate protocol admission from explicitly marked display clipping; the native snapshot-text probe produced this title.
+Gentle 5.1.0 clips task text in UTF-16 units. A valid 500-character CJK title
+can occupy 1500 UTF-8 bytes, so a receiver's display byte budget must not
+invalidate the whole snapshot. Separate protocol admission from explicitly
+marked display clipping; the native snapshot-text probe produced this title.
 
 ## Where it lives
 

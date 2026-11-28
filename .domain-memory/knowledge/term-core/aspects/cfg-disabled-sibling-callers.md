@@ -20,11 +20,15 @@ tags:
   - review
 feature_id: feat_term-core_nx0g1r
 ---
+ ## What it does
 
-## What it does
-
-Moving a helper can pass every Linux test while a Windows-only sibling retains its old module path. Native Windows CI in PR 303 failed E0425 before tests ran. Audit cfg-disabled callers after extraction and check both the explicit sibling path and pub(super) visibility; platform-specific compilation is the witness.
+Moving a helper can pass every Linux test while a Windows-only sibling retains
+its old module path. Native Windows CI in PR 303 failed E0425 before tests ran.
+Audit cfg-disabled callers after extraction and check both the explicit sibling
+path and pub(super) visibility; platform-specific compilation is the witness.
 
 ## Where it lives
 
-crates/app/src/chrome/gentle_task/transport/process/owned.rs, crates/app/src/chrome/gentle_task/transport/process/windows.rs, crates/app/src/chrome/gentle_task/transport/process.rs
+crates/app/src/chrome/gentle_task/transport/process/owned.rs,
+crates/app/src/chrome/gentle_task/transport/process/windows.rs,
+crates/app/src/chrome/gentle_task/transport/process.rs

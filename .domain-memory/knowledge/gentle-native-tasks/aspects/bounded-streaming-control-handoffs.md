@@ -21,11 +21,15 @@ tags:
   - backpressure
 feature_id: feat_gentle-native-tasks_1hj07x
 ---
+ ## What it does
 
-## What it does
-
-A display stream that bypasses only the supervisor-to-GUI queue can still block control traffic at the reader-to-supervisor queue. Coalesce display updates before both bounded handoffs; a second blocking display queue merely moves the stall. Saturate each boundary and test shutdown independently, because a successful ordinary stream does not prove control remains live.
+A display stream that bypasses only the supervisor-to-GUI queue can still block
+control traffic at the reader-to-supervisor queue. Coalesce display updates
+before both bounded handoffs; a second blocking display queue merely moves the
+stall. Saturate each boundary and test shutdown independently, because a
+successful ordinary stream does not prove control remains live.
 
 ## Where it lives
 
-crates/app/src/chrome/gentle_task/transport.rs, transport/wire.rs and transport/process.rs.
+crates/app/src/chrome/gentle_task/transport.rs, transport/wire.rs and
+transport/process.rs.

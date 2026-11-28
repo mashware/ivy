@@ -20,10 +20,13 @@ tags:
   - review
 feature_id: feat_term-core_nx0g1r
 ---
+ ## What it does
 
-## What it does
-
-A completed background file read may wait while its view is hidden. Assigning the timestamp on GUI consumption falsely makes old bytes appear fresh, including in forwarded feedback. Capture observation time and fingerprint alongside content in the worker result. Test delayed consumption after the read completes for both text and images.
+A completed background file read may wait while its view is hidden. Assigning
+the timestamp on GUI consumption falsely makes old bytes appear fresh, including
+in forwarded feedback. Capture observation time and fingerprint alongside
+content in the worker result. Test delayed consumption after the read completes
+for both text and images.
 
 ## Where it lives
 
