@@ -2337,5 +2337,10 @@
     "binary": "app/app:lib",
     "name": "usage::chip::summary_tests::the_summary_blocks_buttons_and_keeps_keyboard_input_during_motion",
     "reason": "unix-only: uses stty raw mode and cat to witness the console program's input"
+  },
+  {
+    "binary": "app/app:lib",
+    "name": "chrome::gentle_task::conversation_view::tests::native_transcript_composer_and_neighbor_console_own_their_input_under_flood",
+    "reason": "unix-only: drives executable Python shebang clients and a POSIX PTY receiver"
   }
 ]

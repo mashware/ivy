@@ -627,6 +627,30 @@ const MODULES: &[(&str, &str)] = &[
         include_str!("../src/chrome/gentle_task/transport/wire.rs"),
     ),
     (
+        "app/src/chrome/gentle_task/transport/conversation.rs",
+        include_str!("../../app/src/chrome/gentle_task/transport/conversation.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/transport/terminal.rs",
+        include_str!("../../app/src/chrome/gentle_task/transport/terminal.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/conversation_view.rs",
+        include_str!("../../app/src/chrome/gentle_task/conversation_view.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/conversation_view/tests.rs",
+        include_str!("../../app/src/chrome/gentle_task/conversation_view/tests.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/transport/snapshot.rs",
+        include_str!("../../app/src/chrome/gentle_task/transport/snapshot.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/transport/process/owned.rs",
+        include_str!("../../app/src/chrome/gentle_task/transport/process/owned.rs"),
+    ),
+    (
         "app/src/chrome/gentle_task/transport/helpers.rs",
         include_str!("../src/chrome/gentle_task/transport/helpers.rs"),
     ),
@@ -960,6 +984,10 @@ const MODULES: &[(&str, &str)] = &[
     (
         "app/src/chrome/traffic_lights.rs",
         include_str!("../src/chrome/traffic_lights.rs"),
+    ),
+    (
+        "app/src/chrome/input.rs",
+        include_str!("../src/chrome/input.rs"),
     ),
     ("app/src/chrome.rs", include_str!("../src/chrome.rs")),
     (

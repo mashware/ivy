@@ -12,6 +12,8 @@ mod chip;
 mod codex_controls;
 mod paint;
 mod report;
+#[cfg(all(test, unix))]
+pub(crate) use chip::fixture_codex_reading;
 pub(crate) use chip::{paint as paint_chip, show_summary};
 use paint::paint_summary;
 pub(crate) use report::configure_measurement;
