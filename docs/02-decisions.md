@@ -12623,7 +12623,7 @@ and can race with Claude or the person's edits. An account cache would give
 current meaning to data that does not identify an account. A single viewer
 timer would wake Ivy when the AI usage screen is closed.
 
-**Amended by [D132](#d132--the-title-bar-chip-reads-allowances-with-ai-usage-closed)
+**Amended by [D134](#d134--the-title-bar-chip-reads-allowances-with-ai-usage-closed)
 (#283):** while the title bar's chip shows Claude, a change in a launch's
 windows wakes the window with AI usage closed. An unchanged snapshot from the same launch
 does not wake it while the displayed reading is still fresh; another launch or renewal of a stale
@@ -12648,7 +12648,7 @@ to avoid observed unrelated reads. Auth and its lifecycle belong to the official
 access from Ivy. A single workspace ID cannot distinguish two users in that workspace. The pinned
 protocol semantics and native evidence initially cover Linux x86_64 and that release only.
 
-**Amended by [D132](#d132--the-title-bar-chip-reads-allowances-with-ai-usage-closed) (#283):**
+**Amended by [D134](#d134--the-title-bar-chip-reads-allowances-with-ai-usage-closed) (#283):**
 closing the view no longer invalidates the result or cancels the request; only disabling allowance
 reads does. While reads are enabled and the chip shows Codex, Ivy reads again five minutes after
 the last read finished. No release is pinned any more: the identity evidence of every read is
@@ -12679,7 +12679,44 @@ Direct account access is unnecessary for local history.
 
 **Discarded.** Automatic executable discovery at startup would turn an installed command into an implicit preference. An always-visible empty task section would reserve workspace space before a producer had anything to publish. Making Ivy's own authentication a prerequisite would break D4.
 
-## D132 — The title bar chip reads allowances with AI usage closed
+## D132 — Keyboard focus follows visible neighbors and Board owns its directions
+
+Directional shortcuts move focus within the active tab. At a split with several neighbors,
+prefer the nearest facing edge, then the widest shared span and the nearest center. A maximized
+console keeps the keyboard until restored. Maximizing and restoring use the same shortcut and
+the same view as the header control.
+
+Board directions have independent bindings. Plain arrows can navigate cards while a shell or
+editor still receives its own arrows. The existing previous-tab and next-tab bindings keep
+their meaning. Discarded a shared directional binding because it would force a user who wants
+plain arrows on Board to change the way they type in a terminal. Cycling panes in tree order
+would make the same gesture jump in different visual directions after a split.
+
+## D133 — Start a native Gentle task explicitly and keep review replies with its session
+
+**Decision.** Offer an initial prompt through **New Gentle task** when the integration is enabled. Keep **New Gentle session** for interactive console use. The task runs in the selected project's directory in its own Gentle process. Use that process and the exact dialog ID to answer or cancel. A pending question may announce itself during another project's review. Opening it is an explicit action. Preserve the file, hunk and reading position throughout.
+
+**Reason.** In the two-process experiment, identically worded questions belonged to different live processes. A reply written to the process had no receipt for helper continuation. Name the project and session; show an uncertain outcome when delivery cannot be established. Let the installed client own authentication.
+
+**Discarded.** Attaching the interactive protocol after launch has no documented support in Gentle 5.1.0. Guessing a helper from nearby activity would misattribute overlapping questions. Opening the originating console would displace the active review. A complete transcript and continuing conversation belong to the next roadmap phase.
+
+### Stopping work while keeping the conversation (#296)
+
+**Decision.** Stop the current assignment within its owning Gentle session. Keep the client and conversation available for the next prompt. Match cancellation and status to the selected session and to each producer-issued work ID. Show unresolved work when an installed client cannot verify its outcome. Closing the session remains a separate action.
+
+**Reason.** With two Gentle Shell 5.1.0 sessions, aborting the foreground turn could leave a background helper running. The owner later reported that helper cancelled after a targeted request. A second session rejected the foreign helper ID and completed its own work. The user chose to preserve the conversation after a stop.
+
+**Discarded.** Terminating the launcher ends the live conversation. An acknowledgement for a turn abort cannot establish that its delegates stopped. A bounded list cannot prove the absence of other work.
+
+### Listing helpers by their owning session (#298)
+
+**Decision.** Display the bounded helper list reported by the installed Gentle client within its native session. Use the producer's helper ID, name and declared state. Keep the last snapshot visible with an unavailable or disconnected indication when a current observation fails. Empty lists contribute no helper controls.
+
+**Reason.** Different sessions can launch helpers with the same name. Only their private connection and producer-issued IDs establish ownership. Gentle 5.1.0 exposes a bounded list and owner-driven updates. A disappearing entry can have fallen outside that view.
+
+**Discarded.** Inferring helper completion from disappearance would invent state. Matching names across sessions would combine independent work. Parsing terminal painting would duplicate the producer's semantics.
+
+## D134 — The title bar chip reads allowances with AI usage closed
 
 **Decision.** A chip in the wide title bar shows the subscription allowances a person has enabled
 in this window (#283). It amends D128 and D129 in four places:

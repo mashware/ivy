@@ -371,7 +371,7 @@ fn received_quota_is_painted_only_in_the_open_view_and_the_chip_declares_its_rea
     window.usage.close_frame();
 
     // Closed, the view paints nothing; what the chip still reads is declared under its own series
-    // and nothing else is set aside (D132).
+    // and nothing else is set aside (D134).
     window.usage.close(&ctx);
     let before = window.timed_separately;
     let mut hidden = ctx.run_ui(input(), |ui| crate::usage::begin_pass(&mut window, ui));
@@ -391,7 +391,7 @@ fn received_quota_is_painted_only_in_the_open_view_and_the_chip_declares_its_rea
 }
 
 /// While the chip shows Claude and AI usage is closed, a launch wakes the window when its windows
-/// change and not when it repeats them (D132).
+/// change and not when it repeats them (D134).
 #[test]
 fn with_the_view_closed_only_a_changed_value_wakes_the_window_for_the_chip() {
     let wakes = Arc::new(AtomicUsize::new(0));

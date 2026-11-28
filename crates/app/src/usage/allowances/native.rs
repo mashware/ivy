@@ -419,7 +419,7 @@ mod tests {
         }
     }
 
-    /// No release is pinned (D132): any `codex-cli <semver>` is read, and the evidence of each
+    /// No release is pinned (D134): any `codex-cli <semver>` is read, and the evidence of each
     /// read decides. What does not name a release is refused by name.
     #[test]
     fn any_codex_cli_release_is_accepted_and_a_missing_one_is_named() {

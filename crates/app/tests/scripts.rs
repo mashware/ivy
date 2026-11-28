@@ -615,6 +615,38 @@ const MODULES: &[(&str, &str)] = &[
         include_str!("../src/project_view/tests.rs"),
     ),
     (
+        "app/src/chrome/gentle_task/transport.rs",
+        include_str!("../src/chrome/gentle_task/transport.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/transport/process.rs",
+        include_str!("../src/chrome/gentle_task/transport/process.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/transport/wire.rs",
+        include_str!("../src/chrome/gentle_task/transport/wire.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/transport/helpers.rs",
+        include_str!("../src/chrome/gentle_task/transport/helpers.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/transport/wire/stop.rs",
+        include_str!("../src/chrome/gentle_task/transport/wire/stop.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/view.rs",
+        include_str!("../src/chrome/gentle_task/view.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task.rs",
+        include_str!("../src/chrome/gentle_task.rs"),
+    ),
+    (
+        "app/src/chrome/gentle_task/transport/process/windows.rs",
+        include_str!("../src/chrome/gentle_task/transport/process/windows.rs"),
+    ),
+    (
         "app/src/chrome/gentle.rs",
         include_str!("../src/chrome/gentle.rs"),
     ),
@@ -824,6 +856,14 @@ const MODULES: &[(&str, &str)] = &[
         "app/src/console_input.rs",
         include_str!("../src/console_input.rs"),
     ),
+    (
+        "app/src/console_input/navigation.rs",
+        include_str!("../src/console_input/navigation.rs"),
+    ),
+    (
+        "app/src/console_input/navigation/interaction_tests.rs",
+        include_str!("../src/console_input/navigation/interaction_tests.rs"),
+    ),
     ("app/src/board.rs", include_str!("../src/board.rs")),
     (
         "app/src/board/input.rs",
@@ -840,6 +880,14 @@ const MODULES: &[(&str, &str)] = &[
     (
         "app/src/board/view.rs",
         include_str!("../src/board/view.rs"),
+    ),
+    (
+        "app/src/board/view/hint.rs",
+        include_str!("../src/board/view/hint.rs"),
+    ),
+    (
+        "app/src/board/view/state.rs",
+        include_str!("../src/board/view/state.rs"),
     ),
     (
         "app/src/board/probe.rs",
@@ -1065,6 +1113,10 @@ const MODULES: &[(&str, &str)] = &[
     (
         "app/src/settings/store.rs",
         include_str!("../src/settings/store.rs"),
+    ),
+    (
+        "app/src/settings/window.rs",
+        include_str!("../src/settings/window.rs"),
     ),
     ("app/src/lib.rs", include_str!("../src/lib.rs")),
     (

@@ -55,7 +55,7 @@ pub(super) fn bind_observation(
     // In 0.167.2 this field, including false, survives only when the backend's account AND user
     // match active auth; accountId alone would accept another user in the workspace. With no
     // release pinned it is the evidence every read must carry, and its absence is a refusal.
-    // Residual risk (D132): its meaning as a witness was proven for 0.167.2 only; 0.172.0 was
+    // Residual risk (D134): its meaning as a witness was proven for 0.167.2 only; 0.172.0 was
     // seen to send it for a matching user, not to withhold it for another. A release that sends
     // it unconditionally would let another user's reading through this check.
     if !response["ordinaryUsageAllowed"].is_boolean() {

@@ -309,7 +309,7 @@ impl QuotaView {
         }
     }
 
-    /// A timer expiry is not evidence of a newer producer receipt (D132).
+    /// A timer expiry is not evidence of a newer producer receipt (D134).
     pub(super) fn chip_source(&self) -> super::chip::Source {
         if !self.enabled.load(Ordering::Acquire) {
             return super::chip::Source::Off;

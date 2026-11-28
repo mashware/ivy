@@ -392,6 +392,46 @@ const SOURCES: &[(&str, &str, usize)] = &[
         0,
     ),
     (
+        "src/chrome/gentle_task/transport.rs",
+        include_str!("../src/chrome/gentle_task/transport.rs"),
+        0,
+    ),
+    (
+        "src/chrome/gentle_task/transport/process.rs",
+        include_str!("../src/chrome/gentle_task/transport/process.rs"),
+        0,
+    ),
+    (
+        "src/chrome/gentle_task/transport/wire.rs",
+        include_str!("../src/chrome/gentle_task/transport/wire.rs"),
+        0,
+    ),
+    (
+        "src/chrome/gentle_task/transport/helpers.rs",
+        include_str!("../src/chrome/gentle_task/transport/helpers.rs"),
+        0,
+    ),
+    (
+        "src/chrome/gentle_task/transport/wire/stop.rs",
+        include_str!("../src/chrome/gentle_task/transport/wire/stop.rs"),
+        0,
+    ),
+    (
+        "src/chrome/gentle_task/view.rs",
+        include_str!("../src/chrome/gentle_task/view.rs"),
+        0,
+    ),
+    (
+        "src/chrome/gentle_task.rs",
+        include_str!("../src/chrome/gentle_task.rs"),
+        0,
+    ),
+    (
+        "src/chrome/gentle_task/transport/process/windows.rs",
+        include_str!("../src/chrome/gentle_task/transport/process/windows.rs"),
+        0,
+    ),
+    (
         "src/chrome/gentle.rs",
         include_str!("../src/chrome/gentle.rs"),
         0,
@@ -674,6 +714,16 @@ const SOURCES: &[(&str, &str, usize)] = &[
         include_str!("../src/console_input.rs"),
         1,
     ),
+    (
+        "src/console_input/navigation.rs",
+        include_str!("../src/console_input/navigation.rs"),
+        0,
+    ),
+    (
+        "src/console_input/navigation/interaction_tests.rs",
+        include_str!("../src/console_input/navigation/interaction_tests.rs"),
+        0,
+    ),
     ("src/board.rs", include_str!("../src/board.rs"), 1),
     (
         "src/board/branches.rs",
@@ -723,6 +773,16 @@ const SOURCES: &[(&str, &str, usize)] = &[
         1,
     ),
     ("src/board/view.rs", include_str!("../src/board/view.rs"), 1),
+    (
+        "src/board/view/hint.rs",
+        include_str!("../src/board/view/hint.rs"),
+        1,
+    ),
+    (
+        "src/board/view/state.rs",
+        include_str!("../src/board/view/state.rs"),
+        0,
+    ),
     (
         "src/board/probe.rs",
         include_str!("../src/board/probe.rs"),
@@ -991,6 +1051,11 @@ const SOURCES: &[(&str, &str, usize)] = &[
         3,
     ),
     (
+        "src/settings/window.rs",
+        include_str!("../src/settings/window.rs"),
+        17,
+    ),
+    (
         "src/settings/store.rs",
         include_str!("../src/settings/store.rs"),
         2,
@@ -1203,7 +1268,7 @@ const SOURCES: &[(&str, &str, usize)] = &[
         include_str!("../src/tests/header_controls.rs"),
         1,
     ),
-    ("src/settings.rs", include_str!("../src/settings.rs"), 599),
+    ("src/settings.rs", include_str!("../src/settings.rs"), 596),
     ("src/keyboard.rs", include_str!("../src/keyboard.rs"), 985),
     ("src/painter.rs", include_str!("../src/painter.rs"), 746),
     (
@@ -2668,6 +2733,16 @@ const PROTOTYPES: &[(&str, &str, usize)] = &[
     (
         "prototypes/gentle-rpc/probe.py",
         include_str!("../../../prototypes/gentle-rpc/probe.py"),
+        95,
+    ),
+    (
+        "prototypes/gentle-rpc/helpers.py",
+        include_str!("../../../prototypes/gentle-rpc/helpers.py"),
+        95,
+    ),
+    (
+        "prototypes/gentle-rpc/stop.py",
+        include_str!("../../../prototypes/gentle-rpc/stop.py"),
         95,
     ),
     (

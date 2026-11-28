@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 //! A glance at allowances must leave console keyboard and mouse input alone; only the summary's
-//! own rectangle may claim a gesture (D132).
+//! own rectangle may claim a gesture (D134).
 
 use super::Source;
 use super::bar_tests::{area, codex, integrated, painted};
@@ -472,6 +472,153 @@ crate::windows_unix_omission!(
     the_summary_blocks_buttons_and_keeps_keyboard_input_during_motion,
     "unix-only: uses stty raw mode and cat to witness the console program's input"
 );
+
+crate::windows_unix_omission!(
+    gentle_composer_takes_over_an_open_summary_without_leaking_its_draft,
+    "unix-only: uses stty raw mode and cat to witness independent console input"
+);
+
+#[cfg(unix)]
+#[test]
+fn gentle_composer_takes_over_an_open_summary_without_leaking_its_draft() {
+    use std::time::Duration;
+    use term_core::received::Received;
+
+    let received = [
+        Received::new("chip-gentle-first"),
+        Received::new("chip-gentle-second"),
+    ];
+    let scripts = received
+        .each_ref()
+        .map(|input| input.script("stty raw -echo"));
+    let mut window = crate::tests::window_of_tabs([[scripts[0].as_str(), scripts[1].as_str()]]);
+    for input in &received {
+        input.wait_until_ready(Duration::from_secs(5));
+    }
+    window.chrome.enable();
+    window.headers = window.headers.integrated(true);
+    window.gentle_enabled = true;
+    let ctx = egui::Context::default();
+    let area = area(1600.0);
+    ready(&mut window, &ctx, area, codex());
+    let console = window.active().panes()[1]
+        .painted_console
+        .as_ref()
+        .unwrap()
+        .area;
+    click(&mut window, &ctx, area, console.center());
+    let focused = window.active().focus;
+    assert_eq!(focused, window.active().panes()[1].name);
+    let summary = open_summary(&mut window, &ctx, area);
+    painted(
+        &mut window,
+        &ctx,
+        area,
+        vec![egui::Event::Text("BEFORE".into())],
+    );
+    assert_eq!(received[1].wait_for(6, Duration::from_secs(5)), b"BEFORE");
+
+    crate::chrome::gentle_task::start(&mut window, &ctx);
+    for _ in 0..2 {
+        painted(&mut window, &ctx, area, vec![]);
+    }
+    let shapes = painted(&mut window, &ctx, area, vec![]);
+    let labels = super::bar_tests::texts(&shapes);
+    assert!(labels.iter().any(|text| text == "Start task"), "{labels:?}");
+    assert!(
+        !labels.iter().any(|text| text == "Open AI usage"),
+        "the summary remained painted over the Gentle composer: {labels:?}"
+    );
+    assert!(crate::usage::chip_summary(&window.usage).is_none());
+    assert_eq!(window.active().focus, focused);
+
+    let at = summary.center();
+    painted(
+        &mut window,
+        &ctx,
+        area,
+        vec![
+            egui::Event::PointerMoved(at),
+            egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Secondary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+            egui::Event::Text("PRIVATE".into()),
+        ],
+    );
+    painted(
+        &mut window,
+        &ctx,
+        area,
+        vec![
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                delta: egui::vec2(0.0, 1.0),
+                modifiers: egui::Modifiers::NONE,
+                phase: egui::TouchPhase::Move,
+            },
+            egui::Event::Paste(" PASTED".into()),
+        ],
+    );
+    painted(
+        &mut window,
+        &ctx,
+        area,
+        vec![
+            egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Secondary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            },
+            egui::Event::Text(" RELEASE".into()),
+        ],
+    );
+    let draft = super::bar_tests::texts(&painted(&mut window, &ctx, area, vec![]));
+    assert!(
+        draft.iter().any(|text| text == "PRIVATE PASTED RELEASE"),
+        "the Gentle draft did not retain combined pointer/keyboard input: {draft:?}"
+    );
+    painted(
+        &mut window,
+        &ctx,
+        area,
+        vec![
+            egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            },
+            egui::Event::Text("DISMISS".into()),
+        ],
+    );
+    let resumed = painted(
+        &mut window,
+        &ctx,
+        area,
+        vec![egui::Event::Text("AFTER".into())],
+    );
+    assert!(
+        !super::bar_tests::texts(&resumed)
+            .iter()
+            .any(|text| text == "Start task")
+    );
+    assert_eq!(window.active().focus, focused);
+    for pane in window.active_mut().panes_mut() {
+        pane.pty.write(b"END").unwrap();
+    }
+    for (input, expected) in received.iter().zip([b"END".as_slice(), b"BEFOREAFTEREND"]) {
+        assert_eq!(
+            input.wait_for(expected.len(), Duration::from_secs(5)),
+            expected,
+            "composer input reached a console or changed the return target"
+        );
+    }
+}
 
 #[cfg(unix)]
 #[test]

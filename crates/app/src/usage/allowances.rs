@@ -77,7 +77,7 @@ enum Failure {
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     SameAccount(Account),
     /// The client answered, but without the evidence a verified reading needs; the text names
-    /// what was missing or what the client refused (D132).
+    /// what was missing or what the client refused (D134).
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     Refused(&'static str),
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -153,7 +153,7 @@ impl Drop for Pending {
     }
 }
 
-/// While the chip shows Codex, it is read again this long after the last read finished (D132):
+/// While the chip shows Codex, it is read again this long after the last read finished (D134):
 /// each read starts the official client, so the cadence is the cost a person pays for a live chip.
 const CADENCE: Duration = Duration::from_secs(5 * 60);
 
@@ -298,7 +298,7 @@ impl AllowanceView {
     }
 
     /// Revokes the reads: closing AI usage no longer does, since the chip reads with it closed
-    /// (D132, amending D129).
+    /// (D134, amending D129).
     pub(super) fn disable(&mut self) {
         self.enabled = false;
         self.observation = None;

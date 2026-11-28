@@ -46,7 +46,7 @@ pub(super) struct Wake {
 #[derive(Default)]
 struct WakeState {
     visible: bool,
-    /// The title bar must not wake on every statusline redraw (D132).
+    /// The title bar must not wake on every statusline redraw (D134).
     chip: bool,
     pending: bool,
     /// Switching producer is visible even when both publish identical windows.
