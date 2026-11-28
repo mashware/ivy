@@ -1134,6 +1134,63 @@ mod tests {
             "Git review for console \"console\"\nRepository: \"/repo\"\n\nFile: \"a.txt\"\nold line 1\nPlease revise\n"
         );
     }
+
+    #[test]
+    fn comment_click_survives_column_height_crossing_resize_threshold() {
+        let doc = Document::parse(
+            "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+new\n",
+        )
+        .unwrap();
+        let mut review = Review::default();
+        let ctx = egui::Context::default();
+        let mut run = |height: f32, events: Vec<egui::Event>| {
+            let output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1100., 900.),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    review.right_column(ui, &doc, "source", Path::new("/repo"), height, true);
+                },
+            );
+            let mut labels = Vec::new();
+            fn collect(shape: &Shape, labels: &mut Vec<(String, egui::Pos2)>) {
+                match shape {
+                    Shape::Text(text) => labels.push((
+                        text.galley.job.text.clone(),
+                        text.pos + text.galley.rect.center().to_vec2(),
+                    )),
+                    Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, labels)),
+                    _ => {}
+                }
+            }
+            for shape in &output.shapes {
+                collect(&shape.shape, &mut labels);
+            }
+            output.drop_without_applying_deltas();
+            labels
+        };
+        let labels = run(337., vec![]);
+        let pos = labels.iter().find(|(s, _)| s.ends_with("  old")).unwrap().1;
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        run(337., vec![egui::Event::PointerMoved(pos)]);
+        run(337., vec![button(true)]);
+        run(387., vec![button(false)]);
+        let labels = run(387., vec![]);
+        assert!(
+            labels.iter().any(|(s, _)| s == "Add comment"),
+            "comment editor not visible after resize: {labels:?}"
+        );
+    }
     #[test]
     fn empty_or_unsafe_review_cannot_be_sent() {
         let doc = Document::default();

@@ -29,6 +29,22 @@ struct Diff {
     review: Review,
 }
 
+struct DiffInput {
+    root: String,
+    path: String,
+    text: String,
+    truncated: bool,
+    observed: std::time::SystemTime,
+}
+
+struct DiffLoading {
+    root: String,
+    path: String,
+    truncated: bool,
+    observed: std::time::SystemTime,
+    job: super::load::Job<(Document, u64)>,
+}
+
 struct Pending {
     id: u64,
     text: String,
@@ -44,6 +60,8 @@ pub(crate) struct SessionReview {
     changes: Vec<Change>,
     truncated: bool,
     diff: Option<Diff>,
+    diff_input: Option<DiffInput>,
+    diff_loading: Option<DiffLoading>,
     local: local::Local,
     image: local::Local,
     tab: ui::Tab,
@@ -66,6 +84,8 @@ impl SessionReview {
             changes: Vec::new(),
             truncated: false,
             diff: None,
+            diff_input: None,
+            diff_loading: None,
             local: local::Local::default(),
             image: local::Local::default(),
             tab: ui::Tab::Changes,
@@ -94,22 +114,75 @@ impl SessionReview {
         text: String,
         truncated: bool,
     ) {
+        if self.has_unsent() {
+            self.read_pending = false;
+            self.message = "Send or clear the current review before opening another diff.".into();
+            return;
+        }
+        self.diff_input = Some(DiffInput {
+            root,
+            path,
+            text,
+            truncated,
+            observed: std::time::SystemTime::now(),
+        });
+    }
+
+    fn poll_diff(&mut self, ctx: &eframe::egui::Context) {
+        if let Some(input) = self.diff_input.take() {
+            let DiffInput {
+                root,
+                path,
+                text,
+                truncated,
+                observed,
+            } = input;
+            match super::load::spawn(ctx.clone(), move || {
+                use std::hash::{Hash, Hasher};
+                let mut hash = std::collections::hash_map::DefaultHasher::new();
+                text.hash(&mut hash);
+                let document = Document::parse(&text)?;
+                if !text.is_empty() && document.files.is_empty() {
+                    return Err("Gentle sent an invalid diff.".into());
+                }
+                Ok((document, hash.finish()))
+            }) {
+                Ok(job) => {
+                    self.diff_loading = Some(DiffLoading {
+                        root,
+                        path,
+                        truncated,
+                        observed,
+                        job,
+                    })
+                }
+                Err(error) => {
+                    self.read_pending = false;
+                    self.message = error;
+                }
+            }
+        }
+        let Some(result) = self
+            .diff_loading
+            .as_ref()
+            .and_then(|loading| super::load::take(&loading.job))
+        else {
+            return;
+        };
+        let loading = self.diff_loading.take().expect("completed diff job");
         self.read_pending = false;
-        use std::hash::{Hash, Hasher};
         if self.has_unsent() {
             self.message = "Send or clear the current review before opening another diff.".into();
             return;
         }
-        let mut hash = std::collections::hash_map::DefaultHasher::new();
-        text.hash(&mut hash);
-        match Document::parse(&text) {
-            Ok(document) => {
+        match result {
+            Ok((document, digest)) => {
                 self.diff = Some(Diff {
-                    root,
-                    path,
-                    digest: hash.finish(),
-                    observed: std::time::SystemTime::now(),
-                    truncated,
+                    root: loading.root,
+                    path: loading.path,
+                    digest,
+                    observed: loading.observed,
+                    truncated: loading.truncated,
                     document,
                     review: Review::default(),
                 });
@@ -236,6 +309,63 @@ mod tests {
         text
     }
 
+    fn wait_rendered(state: &mut SessionReview, ctx: &egui::Context, needle: &str) -> String {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let visible = rendered(state, ctx);
+            if visible.contains(needle) {
+                return visible;
+            }
+            assert!(Instant::now() < deadline, "missing {needle}: {visible}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn malformed_runtime_diff_stays_visible_as_error_and_keeps_previous_review() {
+        let ctx = egui::Context::default();
+        let mut state = SessionReview::new(7, PathBuf::from("/worktree"));
+        state.install_diff("r".into(), "a.txt".into(), "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+previous content\n".into(), false);
+        wait_rendered(&mut state, &ctx, "previous content");
+        state.install_diff(
+            "r".into(),
+            "a.txt".into(),
+            "this is not a diff".into(),
+            false,
+        );
+        let visible = wait_rendered(&mut state, &ctx, "Gentle sent an invalid diff.");
+        assert!(visible.contains("previous content"), "{visible}");
+        assert!(!visible.contains("No changes."), "{visible}");
+
+        state.install_diff("r".into(), "a.txt".into(), String::new(), false);
+        wait_rendered(&mut state, &ctx, "No changes.");
+    }
+
+    #[test]
+    fn diff_completed_after_new_draft_preserves_previous_review_and_draft() {
+        let ctx = egui::Context::default();
+        let mut state = SessionReview::new(7, PathBuf::from("/worktree"));
+        let diff = |text: &str| {
+            format!(
+                "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+{text}\n"
+            )
+        };
+        state.install_diff("r".into(), "a.txt".into(), diff("original result"), false);
+        wait_rendered(&mut state, &ctx, "original result");
+        state.install_diff("r".into(), "a.txt".into(), diff("new result"), false);
+        state.draft = "draft created while reading".into();
+        let visible = wait_rendered(
+            &mut state,
+            &ctx,
+            "Send or clear the current review before opening another diff.",
+        );
+        assert!(visible.contains("original result"), "{visible}");
+        assert!(!visible.contains("new result"), "{visible}");
+        state.tab = ui::Tab::Document;
+        let visible = rendered(&mut state, &ctx);
+        assert!(visible.contains("draft created while reading"), "{visible}");
+    }
+
     #[test]
     fn late_acceptance_preserves_visible_edits_after_uncertain_delivery() {
         let ctx = egui::Context::default();
@@ -312,16 +442,19 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         std::fs::write(root.0.join("a/plan.md"), "# CHANGED_ON_DISK\n").unwrap();
-        let a_text = rendered(&mut a, &ctx);
-        let b_text = rendered(&mut b, &ctx);
-        assert!(a_text.contains("OBSERVED_A_PLAN"), "{a_text}");
-        assert!(
-            !a_text.contains("CHANGED_ON_DISK") && !a_text.contains("OBSERVED_B_PLAN"),
-            "{a_text}"
-        );
-        assert!(
-            b_text.contains("OBSERVED_B_PLAN") && !b_text.contains("OBSERVED_A_PLAN"),
-            "{b_text}"
-        );
+        for _ in 0..20 {
+            let a_text = rendered(&mut a, &ctx);
+            let b_text = rendered(&mut b, &ctx);
+            assert!(a_text.contains("OBSERVED_A_PLAN"), "{a_text}");
+            assert!(
+                !a_text.contains("CHANGED_ON_DISK") && !a_text.contains("OBSERVED_B_PLAN"),
+                "{a_text}"
+            );
+            assert!(
+                b_text.contains("OBSERVED_B_PLAN") && !b_text.contains("OBSERVED_A_PLAN"),
+                "{b_text}"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 }

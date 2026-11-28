@@ -16,6 +16,7 @@ impl SessionReview {
         theme: &crate::theme::Theme,
         can_send: bool,
     ) -> Option<Action> {
+        self.poll_diff(ui.ctx());
         self.local.poll(ui.ctx());
         self.image.poll(ui.ctx());
         ui.push_id(("native-review", self.id), |ui| {
