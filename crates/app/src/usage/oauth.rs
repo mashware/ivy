@@ -1,19 +1,27 @@
 //! Subscription allowances read the way the providers' own tools read them (D135): the sign-in
 //! each client keeps on disk, used read-only, sent only to that provider's own usage endpoint.
 //!
-//! The token never leaves a worker thread's stack: it is read, put in one request's Authorization
-//! header and dropped. It is never renewed, written, cached, logged or quoted in an error — every
-//! failure is a fixed sentence — and an expired or refused one fails closed with «sign in again»,
-//! because renewing it would race the client that owns the file.
+//! D135 keeps credential values in the read worker and outgoing request, never in the view.
+//! Renewal belongs to the client that owns the file; an expired or refused sign-in asks the
+//! person to use that client again.
 
 use super::chip::{Agent, Allowance, FIVE_HOURS, Named, Reading, WEEK};
 use serde_json::Value;
 use std::{
-    ffi::OsString,
-    io::Read,
-    path::{Path, PathBuf},
-    time::Duration,
+    path::PathBuf,
+    sync::atomic::{AtomicBool, Ordering},
+    time::Instant,
 };
+
+mod credentials;
+mod http;
+use credentials::SignIn;
+pub(super) use credentials::{Owner, configured_path};
+#[cfg(test)]
+use credentials::{read_sign_in, sign_in_path};
+use http::{Https, Transport};
+#[cfg(test)]
+use std::{ffi::OsString, time::Duration};
 
 mod feed;
 pub(super) use feed::Feeds;
@@ -21,8 +29,6 @@ pub(super) use feed::Feeds;
 /// Both endpoints are fixed: a configurable base URL would be a way to send the token elsewhere.
 const CODEX_URL: &str = "https://chatgpt.com/backend-api/wham/usage";
 const CLAUDE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
-const MAX_BODY: u64 = 1 << 20;
-const MAX_FILE: u64 = 1 << 20;
 /// Without a Retry-After, a refused-for-load request waits a whole cadence.
 const BACK_OFF: u64 = 5 * 60;
 
@@ -35,19 +41,13 @@ impl std::fmt::Debug for Secret {
     }
 }
 
-#[derive(Debug)]
-pub(super) struct SignIn {
-    token: Secret,
-    /// Codex's account, which selects the workspace the usage is asked for.
-    account: Option<String>,
-}
-
 /// Why a read gave no reading. Each has one fixed sentence: nothing a file or a server said is
 /// ever quoted, so no token can reach the screen through an error.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Problem {
     /// Expired, or refused by the provider: only its owner can renew it.
     SignIn,
+    Profile,
     Unreadable,
     /// The provider asked to wait this many seconds.
     Busy(u64),
@@ -59,6 +59,7 @@ pub(super) enum Problem {
 impl Problem {
     pub(super) fn text(self, agent: Agent) -> &'static str {
         match (self, agent) {
+            (Self::Profile, _) => "The configured profile must use an absolute directory path.",
             (Self::SignIn, Agent::Claude) => "Sign in again by using Claude.",
             (Self::SignIn, Agent::Codex) => "Sign in again by using Codex.",
             (Self::Unreadable, Agent::Claude) => "Could not read Claude's sign-in file.",
@@ -71,133 +72,21 @@ impl Problem {
     }
 }
 
-/// Where each client keeps its sign-in: `CODEX_HOME` or `~/.codex` for Codex, and
-/// `CLAUDE_CONFIG_DIR` or `~/.claude` for Claude Code.
-pub(super) fn sign_in_path(
-    agent: Agent,
-    var: impl Fn(&str) -> Option<OsString>,
-    home: Option<&Path>,
-) -> Option<PathBuf> {
-    let (variable, folder, file) = match agent {
-        Agent::Codex => ("CODEX_HOME", ".codex", "auth.json"),
-        Agent::Claude => ("CLAUDE_CONFIG_DIR", ".claude", ".credentials.json"),
-    };
-    let root = var(variable)
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .or_else(|| home.map(|home| home.join(folder)))?;
-    Some(root.join(file))
-}
-
-/// Reads the sign-in at `path`, never writing it. `None` when there is none to read — no file,
-/// or a login with an API key — so the caller falls back to the client's own read.
-pub(super) fn read_sign_in(agent: Agent, path: &Path, now: i64) -> Result<Option<SignIn>, Problem> {
-    let file = match std::fs::File::open(path) {
-        Ok(file) => file,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err(Problem::Unreadable),
-    };
-    let mut bytes = Vec::new();
-    file.take(MAX_FILE + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| Problem::Unreadable)?;
-    // Parsed untyped on purpose: a typed decoder's error quotes the value it choked on.
-    let root: Value = serde_json::from_slice(&bytes).map_err(|_| Problem::Unreadable)?;
-    let (token, account, expires_at) = match agent {
-        Agent::Codex => {
-            let tokens = &root["tokens"];
-            let token = text(&tokens["access_token"]).or_else(|| text(&tokens["accessToken"]));
-            let account = text(&tokens["account_id"]).or_else(|| text(&tokens["accountId"]));
-            let expires = token.as_deref().and_then(jwt_expiry);
-            (token, account, expires)
-        }
-        Agent::Claude => {
-            let oauth = &root["claudeAiOauth"];
-            let expires = oauth["expiresAt"].as_i64().map(|millis| millis / 1000);
-            (text(&oauth["accessToken"]), None, expires)
-        }
-    };
-    let Some(token) = token else {
-        return Ok(None);
-    };
-    // An expired token is not sent: the provider would refuse it, and renewing it is its owner's.
-    if expires_at.is_some_and(|at| at <= now) {
-        return Err(Problem::SignIn);
-    }
-    Ok(Some(SignIn {
-        token: Secret(token),
-        account: account.filter(|account| valid(account)),
-    }))
-}
-
-fn text(value: &Value) -> Option<String> {
-    value
-        .as_str()
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
-        .map(str::to_owned)
-}
-
 /// A server string Ivy paints or sends back as a header.
 fn valid(text: &str) -> bool {
     !text.trim().is_empty() && text.len() <= 128 && !text.chars().any(char::is_control)
 }
 
-/// The `exp` claim of a JWT access token, unverified: it only decides whether to send it.
-fn jwt_expiry(token: &str) -> Option<i64> {
-    use base64::Engine;
-    let payload = token.split('.').nth(1)?;
-    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(payload.trim_end_matches('='))
-        .ok()?;
-    serde_json::from_slice::<Value>(&bytes).ok()?["exp"].as_i64()
-}
-
-/// One GET. A transport hands back the status, Retry-After and body, and nothing else.
-pub(super) trait Transport {
-    fn get(&self, url: &str, headers: &[(&str, String)]) -> Result<(u16, Option<u64>, String), ()>;
-}
-
-pub(super) struct Https;
-
-impl Transport for Https {
-    fn get(&self, url: &str, headers: &[(&str, String)]) -> Result<(u16, Option<u64>, String), ()> {
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(15)))
-            .max_redirects(0)
-            .http_status_as_error(false)
-            .build()
-            .into();
-        let mut request = agent.get(url);
-        for (name, value) in headers {
-            request = request.header(*name, value);
-        }
-        // The error is dropped unformatted: it is never shown, so it can quote nothing.
-        let mut response = request.call().map_err(|_| ())?;
-        let status = response.status().as_u16();
-        let retry_after = response
-            .headers()
-            .get("retry-after")
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.trim().parse().ok());
-        let mut body = String::new();
-        response
-            .body_mut()
-            .as_reader()
-            .take(MAX_BODY)
-            .read_to_string(&mut body)
-            .map_err(|_| ())?;
-        Ok((status, retry_after, body))
-    }
-}
-
 /// Asks `agent`'s own usage endpoint with `sign_in`, which is consumed by the request.
-pub(super) fn fetch(
+fn fetch(
     agent: Agent,
     sign_in: SignIn,
     transport: &dyn Transport,
     now: i64,
 ) -> Result<Reading, Problem> {
+    if sign_in.expired(now) {
+        return Err(Problem::SignIn);
+    }
     let mut headers = vec![
         ("Authorization", format!("Bearer {}", sign_in.token.0)),
         ("Accept", "application/json".to_owned()),
@@ -205,8 +94,8 @@ pub(super) fn fetch(
     ];
     let url = match agent {
         Agent::Codex => {
-            if let Some(account) = sign_in.account {
-                headers.push(("ChatGPT-Account-Id", account));
+            if let Some(account) = &sign_in.account {
+                headers.push(("ChatGPT-Account-Id", account.clone()));
             }
             CODEX_URL
         }
@@ -221,11 +110,17 @@ pub(super) fn fetch(
     drop(headers);
     match status {
         200 => match agent {
-            Agent::Codex => parse_codex(&body, now),
+            Agent::Codex => {
+                let root: Value = serde_json::from_str(&body).map_err(|_| Problem::Unexpected)?;
+                if !sign_in.accepts_identity(&root) {
+                    return Err(Problem::SignIn);
+                }
+                parse_codex(&body, now)
+            }
             Agent::Claude => parse_claude(&body, now),
         },
         401 | 403 => Err(Problem::SignIn),
-        429 => Err(Problem::Busy(retry_after.unwrap_or(BACK_OFF).min(3600))),
+        429 => Err(Problem::Busy(retry_after.unwrap_or(BACK_OFF))),
         _ => Err(Problem::Unreachable),
     }
 }
@@ -348,22 +243,105 @@ fn plan_label(plan: &str) -> String {
     })
 }
 
-/// Reads `agent`'s sign-in and asks for its usage, on the calling (worker) thread. `Ok(None)`:
-/// there is no sign-in to read, and the client's own read is the fallback.
-#[cfg_attr(test, allow(dead_code))]
-pub(super) fn read(
+/// A completed worker result. Only its one-way owner witness can leave the worker with it.
+#[derive(Debug)]
+pub(super) struct Outcome {
+    pub(super) owner: Option<Owner>,
+    pub(super) result: Result<Option<Reading>, Problem>,
+}
+
+impl Outcome {
+    #[cfg(test)]
+    pub(super) fn from_test_result(result: Result<Option<Reading>, Problem>) -> Self {
+        Self {
+            owner: Some(Owner::fixture("stub")),
+            result,
+        }
+    }
+}
+
+pub(super) fn read_cancelled(
     agent: Agent,
-    path: Option<PathBuf>,
+    path: Result<Option<PathBuf>, Problem>,
     now: i64,
-) -> Result<Option<Reading>, Problem> {
-    let Some(path) = path else {
-        return Ok(None);
+    cancelled: &AtomicBool,
+) -> Outcome {
+    read_using(agent, path, now, cancelled, &Https)
+}
+
+fn read_using(
+    agent: Agent,
+    path: Result<Option<PathBuf>, Problem>,
+    now: i64,
+    cancelled: &AtomicBool,
+    transport: &dyn Transport,
+) -> Outcome {
+    let without_owner = |result| Outcome {
+        owner: None,
+        result,
     };
-    let Some(sign_in) = read_sign_in(agent, &path, now)? else {
-        return Ok(None);
+    if cancelled.load(Ordering::Relaxed) {
+        return without_owner(Err(Problem::Unreachable));
+    }
+    let path = match path {
+        Ok(Some(path)) => path,
+        Ok(None) => return without_owner(Ok(None)),
+        Err(problem) => return without_owner(Err(problem)),
     };
-    fetch(agent, sign_in, &Https, now).map(Some)
+    let sign_in = match credentials::load(agent, &path) {
+        Ok(Some(sign_in)) => sign_in,
+        Ok(None) => return without_owner(Ok(None)),
+        Err(problem) => return without_owner(Err(problem)),
+    };
+    let owner = sign_in.owner.clone();
+    if cancelled.load(Ordering::Relaxed) {
+        return Outcome {
+            owner: Some(owner),
+            result: Err(Problem::Unreachable),
+        };
+    }
+    let started = Instant::now();
+    let result = fetch(agent, sign_in, transport, now).map(Some);
+    if cancelled.load(Ordering::Relaxed) {
+        return Outcome {
+            owner: Some(owner),
+            result: Err(Problem::Unreachable),
+        };
+    }
+    let ended_at = now.saturating_add(started.elapsed().as_secs().min(i64::MAX as u64) as i64);
+    // D135 checks ownership at read boundaries; this is deliberately not an account watcher.
+    match credentials::load(agent, &path) {
+        Ok(Some(current)) if current.owner == owner => Outcome {
+            owner: Some(owner),
+            result: if current.expired(ended_at) {
+                Err(Problem::SignIn)
+            } else {
+                result
+            },
+        },
+        Ok(Some(current)) => Outcome {
+            owner: Some(current.owner),
+            result: Err(Problem::SignIn),
+        },
+        Ok(None) => without_owner(Err(Problem::SignIn)),
+        Err(problem) => without_owner(Err(problem)),
+    }
 }
 
 #[cfg(test)]
+mod display_tests;
+#[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[test]
+fn revoked_production_entry_rejects_an_unresolved_profile() {
+    let outcome = read_cancelled(
+        Agent::Codex,
+        Err(Problem::Profile),
+        0,
+        &AtomicBool::new(true),
+    );
+    assert_eq!(outcome.owner, None);
+    assert_eq!(outcome.result.err(), Some(Problem::Unreachable));
+}

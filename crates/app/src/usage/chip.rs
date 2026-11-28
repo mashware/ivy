@@ -12,6 +12,7 @@ mod popover;
 mod summary;
 mod surface;
 pub(crate) use popover::show as show_summary;
+pub(super) use summary::paint_selected;
 pub(crate) use surface::{Chip, paint};
 
 #[cfg(all(test, unix))]
@@ -21,23 +22,12 @@ pub(crate) fn fixture_codex_reading(view: &mut super::View) {
 
 /// Rebuilds the chip from this frame's readings. Kept out of measured runs, where its work would
 /// land in the frame undeclared (D13).
-pub(super) fn begin_pass(view: &mut super::View, ctx: &egui::Context) {
-    let now = chrono::Utc::now().timestamp();
+pub(super) fn begin_pass(view: &mut super::View, ctx: &egui::Context, now: i64) {
     if view.chip.popover && !view.chip.was_open {
         view.oauth.opened();
     }
     view.chip.was_open = view.chip.popover;
-    // A provider read through its sign-in is the source; its own client's read is the fallback.
-    #[cfg(target_os = "linux")]
-    let fallback = view.quota.chip_source();
-    #[cfg(not(target_os = "linux"))]
-    let fallback = Source::Unsupported;
-    let claude = view.oauth.claude.source().unwrap_or(fallback);
-    let codex = view
-        .oauth
-        .codex
-        .source()
-        .unwrap_or_else(|| view.allowances.chip_source(now));
+    let (claude, codex) = selected_sources(view, now);
     #[cfg(test)]
     let (claude, codex) = view.chip.forced.clone().unwrap_or((claude, codex));
     view.chip.update(ctx, claude, codex, now);
@@ -47,6 +37,21 @@ pub(super) fn begin_pass(view: &mut super::View, ctx: &egui::Context) {
         let wait = 60 - now.rem_euclid(60) as u64;
         ctx.request_repaint_after(std::time::Duration::from_secs(wait));
     }
+}
+
+/// One source per provider, shared by the chip and AI usage (D135).
+pub(super) fn selected_sources(view: &super::View, now: i64) -> (Source, Source) {
+    #[cfg(target_os = "linux")]
+    let fallback = view.quota.chip_source();
+    #[cfg(not(target_os = "linux"))]
+    let fallback = Source::Unsupported;
+    let claude = view.oauth.claude.source(now).unwrap_or(fallback);
+    let codex = view
+        .oauth
+        .codex
+        .source(now)
+        .unwrap_or_else(|| view.allowances.chip_source(now));
+    (claude, codex)
 }
 
 /// The next second at which a reading's look changes with no new read: it turns stale, or one of its

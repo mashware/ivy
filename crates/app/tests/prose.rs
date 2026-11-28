@@ -1159,6 +1159,21 @@ const SOURCES: &[(&str, &str, usize)] = &[
         5,
     ),
     (
+        "src/usage/oauth/credentials.rs",
+        include_str!("../src/usage/oauth/credentials.rs"),
+        1,
+    ),
+    (
+        "src/usage/oauth/http.rs",
+        include_str!("../src/usage/oauth/http.rs"),
+        1,
+    ),
+    (
+        "src/usage/oauth/display_tests.rs",
+        include_str!("../src/usage/oauth/display_tests.rs"),
+        1,
+    ),
+    (
         "src/usage/oauth/feed.rs",
         include_str!("../src/usage/oauth/feed.rs"),
         3,

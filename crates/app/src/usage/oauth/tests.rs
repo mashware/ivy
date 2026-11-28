@@ -127,25 +127,25 @@ fn each_client_keeps_its_sign_in_where_its_variable_or_home_says() {
     let none = |_: &str| None;
     assert_eq!(
         sign_in_path(Agent::Codex, none, Some(&home)),
-        Some(home.join(".codex").join("auth.json"))
+        Ok(Some(home.join(".codex").join("auth.json")))
     );
     assert_eq!(
         sign_in_path(Agent::Claude, none, Some(&home)),
-        Some(home.join(".claude").join(".credentials.json"))
+        Ok(Some(home.join(".claude").join(".credentials.json")))
     );
     let elsewhere = std::env::temp_dir().join("elsewhere");
     let set = |name: &str| (name == "CODEX_HOME").then(|| elsewhere.clone().into_os_string());
     assert_eq!(
         sign_in_path(Agent::Codex, set, Some(&home)),
-        Some(elsewhere.join("auth.json"))
+        Ok(Some(elsewhere.join("auth.json")))
     );
     let relative = |_: &str| Some(OsString::from("relative"));
     assert_eq!(
         sign_in_path(Agent::Claude, relative, Some(&home)),
-        Some(home.join(".claude").join(".credentials.json")),
-        "a relative variable is ignored"
+        Err(Problem::Profile),
+        "an explicit unsupported profile cannot select another account"
     );
-    assert_eq!(sign_in_path(Agent::Claude, none, None), None);
+    assert_eq!(sign_in_path(Agent::Claude, none, None), Ok(None));
 }
 
 /// Both files parse, an expired token is not sent, and a file with no sign-in — none at all, an
@@ -345,12 +345,12 @@ fn refused() -> Result<Option<Reading>, Problem> {
 fn the_feed_reads_falls_back_greys_and_forgets() {
     let ctx = egui::Context::default();
     let mut feeds = Feeds::default();
-    assert_eq!(feeds.codex.source(), None, "off by default");
+    assert_eq!(feeds.codex.source(NOW), None, "off by default");
     feeds.codex.stub(read_codex);
-    assert!(matches!(feeds.codex.source(), Some(Source::Waiting(_))));
+    assert!(matches!(feeds.codex.source(NOW), Some(Source::Waiting(_))));
     feeds.begin_pass(&ctx, std::time::Instant::now());
     feeds.codex.wait_for_reply();
-    let Some(Source::Read(reading)) = feeds.codex.source() else {
+    let Some(Source::Read(reading)) = feeds.codex.source(NOW) else {
         panic!("a reading was expected");
     };
     assert!(!reading.stale);
@@ -361,7 +361,7 @@ fn the_feed_reads_falls_back_greys_and_forgets() {
         .set_finished_for_test(std::time::Instant::now() - Duration::from_secs(301));
     feeds.begin_pass(&ctx, std::time::Instant::now());
     feeds.codex.wait_for_reply();
-    let Some(Source::Read(reading)) = feeds.codex.source() else {
+    let Some(Source::Read(reading)) = feeds.codex.source(NOW) else {
         panic!("the last reading is kept");
     };
     assert!(reading.stale);
@@ -371,12 +371,12 @@ fn the_feed_reads_falls_back_greys_and_forgets() {
     );
 
     feeds.codex.disable_for_test();
-    assert_eq!(feeds.codex.source(), None);
+    assert_eq!(feeds.codex.source(NOW), None);
     feeds.codex.stub(no_sign_in);
     feeds.begin_pass(&ctx, std::time::Instant::now());
     feeds.codex.wait_for_reply();
     assert_eq!(
-        feeds.codex.source(),
+        feeds.codex.source(NOW),
         None,
         "no sign-in: the fallback is the source"
     );
@@ -496,7 +496,7 @@ fn the_token_is_never_painted_or_reported() {
     );
     assert!(!texts.iter().any(|text| text.contains(TOKEN)));
     assert!(!report.contains(TOKEN));
-    assert!(!format!("{:?}", window.usage.oauth.codex.source()).contains(TOKEN));
+    assert!(!format!("{:?}", window.usage.oauth.codex.source(NOW)).contains(TOKEN));
 }
 
 /// One read of each installed client's sign-in against its provider, with the person's own
@@ -509,7 +509,7 @@ fn installed_sign_ins_read_the_providers_once() {
     let now = chrono::Utc::now().timestamp();
     for agent in [Agent::Codex, Agent::Claude] {
         let path = sign_in_path(agent, |name| std::env::var_os(name), home.as_deref());
-        let Some(path) = path else { continue };
+        let Ok(Some(path)) = path else { continue };
         let sign_in = match read_sign_in(agent, &path, now) {
             Ok(Some(sign_in)) => sign_in,
             other => {
@@ -566,4 +566,315 @@ impl Transport for Recorder {
         }
         Ok(answer)
     }
+}
+
+#[test]
+fn an_explicit_relative_profile_never_selects_the_default_home() {
+    let home = std::env::temp_dir().join("personal-home");
+    let relative = |_: &str| Some(OsString::from("work-profile"));
+    let selected = sign_in_path(Agent::Codex, relative, Some(&home));
+    assert_eq!(selected, Err(Problem::Profile));
+}
+
+#[test]
+fn a_long_provider_wait_is_not_shortened() {
+    let folder = Folder::new("long-wait");
+    let sign_in = read_sign_in(Agent::Claude, &claude_file(&folder, (NOW + 60) * 1000), NOW)
+        .unwrap()
+        .unwrap();
+    let mut fake = Fake::answering(429, "{}");
+    fake.retry_after = Some(7200);
+    assert_eq!(
+        fetch(Agent::Claude, sign_in, &fake, NOW).err(),
+        Some(Problem::Busy(7200))
+    );
+}
+
+#[test]
+fn a_codex_response_for_another_supplied_account_is_refused() {
+    let folder = Folder::new("response-account");
+    let sign_in = read_sign_in(Agent::Codex, &codex_file(&folder, NOW + 60), NOW)
+        .unwrap()
+        .unwrap();
+    let mut body: Value = serde_json::from_str(CODEX_BODY).unwrap();
+    body["account_id"] = Value::String("other-account".into());
+    let fake = Fake::answering(200, &body.to_string());
+    assert_eq!(
+        fetch(Agent::Codex, sign_in, &fake, NOW).err(),
+        Some(Problem::SignIn)
+    );
+}
+
+fn identity_file(folder: &Folder, user: &str) -> PathBuf {
+    use base64::Engine;
+    let claims = serde_json::json!({"https://api.openai.com/auth": {"chatgpt_user_id": user, "chatgpt_account_id": "acct-1"}});
+    let id_token = format!(
+        "e30.{}.fixture",
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(claims.to_string())
+    );
+    folder.file("auth.json", &serde_json::json!({"tokens": {"access_token": jwt(NOW + 3600), "id_token": id_token, "account_id": "acct-1"}}).to_string())
+}
+
+#[test]
+fn response_identity_checks_known_users_even_in_a_shared_account() {
+    let folder = Folder::new("response-user");
+    let path = identity_file(&folder, "user-a");
+    for (supplied_user, accepted) in [
+        (Some("user-a"), true),
+        (Some("user-b"), false),
+        (None, true),
+    ] {
+        let mut body: Value = serde_json::from_str(CODEX_BODY).unwrap();
+        body["account_id"] = Value::String("acct-1".into());
+        if let Some(user) = supplied_user {
+            body["user_id"] = Value::String(user.into());
+        }
+        let fake = Fake::answering(200, &body.to_string());
+        let sign_in = read_sign_in(Agent::Codex, &path, NOW).unwrap().unwrap();
+        assert_eq!(fetch(Agent::Codex, sign_in, &fake, NOW).is_ok(), accepted);
+    }
+}
+
+#[test]
+fn explicit_profiles_send_only_the_selected_credential_and_never_fall_back_home() {
+    let home = Folder::new("personal-home");
+    let work = Folder::new("work-home");
+    std::fs::create_dir_all(home.0.join(".codex")).unwrap();
+    std::fs::write(
+        home.0.join(".codex/auth.json"),
+        r#"{"tokens":{"access_token":"personal-token"}}"#,
+    )
+    .unwrap();
+    codex_file(&work, NOW + 3600);
+    let cancelled = AtomicBool::new(false);
+    let fake = Fake::answering(200, CODEX_BODY);
+    let path = sign_in_path(Agent::Codex, |_| Some(work.0.clone().into()), Some(&home.0));
+    let outcome = read_using(Agent::Codex, path, NOW, &cancelled, &fake);
+    assert!(outcome.result.is_ok());
+    let asked = fake.asked.borrow();
+    assert_eq!(asked.len(), 1);
+    let authorization = &asked[0]
+        .1
+        .iter()
+        .find(|(name, _)| name == "Authorization")
+        .unwrap()
+        .1;
+    assert!(authorization.ends_with(TOKEN));
+    assert!(!authorization.contains("personal-token"));
+    drop(asked);
+    let fake = Fake::answering(200, CODEX_BODY);
+    let relative = sign_in_path(Agent::Codex, |_| Some("work-profile".into()), Some(&home.0));
+    let outcome = read_using(Agent::Codex, relative, NOW, &cancelled, &fake);
+    assert_eq!(outcome.result.err(), Some(Problem::Profile));
+    assert!(fake.asked.borrow().is_empty());
+}
+
+struct Rotating<'a> {
+    path: &'a std::path::Path,
+    replacement: String,
+    status: u16,
+}
+impl Transport for Rotating<'_> {
+    fn get(&self, _: &str, _: &[(&str, String)]) -> Result<(u16, Option<u64>, String), ()> {
+        std::fs::write(self.path, &self.replacement).unwrap();
+        Ok((self.status, None, CODEX_BODY.into()))
+    }
+}
+
+#[test]
+fn a_request_completed_after_a_sign_in_switch_cannot_publish_the_previous_owner() {
+    let folder = Folder::new("rotate-during-request");
+    let cancelled = AtomicBool::new(false);
+    for status in [200, 500] {
+        let path = identity_file(&folder, "user-a");
+        let before = credentials::load(Agent::Codex, &path)
+            .unwrap()
+            .unwrap()
+            .owner;
+        identity_file(&folder, "user-b");
+        let replacement = std::fs::read_to_string(&path).unwrap();
+        identity_file(&folder, "user-a");
+        let transport = Rotating {
+            path: &path,
+            replacement,
+            status,
+        };
+        let outcome = read_using(
+            Agent::Codex,
+            Ok(Some(path.clone())),
+            NOW,
+            &cancelled,
+            &transport,
+        );
+        assert_eq!(outcome.result.as_ref().err(), Some(&Problem::SignIn));
+        assert_ne!(outcome.owner, Some(before));
+        assert_eq!(
+            outcome.owner,
+            Some(
+                credentials::load(Agent::Codex, &path)
+                    .unwrap()
+                    .unwrap()
+                    .owner
+            )
+        );
+        assert!(!format!("{outcome:?}").contains(TOKEN));
+    }
+}
+
+#[test]
+fn failures_keep_only_the_credential_owner_actually_read() {
+    let folder = Folder::new("failure-owner");
+    let cancelled = AtomicBool::new(false);
+    let path = identity_file(&folder, "user-a");
+    let good = read_using(
+        Agent::Codex,
+        Ok(Some(path.clone())),
+        NOW,
+        &cancelled,
+        &Fake::answering(200, CODEX_BODY),
+    );
+    let same = read_using(
+        Agent::Codex,
+        Ok(Some(path.clone())),
+        NOW,
+        &cancelled,
+        &Fake::answering(500, "{}"),
+    );
+    assert!(good.owner.is_some());
+    assert_eq!(good.owner, same.owner);
+    identity_file(&folder, "user-b");
+    let other = read_using(
+        Agent::Codex,
+        Ok(Some(path.clone())),
+        NOW,
+        &cancelled,
+        &Fake::answering(500, "{}"),
+    );
+    assert_ne!(good.owner, other.owner);
+    std::fs::write(&path, "not json").unwrap();
+    let unknown = read_using(
+        Agent::Codex,
+        Ok(Some(path)),
+        NOW,
+        &cancelled,
+        &Fake::answering(500, "{}"),
+    );
+    assert_eq!(unknown.owner, None);
+    assert_eq!(unknown.result.err(), Some(Problem::Unreadable));
+}
+
+#[test]
+fn an_expired_credential_reports_its_owner_without_sending_it() {
+    let folder = Folder::new("expired-owner");
+    let path = codex_file(&folder, NOW - 1);
+    let expected = credentials::load(Agent::Codex, &path)
+        .unwrap()
+        .unwrap()
+        .owner;
+    let fake = Fake::answering(200, CODEX_BODY);
+    let outcome = read_using(
+        Agent::Codex,
+        Ok(Some(path)),
+        NOW,
+        &AtomicBool::new(false),
+        &fake,
+    );
+    assert_eq!(outcome.owner, Some(expected));
+    assert_eq!(outcome.result.err(), Some(Problem::SignIn));
+    assert!(fake.asked.borrow().is_empty());
+}
+
+#[test]
+fn revocation_before_the_worker_runs_reads_no_file_and_sends_no_request() {
+    let fake = Fake::answering(200, CODEX_BODY);
+    let outcome = read_using(
+        Agent::Codex,
+        Ok(Some(PathBuf::from("unopened-fixture"))),
+        NOW,
+        &AtomicBool::new(true),
+        &fake,
+    );
+    assert_eq!(outcome.owner, None);
+    assert!(fake.asked.borrow().is_empty());
+}
+
+#[test]
+fn retry_after_decodes_seconds_and_all_standard_http_date_forms() {
+    use std::time::{Duration, UNIX_EPOCH};
+    let now = UNIX_EPOCH + Duration::from_secs(784_111_776);
+    assert_eq!(http::retry_after("7200", now), Some(7200));
+    assert_eq!(
+        http::retry_after("18446744073709551615", now),
+        Some(u64::MAX)
+    );
+    for date in [
+        "Sun, 06 Nov 1994 10:49:37 GMT",
+        "Sunday, 06-Nov-94 10:49:37 GMT",
+        "Sun Nov  6 10:49:37 1994",
+    ] {
+        assert_eq!(http::retry_after(date, now), Some(7201), "{date}");
+    }
+    assert_eq!(
+        http::retry_after(
+            "Sun, 06 Nov 1994 08:49:37 GMT",
+            now + Duration::from_millis(1500)
+        ),
+        Some(0)
+    );
+    assert_eq!(
+        http::retry_after(
+            "Sun, 06 Nov 1994 10:49:37 GMT",
+            now + Duration::from_millis(500)
+        ),
+        Some(7201),
+        "a fractional second cannot shorten the provider date"
+    );
+    assert_eq!(http::retry_after("-2", now), None);
+    assert_eq!(http::retry_after("invalid", now), None);
+}
+
+fn wire_retry_after(value: String) -> (u16, Option<u64>, String) {
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+    };
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        stream
+            .set_write_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        let mut request = [0; 4096];
+        let mut received = Vec::new();
+        while !received.windows(4).any(|part| part == b"\r\n\r\n") {
+            let length = stream.read(&mut request).unwrap();
+            assert!(length > 0);
+            received.extend_from_slice(&request[..length]);
+        }
+        write!(stream, "HTTP/1.1 429 Too Many Requests\r\nRetry-After: {value}\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}").unwrap();
+    });
+    let answer = Https
+        .get(&format!("http://{address}/fixture"), &[])
+        .unwrap();
+    server.join().unwrap();
+    answer
+}
+
+#[test]
+fn the_real_transport_preserves_long_and_date_form_retry_after_headers() {
+    use std::time::{Duration, SystemTime};
+    let seconds = wire_retry_after("7200".into());
+    assert_eq!((seconds.0, seconds.1), (429, Some(7200)));
+    let date = httpdate::fmt_http_date(SystemTime::now() + Duration::from_secs(10_800));
+    let answer = wire_retry_after(date);
+    assert_eq!(answer.0, 429);
+    assert!(
+        answer
+            .1
+            .is_some_and(|seconds| (10_790..=10_800).contains(&seconds))
+    );
 }

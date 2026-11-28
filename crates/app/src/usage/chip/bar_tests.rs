@@ -296,9 +296,10 @@ fn the_chip_schedules_the_frame_that_marks_a_reading_stale() {
 fn an_open_summary_schedules_its_next_minute_without_a_new_reading() {
     let (mut window, ctx) = integrated();
     window.usage.chip.forced = Some(codex());
-    let closed = repaint_after(&ctx, |ctx| super::begin_pass(&mut window.usage, ctx));
+    let now = window.usage.epoch();
+    let closed = repaint_after(&ctx, |ctx| super::begin_pass(&mut window.usage, ctx, now));
     assert!(closed > std::time::Duration::from_secs(60), "{closed:?}");
     window.usage.chip.popover = true;
-    let open = repaint_after(&ctx, |ctx| super::begin_pass(&mut window.usage, ctx));
+    let open = repaint_after(&ctx, |ctx| super::begin_pass(&mut window.usage, ctx, now));
     assert!(open <= std::time::Duration::from_secs(60), "{open:?}");
 }

@@ -222,3 +222,60 @@ pub(super) fn duration(seconds: i64) -> String {
         format!("{minutes}m")
     }
 }
+
+/// AI usage presents the same selected reading as the chip; inactive fallback figures must not
+/// compete with it (D135). The local-history controls keep their existing collection scope.
+pub(in super::super) fn paint_selected(
+    ui: &mut eframe::egui::Ui,
+    agent: Agent,
+    source: &Source,
+    now: i64,
+    theme: &crate::theme::Theme,
+) {
+    use eframe::egui::{Grid, RichText};
+    let roles = crate::ui::style::roles(ui.ctx(), theme);
+    let panel = describe(agent, source, now, &chrono::Local);
+    ui.strong(format!("{} · Subscription allowances", agent.name()));
+    ui.small("Current source: this account’s sign-in");
+    if let Some(plan) = source.reading().and_then(|reading| reading.plan.as_deref()) {
+        ui.small(format!("Plan: {plan}"));
+    }
+    if let Some(updated) = &panel.updated {
+        ui.small(updated);
+    }
+    if let Some(stale) = &panel.stale {
+        ui.colored_label(roles.tx3, stale);
+    }
+    if let Some(failure) = &panel.failure {
+        ui.colored_label(roles.block, failure);
+    }
+    match panel.body {
+        Body::Message { text, hint, tone } => {
+            ui.colored_label(super::surface::ink(tone, &roles, roles.tx), text);
+            if let Some(hint) = hint {
+                ui.small(hint);
+            }
+        }
+        Body::Windows(rows) => {
+            Grid::new(("selected-allowances", agent.name()))
+                .num_columns(3)
+                .spacing([16.0, 4.0])
+                .show(ui, |ui| {
+                    ui.strong("Window");
+                    ui.strong("Used");
+                    ui.strong("Reset");
+                    ui.end_row();
+                    for row in rows {
+                        ui.label(row.name);
+                        ui.label(
+                            RichText::new(row.used_text)
+                                .color(super::surface::ink(row.tone, &roles, roles.tx)),
+                        );
+                        ui.label(row.reset.as_deref().unwrap_or("Unavailable"));
+                        ui.end_row();
+                    }
+                });
+        }
+    }
+    ui.small("Turn off sign-in reads below to configure the client or reporting fallback.");
+}

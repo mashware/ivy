@@ -89,7 +89,7 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
     // Claude has no reads to turn on; when it is not on the chip the footer says where it comes
     // from instead of a tab with nothing in it.
     let claude_hint = matches!(claude, Source::Off);
-    let now = chrono::Utc::now().timestamp();
+    let now = window.usage.epoch();
     let source = match tab {
         Agent::Claude => &claude,
         Agent::Codex => &codex,

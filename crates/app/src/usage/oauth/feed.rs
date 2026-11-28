@@ -1,8 +1,8 @@
 //! One provider's sign-in read: its consent, its cadence and its last reading, kept per window.
-//! Off by default; turning it off forgets the reading and drops any read in flight at once.
+//! D135 requires immediate forgetting on revocation while the physical worker drains before reuse.
 
 use super::super::chip::{Agent, Reading, Source};
-use super::Problem;
+use super::{Outcome, Owner, Problem};
 use eframe::egui;
 use std::sync::{
     Arc,
@@ -16,7 +16,10 @@ use std::time::{Duration, Instant};
 const CADENCE: Duration = Duration::from_secs(5 * 60);
 const FRESH: Duration = Duration::from_secs(60);
 
-type Reply = Result<Option<Reading>, Problem>;
+type Reply = Outcome;
+
+#[cfg(test)]
+type Stub = Arc<dyn Fn(&AtomicBool) -> Reply + Send + Sync>;
 
 struct Pending {
     result: mpsc::Receiver<Reply>,
@@ -35,15 +38,16 @@ pub(in super::super) struct Feed {
     pending: Option<Pending>,
     last_finished: Option<Instant>,
     /// The provider asked to wait until then.
-    not_before: Option<Instant>,
+    not_before: Option<(Instant, Duration)>,
     /// Opening a view asked for a fresher reading than the cadence would give.
     wanted: bool,
     reading: Option<Reading>,
+    reading_owner: Option<Owner>,
     problem: Option<Problem>,
     /// Whether the client has a sign-in on disk, once a read has looked.
     signed_in: Option<bool>,
     #[cfg(test)]
-    stub: Option<fn() -> Reply>,
+    stub: Option<Stub>,
 }
 
 impl Feed {
@@ -56,6 +60,7 @@ impl Feed {
             not_before: None,
             wanted: false,
             reading: None,
+            reading_owner: None,
             problem: None,
             signed_in: None,
             #[cfg(test)]
@@ -65,34 +70,42 @@ impl Feed {
 
     fn disable(&mut self) {
         self.enabled = false;
-        self.pending = None;
+        if let Some(pending) = &self.pending {
+            pending.cancelled.store(true, Ordering::Relaxed);
+        }
         self.last_finished = None;
         self.not_before = None;
         self.wanted = false;
         self.reading = None;
+        self.reading_owner = None;
         self.problem = None;
         self.signed_in = None;
     }
 
     /// What the chip reads for this provider, or `None` when the client's own read is the source:
     /// the reads are off, or the client has no sign-in on disk.
-    pub(in super::super) fn source(&self) -> Option<Source> {
+    pub(in super::super) fn source(&self, now: i64) -> Option<Source> {
         if !self.enabled || self.signed_in == Some(false) {
             return None;
         }
         let name = self.agent.name();
-        Some(match (&self.reading, self.problem) {
-            (Some(reading), Some(problem)) => {
-                let mut reading = reading.clone();
+        let reading = self.reading.as_ref().map(|reading| {
+            let mut reading = reading.clone();
+            for named in &mut reading.windows {
+                named.window.expired = named.window.resets_at.is_some_and(|at| at <= now);
+            }
+            if let Some(problem) = self.problem {
                 reading.stale = problem == Problem::SignIn;
                 reading.last_failure = Some(if reading.stale {
                     problem.text(self.agent).to_owned()
                 } else {
                     format!("Last read failed: {}", problem.text(self.agent))
                 });
-                Source::Read(reading)
             }
-            (Some(reading), None) => Source::Read(reading.clone()),
+            reading
+        });
+        Some(match (reading, self.problem) {
+            (Some(reading), _) => Source::Read(reading),
             (None, Some(problem)) => Source::Failed(problem.text(self.agent).into()),
             (None, None) if self.pending.is_some() => {
                 Source::Waiting(format!("{name} sign-in read · reading now…"))
@@ -106,7 +119,10 @@ impl Feed {
         let reply = match pending.result.try_recv() {
             Ok(reply) => reply,
             Err(mpsc::TryRecvError::Empty) => return,
-            Err(mpsc::TryRecvError::Disconnected) => Err(Problem::Unreachable),
+            Err(mpsc::TryRecvError::Disconnected) => Outcome {
+                owner: None,
+                result: Err(Problem::Unreachable),
+            },
         };
         let current = !pending.cancelled.load(Ordering::Relaxed) && self.enabled;
         self.pending = None;
@@ -114,21 +130,27 @@ impl Feed {
             return;
         }
         self.last_finished = Some(now);
-        match reply {
+        match reply.result {
             Ok(Some(reading)) => {
                 self.signed_in = Some(true);
                 self.reading = Some(reading);
+                self.reading_owner = reply.owner;
                 self.problem = None;
             }
             Ok(None) => {
                 self.signed_in = Some(false);
                 self.reading = None;
+                self.reading_owner = None;
                 self.problem = None;
             }
             Err(problem) => {
                 self.signed_in = Some(true);
+                if reply.owner.is_none() || reply.owner != self.reading_owner {
+                    self.reading = None;
+                    self.reading_owner = None;
+                }
                 if let Problem::Busy(seconds) = problem {
-                    self.not_before = Some(now + Duration::from_secs(seconds));
+                    self.not_before = Some((now, Duration::from_secs(seconds)));
                 }
                 self.problem = Some(problem);
             }
@@ -147,9 +169,9 @@ impl Feed {
             Some(since) if self.wanted && since >= FRESH => Duration::ZERO,
             Some(since) => CADENCE.saturating_sub(since),
         };
-        let held = self
-            .not_before
-            .map_or(Duration::ZERO, |until| until.saturating_duration_since(now));
+        let held = self.not_before.map_or(Duration::ZERO, |(started, delay)| {
+            delay.saturating_sub(now.saturating_duration_since(started))
+        });
         Some(wait.max(held))
     }
 
@@ -169,28 +191,37 @@ impl Feed {
         let ctx = ctx.clone();
         let agent = self.agent;
         #[cfg(test)]
-        let stub = self.stub;
+        let stub = self.stub.clone();
         let spawned = std::thread::Builder::new()
             .name("allowance-sign-in-read".into())
             .spawn(move || {
                 #[cfg(test)]
-                let reply = stub.map_or_else(|| Err(Problem::Unreachable), |stub| stub());
+                let reply = if cancel.load(Ordering::Relaxed) {
+                    Outcome {
+                        owner: None,
+                        result: Err(Problem::Unreachable),
+                    }
+                } else {
+                    stub.map_or_else(
+                        || Outcome {
+                            owner: None,
+                            result: Err(Problem::Unreachable),
+                        },
+                        |stub| stub(&cancel),
+                    )
+                };
                 #[cfg(not(test))]
-                let reply = super::read(
+                let reply = super::read_cancelled(
                     agent,
-                    super::sign_in_path(
-                        agent,
-                        |name| std::env::var_os(name),
-                        std::env::home_dir().as_deref(),
-                    ),
+                    super::configured_path(agent),
                     chrono::Utc::now().timestamp(),
+                    &cancel,
                 );
                 #[cfg(test)]
                 let _ = agent;
-                if !cancel.load(Ordering::Relaxed) {
-                    let _ = sender.send(reply);
-                    ctx.request_repaint();
-                }
+                // Revocation suppresses publication, but physical completion must release admission.
+                let _ = sender.send(reply);
+                ctx.request_repaint();
             });
         match spawned {
             Ok(_) => self.pending = Some(Pending { result, cancelled }),
@@ -202,17 +233,14 @@ impl Feed {
     }
 
     fn show(&mut self, ui: &mut egui::Ui) {
-        let (title, file, host) = match self.agent {
-            Agent::Claude => (
-                "Claude · Allowance from its sign-in",
-                "~/.claude/.credentials.json",
-                "api.anthropic.com",
-            ),
-            Agent::Codex => (
-                "Codex · Allowance from its sign-in",
-                "~/.codex/auth.json",
-                "chatgpt.com",
-            ),
+        let (title, host) = match self.agent {
+            Agent::Claude => ("Claude · Allowance from its sign-in", "api.anthropic.com"),
+            Agent::Codex => ("Codex · Allowance from its sign-in", "chatgpt.com"),
+        };
+        let file = match super::configured_path(self.agent) {
+            Ok(Some(path)) => path.display().to_string(),
+            Ok(None) => "an unavailable sign-in location".into(),
+            Err(_) => "an invalid configured sign-in location".into(),
         };
         ui.strong(title);
         ui.small(format!(
@@ -282,29 +310,255 @@ impl Feeds {
 }
 
 #[cfg(test)]
-impl Feed {
-    pub(in super::super) fn stub(&mut self, stub: fn() -> Reply) {
-        self.enabled = true;
-        self.stub = Some(stub);
-    }
+mod tests {
+    use super::*;
+    impl Feed {
+        pub(in crate::usage) fn stub(&mut self, stub: fn() -> Result<Option<Reading>, Problem>) {
+            self.stub_outcome(move |_| Outcome::from_test_result(stub()));
+        }
 
-    pub(in super::super) fn wait_for_reply(&mut self) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while self.pending.is_some() && Instant::now() < deadline {
-            self.poll(Instant::now());
-            std::thread::sleep(Duration::from_millis(2));
+        pub(in crate::usage) fn stub_outcome(
+            &mut self,
+            stub: impl Fn(&AtomicBool) -> Outcome + Send + Sync + 'static,
+        ) {
+            self.enabled = true;
+            self.stub = Some(Arc::new(stub));
+        }
+
+        pub(in crate::usage) fn wait_for_reply(&mut self) {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while self.pending.is_some() && Instant::now() < deadline {
+                self.poll(Instant::now());
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        }
+
+        pub(in crate::usage) fn due_for_test(&self, now: Instant) -> Option<Duration> {
+            self.due(now)
+        }
+
+        pub(in crate::usage) fn set_finished_for_test(&mut self, at: Instant) {
+            self.last_finished = Some(at);
+        }
+
+        pub(in crate::usage) fn disable_for_test(&mut self) {
+            self.disable();
+        }
+
+        pub(in crate::usage) fn fixture_reading(&mut self, reading: Reading) {
+            self.enabled = true;
+            self.signed_in = Some(true);
+            self.reading = Some(reading);
+            self.reading_owner = Some(Owner::fixture("display"));
+            self.problem = None;
+            self.last_finished = Some(Instant::now());
+            self.not_before = None;
+            self.wanted = false;
+        }
+
+        pub(in crate::usage) fn fixture_problem(&mut self, problem: Problem) {
+            self.enabled = true;
+            self.signed_in = Some(true);
+            self.problem = Some(problem);
+            self.last_finished = Some(Instant::now());
+            self.not_before = None;
+            self.wanted = false;
         }
     }
 
-    pub(in super::super) fn due_for_test(&self, now: Instant) -> Option<Duration> {
-        self.due(now)
+    use super::super::super::chip::{Allowance, FIVE_HOURS, Named};
+    use std::sync::{Mutex, atomic::AtomicUsize};
+
+    const WAIT: Duration = Duration::from_secs(5);
+    const EPOCH: i64 = 1_800_000_000;
+
+    fn reading(used: f64) -> Reading {
+        Reading {
+            observed_at: EPOCH,
+            windows: vec![Named {
+                name: "5-hour session".into(),
+                length: FIVE_HOURS,
+                extra: false,
+                window: Allowance {
+                    used: Some(used),
+                    resets_at: Some(EPOCH + 60),
+                    expired: false,
+                },
+            }],
+            ..Reading::default()
+        }
     }
 
-    pub(in super::super) fn set_finished_for_test(&mut self, at: Instant) {
-        self.last_finished = Some(at);
+    fn outcome(owner: Option<&str>, result: Result<Option<Reading>, Problem>) -> Outcome {
+        Outcome {
+            owner: owner.map(Owner::fixture),
+            result,
+        }
     }
 
-    pub(in super::super) fn disable_for_test(&mut self) {
-        self.disable();
+    fn install(feed: &mut Feed, reply: Outcome, now: Instant) {
+        let (sender, result) = mpsc::sync_channel(1);
+        sender.send(reply).unwrap();
+        feed.pending = Some(Pending {
+            result,
+            cancelled: Arc::new(AtomicBool::new(false)),
+        });
+        feed.poll(now);
+    }
+
+    fn value(feed: &Feed, epoch: i64) -> Reading {
+        let Some(Source::Read(reading)) = feed.source(epoch) else {
+            panic!("expected the retained reading")
+        };
+        reading
+    }
+
+    #[test]
+    fn cached_windows_expire_at_reset_without_renewing_the_observation() {
+        let mut feed = Feed::new(Agent::Codex);
+        feed.enabled = true;
+        let now = Instant::now();
+        install(&mut feed, outcome(Some("a"), Ok(Some(reading(42.0)))), now);
+        for problem in [None, Some(Problem::Unreachable)] {
+            if let Some(problem) = problem {
+                install(&mut feed, outcome(Some("a"), Err(problem)), now);
+            }
+            for (epoch, expired) in [(EPOCH + 59, false), (EPOCH + 60, true), (EPOCH + 61, true)] {
+                let read = value(&feed, epoch);
+                assert_eq!(read.observed_at, EPOCH);
+                assert_eq!(read.windows[0].window.used, Some(42.0));
+                assert_eq!(read.windows[0].window.expired, expired);
+                assert_eq!(read.last_failure.is_some(), problem.is_some());
+            }
+        }
+        assert!(!feed.reading.as_ref().unwrap().windows[0].window.expired);
+    }
+
+    #[test]
+    fn a_failed_read_retains_only_the_same_known_owner() {
+        let now = Instant::now();
+        for owner in [Some("a"), Some("b"), None] {
+            let mut feed = Feed::new(Agent::Codex);
+            feed.enabled = true;
+            install(&mut feed, outcome(Some("a"), Ok(Some(reading(42.0)))), now);
+            install(&mut feed, outcome(owner, Err(Problem::Unreachable)), now);
+            if owner == Some("a") {
+                assert_eq!(value(&feed, EPOCH).windows[0].window.used, Some(42.0));
+            } else {
+                assert_eq!(
+                    feed.source(EPOCH),
+                    Some(Source::Failed(
+                        Problem::Unreachable.text(Agent::Codex).into()
+                    ))
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn retry_after_is_not_shortened_or_overflowed_by_fast_open_refresh() {
+        let mut feed = Feed::new(Agent::Codex);
+        feed.enabled = true;
+        let now = Instant::now();
+        for seconds in [7200, u64::MAX] {
+            install(
+                &mut feed,
+                outcome(Some("a"), Err(Problem::Busy(seconds))),
+                now,
+            );
+            feed.wanted = true;
+            assert_eq!(
+                feed.due(now + Duration::from_secs(90)),
+                Some(Duration::from_secs(seconds - 90))
+            );
+            if seconds == 7200 {
+                assert_eq!(
+                    feed.due(now + Duration::from_secs(seconds)),
+                    Some(Duration::ZERO)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn revoked_physical_read_drains_before_reenable_can_start_another() {
+        let mut feed = Feed::new(Agent::Codex);
+        let ctx = egui::Context::default();
+        for _ in 0..4 {
+            let mut output = ctx.run_ui(Default::default(), |_| {});
+            output.textures_delta.clear();
+        }
+        let (wake, wakes) = mpsc::channel();
+        ctx.set_request_repaint_callback(move |_| {
+            let _ = wake.send(());
+        });
+        let (started, starts) = mpsc::channel();
+        let (release, released) = mpsc::sync_channel(1);
+        let released = Mutex::new(released);
+        let count = Arc::new(AtomicUsize::new(0));
+        let active = Arc::new(AtomicUsize::new(0));
+        let calls = Arc::clone(&count);
+        let running = Arc::clone(&active);
+        feed.stub_outcome(move |cancelled| {
+            let call = calls.fetch_add(1, Ordering::SeqCst) + 1;
+            assert_eq!(
+                running.fetch_add(1, Ordering::SeqCst),
+                0,
+                "physical reads overlap"
+            );
+            started.send(call).unwrap();
+            if call == 1 {
+                released.lock().unwrap().recv_timeout(WAIT).unwrap();
+                assert!(cancelled.load(Ordering::Relaxed));
+            }
+            running.fetch_sub(1, Ordering::SeqCst);
+            outcome(
+                Some("a"),
+                Ok(Some(reading(if call == 1 { 99.0 } else { 42.0 }))),
+            )
+        });
+        let now = Instant::now();
+        feed.tick(&ctx, now);
+        assert_eq!(starts.recv_timeout(WAIT).unwrap(), 1);
+        let admission = Arc::clone(&feed.pending.as_ref().unwrap().cancelled);
+        feed.reading = Some(reading(7.0));
+        feed.problem = Some(Problem::SignIn);
+        feed.disable();
+        assert_eq!(feed.source(EPOCH), None);
+        assert!(feed.reading.is_none());
+        assert!(feed.problem.is_none());
+        feed.enabled = true;
+        for _ in 0..4 {
+            feed.tick(&ctx, now);
+        }
+        assert!(Arc::ptr_eq(
+            &admission,
+            &feed.pending.as_ref().unwrap().cancelled
+        ));
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+        assert_eq!(active.load(Ordering::SeqCst), 1);
+        release.send(()).unwrap();
+        wakes
+            .recv_timeout(WAIT)
+            .expect("revoked completion must wake the UI");
+        feed.poll(now);
+        assert!(feed.pending.is_none());
+        assert!(
+            feed.reading.is_none(),
+            "revoked figure must not be published"
+        );
+        assert_eq!(feed.due(now), Some(Duration::ZERO));
+        for _ in 0..4 {
+            let mut output = ctx.run_ui(Default::default(), |_| {});
+            output.textures_delta.clear();
+        }
+        while wakes.try_recv().is_ok() {}
+        feed.tick(&ctx, now);
+        assert_eq!(starts.recv_timeout(WAIT).unwrap(), 2);
+        wakes.recv_timeout(WAIT).unwrap();
+        feed.poll(now);
+        assert_eq!(value(&feed, EPOCH).windows[0].window.used, Some(42.0));
+        assert_eq!(count.load(Ordering::SeqCst), 2);
+        assert_eq!(active.load(Ordering::SeqCst), 0);
     }
 }

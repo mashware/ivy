@@ -88,6 +88,9 @@ pub(crate) struct View {
     measuring: bool,
     chip: chip::Chip,
     oauth: oauth::Feeds,
+    frame_epoch: Option<i64>,
+    #[cfg(test)]
+    epoch_override: Option<i64>,
     #[cfg(target_os = "linux")]
     quota: quota_view::QuotaView,
 }
@@ -153,6 +156,15 @@ fn request_comparison(view: &mut View) {
 }
 
 impl View {
+    fn epoch(&self) -> i64 {
+        #[cfg(test)]
+        if let Some(now) = self.epoch_override {
+            return now;
+        }
+        self.frame_epoch
+            .unwrap_or_else(|| chrono::Utc::now().timestamp())
+    }
+
     #[cfg(test)]
     pub(crate) fn open_for_test(&mut self) {
         self.open = true;
@@ -489,14 +501,18 @@ pub(crate) fn begin_pass(window: &mut Window, ui: &mut egui::Ui) {
     }
     if !view.measuring {
         let started = Instant::now();
+        let now = chrono::Utc::now().timestamp();
+        view.frame_epoch = Some(now);
+        let now = view.epoch();
         view.oauth.begin_pass(&ctx, started);
         // Every enabled agent is on the chip until its items can be chosen (#283, PR 3); a
         // provider read through its sign-in no longer needs its fallback read (D135).
-        let codex_fallback = view.oauth.codex.source().is_none();
+        let codex_fallback = view.oauth.codex.source(now).is_none();
         view.allowances.tick(&ctx, started, codex_fallback);
         #[cfg(target_os = "linux")]
-        view.quota.chip_frame(view.oauth.claude.source().is_none());
-        chip::begin_pass(view, &ctx);
+        view.quota
+            .chip_frame(view.oauth.claude.source(now).is_none());
+        chip::begin_pass(view, &ctx, now);
         window.timed_separately += view.timing.record(report::CHIP, started.elapsed());
     }
     if !view.blocks(&ctx) {
@@ -574,14 +590,26 @@ fn show(
                     ui.spacing_mut().item_spacing.y = 6.0;
                     view.figures(ui);
                     ui.separator();
-                    #[cfg(target_os = "linux")]
-                    {
-                        *launch = view.quota.show(ui);
+                    let now = view.epoch();
+                    let (claude, codex) = chip::selected_sources(view, now);
+                    if view.oauth.claude.source(now).is_some() {
+                        chip::paint_selected(ui, chip::Agent::Claude, &claude, now, theme);
+                    } else {
+                        #[cfg(target_os = "linux")]
+                        {
+                            *launch = view.quota.show(ui);
+                        }
+                        #[cfg(not(target_os = "linux"))]
+                        ui.small(
+                            "Claude allowance unavailable · This platform has not been verified.",
+                        );
                     }
-                    #[cfg(not(target_os = "linux"))]
-                    ui.small("Claude allowance unavailable · This platform has not been verified.");
                     ui.separator();
-                    view.allowances.show(ui);
+                    if view.oauth.codex.source(now).is_some() {
+                        chip::paint_selected(ui, chip::Agent::Codex, &codex, now, theme);
+                    } else {
+                        view.allowances.show(ui);
+                    }
                     ui.separator();
                     view.oauth.show(ui);
                     ui.separator();
