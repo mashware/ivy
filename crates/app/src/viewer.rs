@@ -9,6 +9,7 @@ mod highlight;
 pub(crate) mod image;
 mod load;
 pub(crate) mod markdown;
+pub(crate) mod native;
 mod origin;
 pub(crate) use origin::console_directory;
 mod palette;

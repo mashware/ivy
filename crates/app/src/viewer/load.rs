@@ -196,6 +196,27 @@ impl Job {
     }
 }
 
+impl Job<(Picture, u64)> {
+    pub(super) fn native_image(
+        path: PathBuf,
+        max_side: usize,
+        ctx: egui::Context,
+    ) -> Result<Self, String> {
+        spawn(ctx, move || {
+            use std::hash::{Hash, Hasher};
+            let picture = decode_image(&path, max_side, None)?;
+            let mut hash = std::collections::hash_map::DefaultHasher::new();
+            picture.original.width().hash(&mut hash);
+            picture.original.height().hash(&mut hash);
+            picture.original.as_raw().hash(&mut hash);
+            Ok((picture, hash.finish()))
+        })
+    }
+    pub(super) fn poll(&self) -> Option<Result<(Picture, u64), String>> {
+        take(self)
+    }
+}
+
 impl Job<Picture> {
     /// Decodes `path` on the worker. `links` is set for an agent's open: the walk that refuses a
     /// path through a link runs there, before the open, with that reader (D121).
