@@ -12623,6 +12623,12 @@ and can race with Claude or the person's edits. An account cache would give
 current meaning to data that does not identify an account. A single viewer
 timer would wake Ivy when the AI usage screen is closed.
 
+**Amended by [D134](#d134--the-title-bar-chip-reads-allowances-with-ai-usage-closed)
+(#283):** while the title bar's chip shows Claude, a change in a launch's
+windows wakes the window with AI usage closed. An unchanged snapshot from the same launch
+does not wake it while the displayed reading is still fresh; another launch or renewal of a stale
+reading can change what the chip displays even when the percentages match.
+
 ## D129 — Codex allowances are account-bound observations
 
 **Decision.** AI usage offers an independent, default-off Codex allowance control. A manual refresh
@@ -12641,6 +12647,12 @@ to avoid observed unrelated reads. Auth and its lifecycle belong to the official
 **Discarded.** No shared TUI connection, local history inference, account watching or credential-file
 access from Ivy. A single workspace ID cannot distinguish two users in that workspace. The pinned
 protocol semantics and native evidence initially cover Linux x86_64 and that release only.
+
+**Amended by [D134](#d134--the-title-bar-chip-reads-allowances-with-ai-usage-closed) (#283):**
+closing the view no longer invalidates the result or cancels the request; only disabling allowance
+reads does. While reads are enabled and the chip shows Codex, Ivy reads again five minutes after
+the last read finished. No release is pinned any more: the identity evidence of every read is
+the gate.
 
 ## D130 — Codex history joins local usage through separate consent
 

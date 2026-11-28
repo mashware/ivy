@@ -103,8 +103,10 @@ mod tests {
             questions: vec![],
             connected: true,
         };
-        let mut filter = super::super::filter::Filter::default();
-        filter.query = "#1".into();
+        let mut filter = super::super::filter::Filter {
+            query: "#1".into(),
+            ..Default::default()
+        };
         assert!(visible(&entry, &filter));
         filter.query = "#2".into();
         assert!(!visible(&entry, &filter));

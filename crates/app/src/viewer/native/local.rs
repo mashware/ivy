@@ -9,6 +9,8 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+type SnapshotJob<T> = (PathBuf, Job<(T, u64, SystemTime)>);
+
 #[derive(Default)]
 pub(super) struct Local {
     pub path: String,
@@ -17,105 +19,11 @@ pub(super) struct Local {
     pub observed: Option<SystemTime>,
     document: Option<Loaded>,
     code: code::CodeState,
-    text_job: Option<(PathBuf, Job<(Loaded, u64, SystemTime)>)>,
-    image_job: Option<(PathBuf, Job<(Picture, u64, SystemTime)>)>,
+    text_job: Option<SnapshotJob<Loaded>>,
+    image_job: Option<SnapshotJob<Picture>>,
     image: Option<egui::TextureHandle>,
     scale: f32,
     pub error: String,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::Instant;
-
-    #[test]
-    fn delayed_poll_keeps_the_worker_snapshot_and_observation_time() {
-        let path = std::env::temp_dir().join(format!(
-            "ivy-native-local-{}-{:?}.txt",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-        std::fs::write(&path, "original snapshot").unwrap();
-        let ctx = egui::Context::default();
-        let mut local = Local {
-            path: path.to_string_lossy().into_owned(),
-            ..Default::default()
-        };
-        local.start(&std::env::temp_dir(), &ctx);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let result = loop {
-            if let Some(value) =
-                super::super::super::load::take(&local.text_job.as_ref().unwrap().1)
-            {
-                break value;
-            }
-            assert!(Instant::now() < deadline);
-            std::thread::yield_now();
-        };
-        let after_read = SystemTime::now();
-        let expected_observed = result.as_ref().unwrap().2;
-        let expected_digest = result.as_ref().unwrap().1;
-        std::thread::sleep(Duration::from_millis(10));
-        let (job, sender) = super::super::super::load::stalled();
-        sender
-            .send(result)
-            .unwrap_or_else(|_| panic!("receiver dropped"));
-        local.text_job.as_mut().unwrap().1 = job;
-        std::fs::write(&path, "changed on disk").unwrap();
-        local.poll(&ctx);
-        assert_eq!(local.document.as_ref().unwrap().text, "original snapshot");
-        assert_eq!(local.observed, Some(expected_observed));
-        assert_eq!(local.digest, expected_digest);
-        assert!(local.observed.unwrap() <= after_read);
-        std::fs::remove_file(path).unwrap();
-    }
-
-    #[test]
-    fn delayed_image_poll_preserves_worker_observation_time() {
-        let path = std::env::temp_dir().join(format!(
-            "ivy-native-image-{}-{:?}.png",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-        image::RgbaImage::from_pixel(2, 2, image::Rgba([4, 5, 6, 255]))
-            .save(&path)
-            .unwrap();
-        let ctx = egui::Context::default();
-        let mut local = Local {
-            path: path.to_string_lossy().into_owned(),
-            ..Default::default()
-        };
-        local.start(&std::env::temp_dir(), &ctx);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let result = loop {
-            if let Some(value) =
-                super::super::super::load::take(&local.image_job.as_ref().unwrap().1)
-            {
-                break value;
-            }
-            assert!(Instant::now() < deadline);
-            std::thread::yield_now();
-        };
-        let after_read = SystemTime::now();
-        let expected_observed = result.as_ref().unwrap().2;
-        let expected_digest = result.as_ref().unwrap().1;
-        std::thread::sleep(Duration::from_millis(10));
-        let (job, sender) = super::super::super::load::stalled();
-        sender
-            .send(result)
-            .unwrap_or_else(|_| panic!("receiver dropped"));
-        local.image_job.as_mut().unwrap().1 = job;
-        image::RgbaImage::from_pixel(2, 2, image::Rgba([7, 8, 9, 255]))
-            .save(&path)
-            .unwrap();
-        local.poll(&ctx);
-        assert!(local.image.is_some());
-        assert_eq!(local.observed, Some(expected_observed));
-        assert_eq!(local.digest, expected_digest);
-        assert!(local.observed.unwrap() <= after_read);
-        std::fs::remove_file(path).unwrap();
-    }
 }
 
 impl Local {
@@ -224,5 +132,99 @@ impl Local {
                 code::show(code, &mut self.code, ui, &Palette::of(theme, &roles));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    #[test]
+    fn delayed_poll_keeps_the_worker_snapshot_and_observation_time() {
+        let path = std::env::temp_dir().join(format!(
+            "ivy-native-local-{}-{:?}.txt",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        std::fs::write(&path, "original snapshot").unwrap();
+        let ctx = egui::Context::default();
+        let mut local = Local {
+            path: path.to_string_lossy().into_owned(),
+            ..Default::default()
+        };
+        local.start(&std::env::temp_dir(), &ctx);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let result = loop {
+            if let Some(value) =
+                super::super::super::load::take(&local.text_job.as_ref().unwrap().1)
+            {
+                break value;
+            }
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        };
+        let after_read = SystemTime::now();
+        let expected_observed = result.as_ref().unwrap().2;
+        let expected_digest = result.as_ref().unwrap().1;
+        std::thread::sleep(Duration::from_millis(10));
+        let (job, sender) = super::super::super::load::stalled();
+        sender
+            .send(result)
+            .unwrap_or_else(|_| panic!("receiver dropped"));
+        local.text_job.as_mut().unwrap().1 = job;
+        std::fs::write(&path, "changed on disk").unwrap();
+        local.poll(&ctx);
+        assert_eq!(local.document.as_ref().unwrap().text, "original snapshot");
+        assert_eq!(local.observed, Some(expected_observed));
+        assert_eq!(local.digest, expected_digest);
+        assert!(local.observed.unwrap() <= after_read);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn delayed_image_poll_preserves_worker_observation_time() {
+        let path = std::env::temp_dir().join(format!(
+            "ivy-native-image-{}-{:?}.png",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([4, 5, 6, 255]))
+            .save(&path)
+            .unwrap();
+        let ctx = egui::Context::default();
+        let mut local = Local {
+            path: path.to_string_lossy().into_owned(),
+            ..Default::default()
+        };
+        local.start(&std::env::temp_dir(), &ctx);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let result = loop {
+            if let Some(value) =
+                super::super::super::load::take(&local.image_job.as_ref().unwrap().1)
+            {
+                break value;
+            }
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        };
+        let after_read = SystemTime::now();
+        let expected_observed = result.as_ref().unwrap().2;
+        let expected_digest = result.as_ref().unwrap().1;
+        std::thread::sleep(Duration::from_millis(10));
+        let (job, sender) = super::super::super::load::stalled();
+        sender
+            .send(result)
+            .unwrap_or_else(|_| panic!("receiver dropped"));
+        local.image_job.as_mut().unwrap().1 = job;
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([7, 8, 9, 255]))
+            .save(&path)
+            .unwrap();
+        local.poll(&ctx);
+        assert!(local.image.is_some());
+        assert_eq!(local.observed, Some(expected_observed));
+        assert_eq!(local.digest, expected_digest);
+        assert!(local.observed.unwrap() <= after_read);
+        std::fs::remove_file(path).unwrap();
     }
 }
