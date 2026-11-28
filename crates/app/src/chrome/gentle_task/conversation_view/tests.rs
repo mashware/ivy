@@ -76,6 +76,8 @@ fn click(window: &mut Window, ctx: &egui::Context, pos: Pos2) {
 
 fn task(session: Session, directory: PathBuf) -> Task {
     Task {
+        project: Default::default(),
+        review: None,
         display: session.display(),
         transcript: Default::default(),
         snapshot: Default::default(),
@@ -100,6 +102,46 @@ impl Drop for Fixture {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
+
+const REVIEW_RECEIVER: &str = r#"#!/usr/bin/env python3
+import json, pathlib, sys, threading, time
+send_lock=threading.Lock()
+def send(v):
+ with send_lock: print(json.dumps(v),flush=True)
+def reply(v, data):
+ inner=dict(schema='gentle-shell.desktop-rpc/v1',kind='response',requestId=v['id'],ok=True,data=data)
+ send(dict(type='extension_ui_request',method='setWidget',widgetKey='gentle-desktop-rpc',widgetLines=[json.dumps(inner)]))
+def accepted(v):
+ send(dict(type='response',id=v['id'],command='prompt',success=True,data={}))
+first=json.loads(sys.stdin.readline())
+accepted(first)
+send(dict(type='agent_settled',aborted=False))
+if first['message']=='session-b':
+ send(dict(type='extension_ui_request',id='b-question',method='select',title='Question B',options=['Answer B']))
+def delayed(v):
+ while not pathlib.Path('ack').exists(): time.sleep(.005)
+ accepted(v)
+ send(dict(type='agent_settled',aborted=False))
+for line in sys.stdin:
+ v=json.loads(line)
+ if v['type']=='get_commands':
+  send(dict(type='response',id=v['id'],command='get_commands',success=True,data=dict(commands=[dict(name='gentle:desktop',source='extension')])))
+ elif v['type']=='extension_ui_response':
+  pathlib.Path('answer').write_text(v.get('value',''))
+ elif v['type']=='prompt' and v['message'].startswith('/gentle:desktop '):
+  accepted(v)
+  req=json.loads(v['message'].split(' ',1)[1]); method=req['method']
+  if method=='capabilities': data=dict(methods=['get_changes','get_change_diff','get_snapshot'])
+  elif method=='get_changes': data=dict(roots=[dict(id='same-root',label='same')],files=[dict(root='same-root',path='notes.txt',status='modified',added=2,deleted=2)],truncated=False)
+  elif method=='get_change_diff':
+   pathlib.Path('diff-request').write_text(json.dumps(req['params']))
+   data=dict(root='same-root',path='notes.txt',diff='diff --git a/notes.txt b/notes.txt\n--- a/notes.txt\n+++ b/notes.txt\n@@ -1 +1 @@\n-old first\n+new first\n@@ -20 +20 @@\n-old second\n+new second\n',truncated=False)
+  else: data={}
+  reply(v,data)
+ elif v['type']=='prompt':
+  pathlib.Path('feedback').write_text(v['message'])
+  threading.Thread(target=delayed,args=(v,),daemon=True).start()
+"#;
 
 #[test]
 fn native_transcript_composer_and_neighbor_console_own_their_input_under_flood() {
@@ -407,4 +449,174 @@ for line in sys.stdin:
             .iter()
             .any(|(s, _)| s.contains("Session closed · retained conversation"))
     );
+}
+
+#[test]
+fn native_review_sends_only_to_its_owner_with_delayed_receipt() {
+    let root = Fixture(std::env::temp_dir().join(format!(
+        "ivy-review-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    )));
+    fs::create_dir_all(&root.0).unwrap();
+    let exe = root.0.join("client");
+    fs::write(&exe, REVIEW_RECEIVER).unwrap();
+    fs::set_permissions(&exe, fs::Permissions::from_mode(0o700)).unwrap();
+    for name in ["a", "b"] {
+        fs::create_dir(root.0.join(name)).unwrap();
+    }
+    let mut window = crate::tests::window_of_tabs([["sleep 120", "sleep 120"]]);
+    let ctx = egui::Context::default();
+    window.chrome.enable();
+    window.gentle_enabled = true;
+    for (id, name) in [(1, "a"), (2, "b")] {
+        let directory = root.0.join(name);
+        let session = Session::start(
+            exe.clone(),
+            directory.clone(),
+            format!("session-{name}"),
+            Arc::new(|| {}),
+        )
+        .unwrap();
+        window
+            .chrome
+            .gentle_task
+            .sessions
+            .insert(id, task(session, directory));
+    }
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while window.chrome.gentle_task.sessions[&1].turn != Turn::Ready
+        || window.chrome.gentle_task.sessions[&2].dialogs.is_empty()
+    {
+        frame(&mut window, &ctx, vec![]);
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    crate::sidebar::select(&mut window, crate::sidebar::Tool::Board);
+    let labels = wait(&mut window, &ctx, "Open Gentle session #1");
+    click(&mut window, &ctx, point(&labels, "Open Gentle session #1"));
+    let labels = wait(&mut window, &ctx, "Review work");
+    click(&mut window, &ctx, point(&labels, "Review work"));
+    let labels = wait(&mut window, &ctx, "same / notes.txt");
+    click(&mut window, &ctx, point(&labels, "same / notes.txt"));
+    let labels = wait(&mut window, &ctx, "old first");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(
+            &fs::read_to_string(root.0.join("a/diff-request")).unwrap()
+        )
+        .unwrap(),
+        serde_json::json!({"root":"same-root","path":"notes.txt"})
+    );
+    assert!(!root.0.join("b/diff-request").exists());
+    let first_position = point(&labels, "old first");
+    let question = point(&labels, "Gentle question");
+    click(&mut window, &ctx, question);
+    let question = wait(&mut window, &ctx, "Answer B");
+    click(&mut window, &ctx, point(&question, "Answer B"));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !root.0.join("b/answer").exists() {
+        frame(&mut window, &ctx, vec![]);
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(
+        fs::read_to_string(root.0.join("b/answer")).unwrap(),
+        "Answer B"
+    );
+    assert!(!root.0.join("a/answer").exists());
+    let labels = wait(&mut window, &ctx, "old first");
+    assert_eq!(point(&labels, "old first"), first_position);
+    click(&mut window, &ctx, point(&labels, "old first"));
+    let labels = wait(&mut window, &ctx, "Add comment");
+    // The editor appears immediately above its Add comment button.
+    let add = point(&labels, "Add comment");
+    click(&mut window, &ctx, add - egui::vec2(80., 32.));
+    frame(
+        &mut window,
+        &ctx,
+        vec![Input::Text("Please revise A".into())],
+    );
+    click(&mut window, &ctx, add);
+    let labels = wait(&mut window, &ctx, "Preview comments");
+    click(&mut window, &ctx, point(&labels, "Preview comments"));
+    wait(&mut window, &ctx, "Send to session");
+    click(&mut window, &ctx, egui::pos2(1200., 600.));
+    let labels = frame(&mut window, &ctx, vec![]);
+    click(&mut window, &ctx, point(&labels, "Send to session"));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !root.0.join("a/feedback").exists() {
+        frame(&mut window, &ctx, vec![]);
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        fs::read_to_string(root.0.join("a/feedback"))
+            .unwrap()
+            .contains("Please revise A")
+    );
+    assert!(!root.0.join("b/feedback").exists());
+    let labels = wait(&mut window, &ctx, "old second");
+    frame(
+        &mut window,
+        &ctx,
+        vec![Input::PointerMoved(point(&labels, "old second"))],
+    );
+    let labels = frame(&mut window, &ctx, vec![]);
+    click(&mut window, &ctx, point(&labels, "old second"));
+    let labels = wait(&mut window, &ctx, "Add comment");
+    let add = point(&labels, "Add comment");
+    click(&mut window, &ctx, add - egui::vec2(80., 32.));
+    frame(&mut window, &ctx, vec![Input::Text("Later comment".into())]);
+    click(&mut window, &ctx, add);
+    fs::write(root.0.join("a/ack"), "").unwrap();
+    let labels = wait(&mut window, &ctx, "Feedback accepted by the session");
+    assert!(
+        labels
+            .iter()
+            .any(|(label, _)| label.contains("Later comment")),
+        "new comment must survive receipt: {labels:?}"
+    );
+    assert!(
+        !fs::read_to_string(root.0.join("a/feedback"))
+            .unwrap()
+            .contains("Later comment")
+    );
+    fs::remove_file(root.0.join("a/ack")).unwrap();
+    click(&mut window, &ctx, point(&labels, "Preview comments"));
+    let labels = wait(&mut window, &ctx, "Send to session");
+    click(&mut window, &ctx, point(&labels, "Send to session"));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !fs::read_to_string(root.0.join("a/feedback"))
+        .unwrap()
+        .contains("Later comment")
+    {
+        frame(&mut window, &ctx, vec![]);
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let sent = fs::read_to_string(root.0.join("a/feedback")).unwrap();
+    let labels = wait(
+        &mut window,
+        &ctx,
+        "Session unavailable; comments are retained.",
+    );
+    click(&mut window, &ctx, point(&labels, "Send to session"));
+    assert_eq!(fs::read_to_string(root.0.join("a/feedback")).unwrap(), sent);
+    assert!(!root.0.join("b/feedback").exists());
+    let labels = frame(&mut window, &ctx, vec![]);
+    click(&mut window, &ctx, point(&labels, "Close review"));
+    let labels = wait(&mut window, &ctx, "Close session");
+    click(&mut window, &ctx, point(&labels, "Close session"));
+    let labels = wait(&mut window, &ctx, "Session closed · retained conversation");
+    click(&mut window, &ctx, point(&labels, "Review work"));
+    let labels = wait(&mut window, &ctx, "Later comment");
+    assert!(
+        labels.iter().any(|(s, _)| s.contains("Later comment")),
+        "closed session lost feedback: {labels:?}"
+    );
+    if labels.iter().any(|(s, _)| s.contains("Send to session")) {
+        click(&mut window, &ctx, point(&labels, "Send to session"));
+    }
+    assert_eq!(fs::read_to_string(root.0.join("a/feedback")).unwrap(), sent);
+    assert!(!root.0.join("b/feedback").exists());
 }

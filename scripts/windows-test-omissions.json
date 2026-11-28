@@ -1,6 +1,11 @@
 [
   {
     "binary": "app/app:lib",
+    "name": "chrome::gentle_task::conversation_view::tests::native_review_sends_only_to_its_owner_with_delayed_receipt",
+    "reason": "unix-only: drives executable Python shebang clients and private process pipes"
+  },
+  {
+    "binary": "app/app:lib",
     "name": "chrome::gentle_task::conversation_view::tests::native_transcript_composer_and_neighbor_console_own_their_input_under_flood",
     "reason": "unix-only: drives executable Python shebang clients and a POSIX PTY receiver"
   },
