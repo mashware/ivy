@@ -227,9 +227,13 @@ impl AllowanceProcess {
             })
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
-        let mut running = Running::start(&mut command).map_err(|_| Failure::Unavailable)?;
+        let running = Running::start(&mut command).map_err(|_| Failure::Unavailable)?;
+        Ok(Self::from_running(running, deadline, cancelled))
+    }
+
+    fn from_running(mut running: Running, deadline: Instant, cancelled: Arc<AtomicBool>) -> Self {
         let stdin = running.child.as_mut().and_then(|child| child.stdin.take());
-        Ok(Self {
+        Self {
             running,
             stdin,
             buffer: Vec::new(),
@@ -237,7 +241,7 @@ impl AllowanceProcess {
             deadline,
             cancelled,
             reaped: false,
-        })
+        }
     }
 
     fn send(&mut self, value: Value) -> Result<(), Failure> {
@@ -450,14 +454,22 @@ mod tests {
     }
 
     fn scripted(script: &str) -> AllowanceProcess {
-        AllowanceProcess::start(
-            Path::new("/bin/sh"),
-            &["-c", script],
-            true,
-            Instant::now() + Duration::from_secs(2),
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let mut command = Command::new("/bin/sh");
+        command
+            .args(["-c", script])
+            .process_group(0)
+            .current_dir("/")
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        AllowanceProcess::from_running(
+            Running::start_fixture(&mut command).unwrap(),
+            deadline,
             Arc::new(AtomicBool::new(false)),
         )
-        .unwrap()
     }
 
     fn account_reply(id: u32, user: Option<&str>) -> Value {
@@ -562,6 +574,71 @@ mod tests {
         scripted(&format!(
             "read request\nprintf '%s\\n' '{{\"id\":{id},\"error\":{{\"code\":{code},\"message\":\"m\"}}}}'"
         ))
+    }
+
+    #[test]
+    fn scripted_reply_is_independent_of_shared_cleanup_capacity() {
+        const CHILD: &str = "IVY_TEST_ALLOWANCE_CAPACITY_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let mut child = Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "usage::allowances::native::tests::scripted_reply_is_independent_of_shared_cleanup_capacity",
+                    "--nocapture",
+                ])
+                .env(CHILD, "1")
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                if child.try_wait().unwrap().is_some() {
+                    let output = child.wait_with_output().unwrap();
+                    assert!(
+                        output.status.success(),
+                        "{}\n{}",
+                        String::from_utf8_lossy(&output.stdout),
+                        String::from_utf8_lossy(&output.stderr)
+                    );
+                    let stdout = String::from_utf8_lossy(&output.stdout);
+                    assert!(
+                        stdout.contains("test result: ok. 1 passed; 0 failed;"),
+                        "the isolated fixture did not run its exact regression: {stdout}"
+                    );
+                    return;
+                }
+                if Instant::now() >= deadline {
+                    child.kill().unwrap();
+                    child.wait().unwrap();
+                    panic!("the isolated shared-capacity fixture did not finish");
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        let _serial = crate::client_attestation::CHILD_TEST_SERIAL.lock().unwrap();
+        let mut shared = Vec::new();
+        for _ in 0..4 {
+            let mut command = Command::new("/bin/sh");
+            command
+                .args(["-c", "read request"])
+                .process_group(0)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null());
+            shared.push(Running::start(&mut command).unwrap());
+        }
+        let mut server = answering(3, -32601);
+        let answer = rate_limits(&mut server).unwrap();
+        assert_eq!(
+            failure_text(&quota_failure(answer.unwrap_err())),
+            "Codex has no account/rateLimits/read method."
+        );
+        for running in &mut shared {
+            let child = running.child.as_mut().unwrap();
+            child.kill().unwrap();
+            child.wait().unwrap();
+        }
     }
 
     /// Only a server that closes before its first answer is said to refuse the launch flags; any

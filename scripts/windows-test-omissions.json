@@ -1,6 +1,11 @@
 [
   {
     "binary": "app/app:lib",
+    "name": "usage::allowances::native::tests::scripted_reply_is_independent_of_shared_cleanup_capacity",
+    "reason": "unix-only: requires Linux x86_64 private-stdio Codex client fixtures"
+  },
+  {
+    "binary": "app/app:lib",
     "name": "usage::chip::summary_tests::gentle_composer_takes_over_an_open_summary_without_leaking_its_draft",
     "reason": "unix-only: uses stty raw mode and cat to witness independent console input"
   },

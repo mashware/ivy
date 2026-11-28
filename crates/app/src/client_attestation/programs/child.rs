@@ -12,7 +12,10 @@ static PENDING: Mutex<Vec<Pending>> = Mutex::new(Vec::new());
 #[cfg(test)]
 pub(crate) static SERIAL: Mutex<()> = Mutex::new(());
 
-struct Slot;
+struct Slot {
+    #[cfg(test)]
+    shared: bool,
+}
 
 impl Slot {
     fn reserve() -> io::Result<Self> {
@@ -26,12 +29,24 @@ impl Slot {
                     "resolver cleanup capacity is full",
                 )
             })?;
-        Ok(Self)
+        Ok(Self {
+            #[cfg(test)]
+            shared: true,
+        })
+    }
+
+    #[cfg(all(test, target_arch = "x86_64"))]
+    fn fixture() -> Self {
+        Self { shared: false }
     }
 }
 
 impl Drop for Slot {
     fn drop(&mut self) {
+        #[cfg(test)]
+        if !self.shared {
+            return;
+        }
         RESERVED.fetch_sub(1, Ordering::AcqRel);
     }
 }
@@ -53,6 +68,17 @@ impl Running {
     pub(crate) fn start(command: &mut Command) -> io::Result<Self> {
         reap();
         let slot = Slot::reserve()?;
+        Self::start_with_slot(command, slot)
+    }
+
+    /// Synthetic protocol fixtures own their admission independently of resolver traffic.
+    #[cfg(all(test, target_arch = "x86_64"))]
+    pub(crate) fn start_fixture(command: &mut Command) -> io::Result<Self> {
+        reap();
+        Self::start_with_slot(command, Slot::fixture())
+    }
+
+    fn start_with_slot(command: &mut Command, slot: Slot) -> io::Result<Self> {
         let mut child = command.spawn()?;
         let stdout = child.stdout.take().expect("resolver stdout is piped");
         let mut running = Self {

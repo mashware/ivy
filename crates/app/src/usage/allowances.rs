@@ -16,6 +16,10 @@ mod native {
             internal_failures_and_version_eof_name_the_operation_that_stopped,
             "unix-only: requires Linux x86_64 private-stdio Codex client fixtures"
         );
+        crate::windows_unix_omission!(
+            scripted_reply_is_independent_of_shared_cleanup_capacity,
+            "unix-only: requires Linux x86_64 private-stdio Codex client fixtures"
+        );
     }
 }
 
