@@ -219,6 +219,7 @@ fn the_painted_figures_and_claude_dot_use_their_declared_inks() {
                 })
                 .collect(),
             last_failure: None,
+            ..Default::default()
         })
     };
     for (source, wanted, color) in [
@@ -282,6 +283,7 @@ fn the_chip_schedules_the_frame_that_marks_a_reading_stale() {
         observed_at: now - super::STALE_AFTER + 120,
         windows: Vec::new(),
         last_failure: None,
+        ..Default::default()
     });
     let delay = repaint_after(&ctx, |ctx| {
         chip.update(ctx, Source::Off, source.clone(), now)
