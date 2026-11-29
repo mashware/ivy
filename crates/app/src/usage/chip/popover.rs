@@ -77,10 +77,12 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
     };
     // Only the agents the chip renders get a tab, and it opens on the first of them.
     let agents = shown(&claude, &codex);
-    let Some(&first) = agents.first() else {
+    let cost_only = agents.is_empty();
+    if cost_only && !state.cost.enabled {
         state.popover = false;
         return false;
-    };
+    }
+    let first = agents.first().copied().unwrap_or(Agent::Claude);
     let tab = state
         .tab
         .filter(|tab| agents.contains(tab))
@@ -88,13 +90,18 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
     let tabbed = agents.len() > 1;
     // Claude has no reads to turn on; when it is not on the chip the footer says where it comes
     // from instead of a tab with nothing in it.
-    let claude_hint = matches!(claude, Source::Off);
+    let claude_hint = !cost_only && matches!(claude, Source::Off);
+    let cost = state.cost.clone();
     let now = window.usage.epoch();
     let source = match tab {
         Agent::Claude => &claude,
         Agent::Codex => &codex,
     };
-    let panel = describe(tab, source, now, &chrono::Local);
+    let panel = if cost_only {
+        super::cost::without_allowances(&claude, &codex)
+    } else {
+        describe(tab, source, now, &chrono::Local)
+    };
     let tabs_height = if tabbed {
         2.0 * TABS_PAD + TAB_HEIGHT
     } else {
@@ -105,6 +112,11 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
         + 1.0
         + body_height(&panel)
         + 1.0
+        + if cost.enabled {
+            super::cost::HEIGHT + 1.0
+        } else {
+            0.0
+        }
         + 2.0 * FOOTER_PAD
         + FOOTER_ROW
         + if claude_hint { FOOTER_NOTE } else { 0.0 };
@@ -175,10 +187,18 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
         }
     }
     let mut y = rect.top() + tabs_height;
-    y = paint.header(y, tab, &panel);
+    y = paint.header(y, if cost_only { "AI usage" } else { tab.name() }, &panel);
     paint.rule(y);
     y = paint.body(y + 1.0, tab, &panel, window);
     paint.rule(y);
+    if cost.enabled {
+        let platform = (!cost_only)
+            .then(|| super::cost::platform_note(&claude, &codex))
+            .flatten();
+        super::cost::paint(&painter, &roles, rect, y + 1.0, &cost, platform);
+        y += super::cost::HEIGHT + 1.0;
+        paint.rule(y);
+    }
     let row = Rect::from_min_size(
         pos2(rect.left() + FOOTER_PAD, y + 1.0 + FOOTER_PAD),
         vec2(rect.width() - 2.0 * FOOTER_PAD, FOOTER_ROW),
@@ -289,13 +309,13 @@ impl Paint<'_> {
         }
     }
 
-    fn header(&self, top: f32, agent: Agent, panel: &Panel) -> f32 {
+    fn header(&self, top: f32, title: &str, panel: &Panel) -> f32 {
         let left = self.rect.left() + SIDE;
         let mut y = top + 4.0;
         self.text(
             pos2(left, y + 10.0),
             Align2::LEFT_CENTER,
-            agent.name(),
+            title,
             proportional(15.0),
             self.roles.tx,
         );
