@@ -641,8 +641,25 @@ fn the_summary_blocks_buttons_and_keeps_keyboard_input_during_motion() {
     window.chrome.enable();
     window.headers = window.headers.integrated(true);
     let ctx = egui::Context::default();
-    let area = area(1600.0);
-    ready(&mut window, &ctx, area, codex());
+    let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 480.0));
+    let now = chrono::Utc::now().timestamp_millis();
+    let range = usage_core::DateRange {
+        start_ms: now - 1000,
+        end_ms: now + 86_400_000,
+    };
+    crate::usage::cost::fixture(
+        &mut window.usage,
+        usage_core::UsageSummary {
+            range: usage_core::SummaryRange {
+                today: range,
+                last_30_days: range,
+            },
+            today: usage_core::Totals::default(),
+            last_30_days: usage_core::Totals::default(),
+            status: usage_core::Status::Ready,
+        },
+    );
+    ready(&mut window, &ctx, area, both());
     let focus = window.active().focus;
     let chip = crate::chrome::strip(&window, area).chip.unwrap();
     let chip = window.usage.chip.hugged(chip).center();

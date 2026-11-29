@@ -77,10 +77,12 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
     };
     // Only the agents the chip renders get a tab, and it opens on the first of them.
     let agents = shown(&claude, &codex);
-    let Some(&first) = agents.first() else {
+    let cost_only = agents.is_empty();
+    if cost_only && !state.cost.enabled {
         state.popover = false;
         return false;
-    };
+    }
+    let first = agents.first().copied().unwrap_or(Agent::Claude);
     let tab = state
         .tab
         .filter(|tab| agents.contains(tab))
@@ -88,31 +90,45 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
     let tabbed = agents.len() > 1;
     // Claude has no reads to turn on; when it is not on the chip the footer says where it comes
     // from instead of a tab with nothing in it.
-    let claude_hint = matches!(claude, Source::Off);
+    let claude_hint = !cost_only && matches!(claude, Source::Off);
+    let cost = state.cost.clone();
+    let reset_scroll = !state.was_open;
     let now = window.usage.epoch();
     let source = match tab {
         Agent::Claude => &claude,
         Agent::Codex => &codex,
     };
-    let panel = describe(tab, source, now, &chrono::Local);
+    let panel = if cost_only {
+        super::cost::without_allowances(&claude, &codex)
+    } else {
+        describe(tab, source, now, &chrono::Local)
+    };
     let tabs_height = if tabbed {
         2.0 * TABS_PAD + TAB_HEIGHT
     } else {
         TABS_PAD
     };
+    let footer_height = 2.0 * FOOTER_PAD + FOOTER_ROW + if claude_hint { FOOTER_NOTE } else { 0.0 };
     let height = tabs_height
         + header_height(&panel)
         + 1.0
         + body_height(&panel)
         + 1.0
-        + 2.0 * FOOTER_PAD
-        + FOOTER_ROW
-        + if claude_hint { FOOTER_NOTE } else { 0.0 };
+        + if cost.enabled {
+            super::cost::HEIGHT + 1.0
+        } else {
+            0.0
+        }
+        + footer_height;
     let screen = ctx.content_rect();
     let left = (chip.right() - WIDTH).clamp(screen.left(), (screen.right() - WIDTH).max(0.0));
+    let top = (chip.bottom() + 6.0)
+        .min((screen.bottom() - footer_height - 6.0).max(screen.top()))
+        .max(screen.top());
+    let available = (screen.bottom() - top - 6.0).max(0.0);
     let rect = Rect::from_min_size(
-        pos2(left, chip.bottom() + 6.0),
-        vec2(WIDTH.min(screen.width()), height),
+        pos2(left, top),
+        vec2(WIDTH.min(screen.width()), height.min(available)),
     );
     let roles = crate::ui::style::roles(ctx, &window.theme);
     let id = egui::Id::new("usage-chip-summary");
@@ -125,7 +141,7 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
         .show(ctx, |registered| {
             registered.allocate_rect(rect, Sense::hover());
         });
-    let ui = egui::Ui::new(
+    let mut ui = egui::Ui::new(
         ctx.clone(),
         id.with("content"),
         egui::UiBuilder::new().layer_id(layer).max_rect(rect),
@@ -147,40 +163,89 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
         rect,
     };
     let mut chosen = None;
-    let tab_width = (rect.width() - 2.0 * TABS_PAD - GAP) / 2.0;
-    let sources = [(Agent::Claude, &claude), (Agent::Codex, &codex)];
-    let tabs = sources
-        .into_iter()
-        .filter(|(agent, _)| tabbed && agents.contains(agent));
-    for (index, (agent, source)) in tabs.enumerate() {
-        let target = Rect::from_min_size(
-            pos2(
-                rect.left() + TABS_PAD + index as f32 * (tab_width + GAP),
-                rect.top() + TABS_PAD,
-            ),
-            vec2(tab_width, TAB_HEIGHT),
-        );
-        let response = ui.interact(target, id.with(agent.name()), Sense::CLICK);
-        let mini = headline(agent, source, now);
-        paint.tab(
-            target,
-            agent,
-            agent == tab,
-            response.hovered(),
-            mini,
-            window,
-        );
-        if response.clicked() {
-            chosen = Some(agent);
-        }
+    let content_height = height - footer_height;
+    let viewport = Rect::from_min_max(
+        rect.min,
+        pos2(
+            rect.right(),
+            (rect.bottom() - footer_height).max(rect.top()),
+        ),
+    );
+    let mut content_ui = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt("scroll-viewport")
+            .max_rect(viewport),
+    );
+    let mut scrolling = egui::ScrollArea::vertical()
+        .id_salt((id, tab.name()))
+        .max_height(viewport.height())
+        .content_margin(egui::Margin::ZERO)
+        .auto_shrink([false, false])
+        .scroll_source(egui::scroll_area::ScrollSource {
+            scroll_bar: true,
+            drag: egui::scroll_area::DragScroll::Never,
+            mouse_wheel: true,
+        });
+    if reset_scroll {
+        scrolling = scrolling.vertical_scroll_offset(0.0);
     }
-    let mut y = rect.top() + tabs_height;
-    y = paint.header(y, tab, &panel);
-    paint.rule(y);
-    y = paint.body(y + 1.0, tab, &panel, window);
-    paint.rule(y);
+    scrolling.show(&mut content_ui, |scrolled| {
+        scrolled.set_min_height(content_height);
+        let rect = Rect::from_min_size(
+            scrolled.min_rect().min,
+            vec2(scrolled.available_width(), content_height),
+        );
+        let painter = scrolled.painter_at(rect);
+        let paint = Paint {
+            painter: &painter,
+            roles: &roles,
+            rect,
+        };
+        let tab_width = (rect.width() - 2.0 * TABS_PAD - GAP) / 2.0;
+        let sources = [(Agent::Claude, &claude), (Agent::Codex, &codex)];
+        let tabs = sources
+            .into_iter()
+            .filter(|(agent, _)| tabbed && agents.contains(agent));
+        for (index, (agent, source)) in tabs.enumerate() {
+            let target = Rect::from_min_size(
+                pos2(
+                    rect.left() + TABS_PAD + index as f32 * (tab_width + GAP),
+                    rect.top() + TABS_PAD,
+                ),
+                vec2(tab_width, TAB_HEIGHT),
+            );
+            let response = scrolled.interact(target, id.with(agent.name()), Sense::CLICK);
+            let mini = headline(agent, source, now);
+            paint.tab(
+                target,
+                agent,
+                agent == tab,
+                response.hovered(),
+                mini,
+                window,
+            );
+            if response.clicked() {
+                chosen = Some(agent);
+            }
+        }
+        let mut y = rect.top() + tabs_height;
+        y = paint.header(y, if cost_only { "AI usage" } else { tab.name() }, &panel);
+        paint.rule(y);
+        y = paint.body(y + 1.0, tab, &panel, window);
+        paint.rule(y);
+        if cost.enabled {
+            let platform = (!cost_only)
+                .then(|| super::cost::platform_note(&claude, &codex))
+                .flatten();
+            super::cost::paint(&painter, &roles, rect, y + 1.0, &cost, platform);
+            y += super::cost::HEIGHT + 1.0;
+            paint.rule(y);
+        }
+    });
+    let footer_top = (rect.bottom() - footer_height).max(rect.top());
+    paint.rule(footer_top);
     let row = Rect::from_min_size(
-        pos2(rect.left() + FOOTER_PAD, y + 1.0 + FOOTER_PAD),
+        pos2(rect.left() + FOOTER_PAD, footer_top + FOOTER_PAD),
         vec2(rect.width() - 2.0 * FOOTER_PAD, FOOTER_ROW),
     );
     let response = ui.interact(row, id.with("open"), Sense::CLICK);
@@ -289,13 +354,13 @@ impl Paint<'_> {
         }
     }
 
-    fn header(&self, top: f32, agent: Agent, panel: &Panel) -> f32 {
+    fn header(&self, top: f32, title: &str, panel: &Panel) -> f32 {
         let left = self.rect.left() + SIDE;
         let mut y = top + 4.0;
         self.text(
             pos2(left, y + 10.0),
             Align2::LEFT_CENTER,
-            agent.name(),
+            title,
             proportional(15.0),
             self.roles.tx,
         );

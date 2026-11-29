@@ -50,6 +50,29 @@ impl DateRange {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SummaryRange {
+    pub today: DateRange,
+    pub last_30_days: DateRange,
+}
+
+impl SummaryRange {
+    fn valid(self) -> bool {
+        self.today.valid()
+            && self.last_30_days.valid()
+            && self.last_30_days.start_ms <= self.today.start_ms
+            && self.today.end_ms <= self.last_30_days.end_ms
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct UsageSummary {
+    pub range: SummaryRange,
+    pub today: Totals,
+    pub last_30_days: Totals,
+    pub status: Status,
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Status {
     #[default]
@@ -128,6 +151,7 @@ pub struct Model {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     pub status: Status,
+    pub summary: Option<UsageSummary>,
     pub enabled: bool,
     pub roots: Vec<PathBuf>,
     pub codex_roots: Vec<PathBuf>,
@@ -159,6 +183,7 @@ struct Mailbox {
     cancel: Arc<AtomicBool>,
     commands: VecDeque<Command>,
     range: Option<Request>,
+    summary: Option<SummaryRange>,
     reply: Option<(Snapshot, Option<[u8; 16]>)>,
     observed_clear: Option<[u8; 16]>,
     finish: bool,
@@ -260,6 +285,18 @@ impl Service {
         if mailbox.range != request && !mailbox.finish {
             mailbox.invalidate();
             mailbox.range = request;
+            self.shared.changed.notify_one();
+        }
+    }
+
+    pub fn request_summary(&self, range: SummaryRange) {
+        if !range.valid() {
+            return;
+        }
+        let mut mailbox = self.shared.mailbox.lock().unwrap();
+        if mailbox.summary != Some(range) && !mailbox.finish {
+            mailbox.invalidate();
+            mailbox.summary = Some(range);
             self.shared.changed.notify_one();
         }
     }
@@ -746,11 +783,13 @@ impl Worker {
                 } else {
                     Status::Disabled
                 });
-        let Some(request) = range else {
+        let summary_range = (self.consent.enabled || self.consent.codex_enabled)
+            .then(|| shared.mailbox.lock().unwrap().summary)
+            .flatten();
+        if range.is_none() && summary_range.is_none() {
             self.deliver_status(shared, generation, fallback, repaint);
             return Ok(());
-        };
-        let range = request.range;
+        }
         let (guard, path) = match self
             .control
             .reader(false)
@@ -766,109 +805,102 @@ impl Worker {
             Err(error) => return Err(error),
         };
         let result = (|| {
-            let mut ledger = Ledger::open_reader(&path)?;
+            let ledger = Ledger::open_reader(&path)?;
             let store = ledger.info()?.store_id;
             if self.last_store.is_some_and(|previous| previous != store) {
                 self.last = None;
             }
             self.last_store = Some(store);
-            summary::read(&mut ledger, &request, cancel)
+            Ok(ledger)
         })();
-        let mut snapshot = match result {
-            Ok(summary) => {
-                let mut snapshot = summary.snapshot;
-                let enabled = [self.consent.enabled, self.consent.codex_enabled];
-                let mut source_partial = false;
-                let mut more = false;
-                for provider in PROVIDERS {
-                    let i = provider as usize;
-                    let state = &mut self.sweep.providers[i];
-                    let partial = state.partial
-                        || self.sweep.complete
-                            && enabled[i]
-                            && summary.source_counts[i] > state.discovered;
-                    if request.provider.is_none_or(|selected| selected == provider) {
-                        source_partial |= partial;
-                        more |= state.more;
-                    }
-                    if self.sweep.complete
-                        && enabled[i]
-                        && !state.reported
-                        && !state.more
-                        && !partial
-                        && self.failure.is_none()
-                        && let Some(writer) = self.writer.as_mut()
-                        && let Ok(_consent) = self.control.approve_read(&self.consent)
-                    {
-                        let now = Utc::now().timestamp_millis();
-                        match writer.ledger.mark_provider_refresh_success(provider, now) {
-                            Ok(()) => {
-                                match provider {
-                                    Provider::Claude => snapshot.last_success_at_ms = Some(now),
-                                    Provider::Codex => {
-                                        snapshot.codex_last_success_at_ms = Some(now)
-                                    }
-                                }
-                                state.reported = true;
-                            }
-                            Err(error) => self.failure = Some(ledger_status(&error)),
-                        }
-                    }
-                }
-                let selected_enabled = request.provider.map_or(
-                    self.consent.enabled || self.consent.codex_enabled,
-                    |provider| enabled[provider as usize],
-                );
-                let importing =
-                    selected_enabled && self.writer.is_some() && (!self.sweep.complete || more);
-                let missing_refresh = match request.provider {
-                    Some(Provider::Claude) => snapshot.last_success_at_ms.is_none(),
-                    Some(Provider::Codex) => snapshot.codex_last_success_at_ms.is_none(),
-                    None => {
-                        (self.consent.enabled && snapshot.last_success_at_ms.is_none())
-                            || (self.consent.codex_enabled
-                                && snapshot.codex_last_success_at_ms.is_none())
-                    }
-                };
-                let coverage_pending =
-                    selected_enabled && (importing || self.writer.is_none() || missing_refresh);
-                let partial = source_partial || summary.partial || coverage_pending;
-                snapshot.totals.partial |= partial;
-                if let Some(cost) = &mut snapshot.totals.estimate {
-                    cost.partial |= snapshot.totals.partial;
-                }
-                snapshot.status = self.failure.unwrap_or(if !selected_enabled {
-                    Status::Disabled
-                } else if importing {
-                    Status::Importing
-                } else if partial {
-                    Status::Partial
-                } else if !summary.has_events {
-                    Status::Empty
-                } else {
-                    Status::Ready
-                });
-                snapshot
-            }
-            Err(LedgerError::Cancelled) => return Ok(()),
+        let mut ledger = match result {
+            Ok(ledger) => ledger,
             Err(error) => {
-                let mut snapshot = self
-                    .last
-                    .clone()
-                    .filter(|previous| {
-                        previous.range == Some(range)
-                            && previous.provider == request.provider
-                            && previous.model_filter == request.model
-                            && previous.granularity == request.granularity
-                    })
-                    .unwrap_or_default();
-                snapshot.status = self.failure.unwrap_or(if snapshot.range.is_some() {
+                let mut previous = self.last.clone().unwrap_or_default();
+                let comparison_matches = range.as_ref().is_some_and(|request| {
+                    previous.range == Some(request.range)
+                        && previous.provider == request.provider
+                        && previous.model_filter == request.model
+                        && previous.granularity == request.granularity
+                });
+                let summary = previous
+                    .summary
+                    .take()
+                    .filter(|summary| summary_range == Some(summary.range))
+                    .map(|mut summary| {
+                        summary.status = self.failure.unwrap_or(Status::Stale);
+                        summary
+                    });
+                if !comparison_matches {
+                    previous = Snapshot::default();
+                }
+                previous.summary = summary;
+                previous.status = self.failure.unwrap_or(if comparison_matches {
                     Status::Stale
                 } else {
                     ledger_status(&error)
                 });
-                snapshot
+                previous.enabled = self.consent.enabled;
+                previous.roots = selected_paths(&self.consent.roots);
+                previous.codex_enabled = self.consent.codex_enabled;
+                previous.codex_roots = selected_paths(&self.consent.codex_roots);
+                self.deliver(shared, generation, previous, Some(guard), repaint);
+                return Ok(());
             }
+        };
+        let mut snapshot = if let Some(request) = &range {
+            match summary::read(&mut ledger, request, Arc::clone(&cancel)) {
+                Ok(read) => self.finish_read(read, request.provider),
+                Err(LedgerError::Cancelled) => return Ok(()),
+                Err(error) => {
+                    let mut previous = self
+                        .last
+                        .clone()
+                        .filter(|previous| {
+                            previous.range == Some(request.range)
+                                && previous.provider == request.provider
+                                && previous.model_filter == request.model
+                                && previous.granularity == request.granularity
+                        })
+                        .unwrap_or_default();
+                    previous.status = self.failure.unwrap_or(if previous.range.is_some() {
+                        Status::Stale
+                    } else {
+                        ledger_status(&error)
+                    });
+                    previous
+                }
+            }
+        } else {
+            Snapshot {
+                status: fallback,
+                ..Snapshot::default()
+            }
+        };
+        snapshot.summary = if let Some(summary_range) = summary_range {
+            match summary::read_totals(&mut ledger, summary_range, cancel) {
+                Ok(read) => {
+                    let complete = self.finish_read(read, None);
+                    snapshot.has_history |= complete.has_history;
+                    snapshot.last_success_at_ms = complete.last_success_at_ms;
+                    snapshot.codex_last_success_at_ms = complete.codex_last_success_at_ms;
+                    snapshot.pricing_version = complete.pricing_version;
+                    snapshot.pricing_source = complete.pricing_source;
+                    complete.summary
+                }
+                Err(LedgerError::Cancelled) => return Ok(()),
+                Err(_error) => self
+                    .last
+                    .as_ref()
+                    .and_then(|last| last.summary.clone())
+                    .filter(|summary| summary.range == summary_range)
+                    .map(|mut summary| {
+                        summary.status = self.failure.unwrap_or(Status::Stale);
+                        summary
+                    }),
+            }
+        } else {
+            None
         };
         snapshot.enabled = self.consent.enabled;
         snapshot.roots = selected_paths(&self.consent.roots);
@@ -876,6 +908,89 @@ impl Worker {
         snapshot.codex_roots = selected_paths(&self.consent.codex_roots);
         self.deliver(shared, generation, snapshot, Some(guard), repaint);
         Ok(())
+    }
+
+    fn finish_read(
+        &mut self,
+        summary: summary::Summary,
+        selected_provider: Option<Provider>,
+    ) -> Snapshot {
+        let mut snapshot = summary.snapshot;
+        let enabled = [self.consent.enabled, self.consent.codex_enabled];
+        let mut source_partial = false;
+        let mut more = false;
+        for provider in PROVIDERS {
+            let i = provider as usize;
+            let state = &mut self.sweep.providers[i];
+            let partial = state.partial
+                || self.sweep.complete && enabled[i] && summary.source_counts[i] > state.discovered;
+            if selected_provider.is_none_or(|selected| selected == provider) {
+                source_partial |= partial;
+                more |= state.more;
+            }
+            if self.sweep.complete
+                && enabled[i]
+                && !state.reported
+                && !state.more
+                && !partial
+                && self.failure.is_none()
+                && let Some(writer) = self.writer.as_mut()
+                && let Ok(_consent) = self.control.approve_read(&self.consent)
+            {
+                let now = Utc::now().timestamp_millis();
+                match writer.ledger.mark_provider_refresh_success(provider, now) {
+                    Ok(()) => {
+                        match provider {
+                            Provider::Claude => snapshot.last_success_at_ms = Some(now),
+                            Provider::Codex => snapshot.codex_last_success_at_ms = Some(now),
+                        }
+                        state.reported = true;
+                    }
+                    Err(error) => self.failure = Some(ledger_status(&error)),
+                }
+            }
+        }
+        let selected_enabled = selected_provider.map_or(
+            self.consent.enabled || self.consent.codex_enabled,
+            |provider| enabled[provider as usize],
+        );
+        let importing = selected_enabled && self.writer.is_some() && (!self.sweep.complete || more);
+        let missing_refresh = match selected_provider {
+            Some(Provider::Claude) => snapshot.last_success_at_ms.is_none(),
+            Some(Provider::Codex) => snapshot.codex_last_success_at_ms.is_none(),
+            None => {
+                (self.consent.enabled && snapshot.last_success_at_ms.is_none())
+                    || (self.consent.codex_enabled && snapshot.codex_last_success_at_ms.is_none())
+            }
+        };
+        let coverage_pending =
+            selected_enabled && (importing || self.writer.is_none() || missing_refresh);
+        let partial = source_partial || summary.partial || coverage_pending;
+        snapshot.totals.partial |= partial;
+        if let Some(cost) = &mut snapshot.totals.estimate {
+            cost.partial |= snapshot.totals.partial;
+        }
+        snapshot.status = self.failure.unwrap_or(if !selected_enabled {
+            Status::Disabled
+        } else if importing {
+            Status::Importing
+        } else if partial {
+            Status::Partial
+        } else if !summary.has_events {
+            Status::Empty
+        } else {
+            Status::Ready
+        });
+        if let Some(summary) = &mut snapshot.summary {
+            summary.status = snapshot.status;
+            for totals in [&mut summary.today, &mut summary.last_30_days] {
+                totals.partial |= partial;
+                if let Some(cost) = &mut totals.estimate {
+                    cost.partial |= totals.partial;
+                }
+            }
+        }
+        snapshot
     }
 
     fn discard(&mut self, shared: &Shared) {
@@ -1036,6 +1151,141 @@ mod tests {
             start_ms: 1_764_460_800_000,
             end_ms: 1_764_806_400_000,
         }
+    }
+
+    fn fixed_summary_range() -> SummaryRange {
+        SummaryRange {
+            today: DateRange {
+                start_ms: 1_764_547_200_000,
+                end_ms: 1_764_633_600_000,
+            },
+            last_30_days: DateRange {
+                start_ms: 1_762_041_600_000,
+                end_ms: 1_764_633_600_000,
+            },
+        }
+    }
+
+    #[test]
+    fn summary_starts_without_comparison_and_needs_collection_consent() {
+        let fixture = Fixture::new();
+        let (root, control) = address(&fixture.0);
+        let service = Service::new(control.clone(), || {});
+        service.request_summary(fixed_summary_range());
+        let disabled = await_snapshot(&service, |state| state.status == Status::Disabled);
+        assert!(disabled.summary.is_none());
+        assert!(!control.exists());
+        assert!(service.enable(vec![root]));
+        let ready = await_snapshot(&service, |state| {
+            state
+                .summary
+                .as_ref()
+                .is_some_and(|s| s.status == Status::Ready)
+        });
+        assert!(ready.range.is_none());
+        let summary = ready.summary.unwrap();
+        assert_eq!(summary.today.tokens, 160);
+        assert_eq!(summary.last_30_days.tokens, 160);
+        assert!(summary.today.estimate.is_some());
+        assert!(service.stop());
+        let stopped = await_snapshot(&service, |state| !state.enabled);
+        assert!(stopped.summary.is_none());
+        // Explicit comparison remains available for retained history after stop.
+        service.request(range());
+        let retained = await_snapshot(&service, |state| state.totals.tokens == 160);
+        assert!(retained.summary.is_none());
+        assert!(service.clear());
+        let cleared = await_snapshot(&service, |state| {
+            state.status == Status::Disabled && !state.has_history
+        });
+        assert!(cleared.summary.is_none());
+    }
+
+    #[test]
+    fn summary_has_fixed_boundaries_and_ignores_comparison_filters() {
+        let fixture = Fixture::new();
+        let (root, control) = address(&fixture.0);
+        let dates = [
+            "2025-11-01T23:59:59.999Z",
+            "2025-11-02T00:00:00Z",
+            "2025-11-30T23:59:59.999Z",
+            "2025-12-01T00:00:00Z",
+            "2025-12-01T23:59:59.999Z",
+            "2025-12-02T00:00:00Z",
+        ];
+        let records: Vec<_> = dates
+            .iter()
+            .enumerate()
+            .map(|(index, date)| {
+                RECORD
+                    .replace("2025-12-01T00:00:00Z", date)
+                    .replace("req_test", &format!("req_{index}"))
+                    .replace("msg_test", &format!("msg_{index}"))
+            })
+            .collect();
+        fs::write(root.join("conversation.jsonl"), records.join("\n")).unwrap();
+        fs::write(root.join("rollout-synthetic.jsonl"), concat!(
+            r#"{"type":"session_meta","payload":{"id":"summary-session"}}"#, "\n",
+            r#"{"type":"turn_context","payload":{"model":"gpt-5.3-codex"}}"#, "\n",
+            r#"{"type":"event_msg","timestamp":"2025-12-01T10:00:00Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":100,"cached_input_tokens":30,"output_tokens":20,"reasoning_output_tokens":5},"total_token_usage":{"input_tokens":100,"cached_input_tokens":30,"output_tokens":20,"reasoning_output_tokens":5}}}}"#, "\n",
+        )).unwrap();
+        let service = Service::new(control, || {});
+        service.request_summary(fixed_summary_range());
+        service.request_comparison(
+            range(),
+            Some(Provider::Codex),
+            Some("missing-model".into()),
+            Granularity::Hour,
+        );
+        assert!(service.enable(vec![root.clone()]));
+        assert!(service.enable_codex(vec![root]));
+        let ready = await_snapshot(&service, |state| {
+            state.summary.as_ref().is_some_and(|s| {
+                s.status == Status::Partial && state.codex_last_success_at_ms.is_some()
+            })
+        });
+        assert_eq!(ready.provider, Some(Provider::Codex));
+        assert_eq!(ready.model_filter.as_deref(), Some("missing-model"));
+        assert_eq!(ready.granularity, Granularity::Hour);
+        assert!(!ready.totals.tokens_known);
+        let summary = ready.summary.unwrap();
+        assert_eq!(summary.today.tokens, 440);
+        assert_eq!(summary.last_30_days.tokens, 760);
+        assert!(summary.today.estimate.unwrap().partial);
+        service.request_comparison(
+            DateRange {
+                start_ms: 1_760_000_000_000,
+                end_ms: 1_760_086_400_000,
+            },
+            Some(Provider::Claude),
+            None,
+            Granularity::Day,
+        );
+        let changed = await_snapshot(&service, |state| state.provider == Some(Provider::Claude));
+        assert_eq!(changed.summary.unwrap().last_30_days.tokens, 760);
+        let mut empty_range = fixed_summary_range();
+        for range in [&mut empty_range.today, &mut empty_range.last_30_days] {
+            range.start_ms += 60 * 86_400_000;
+            range.end_ms += 60 * 86_400_000;
+        }
+        service.request_summary(empty_range);
+        let empty = await_snapshot(&service, |state| {
+            state
+                .summary
+                .as_ref()
+                .is_some_and(|s| s.range == empty_range)
+        });
+        let empty = empty.summary.unwrap();
+        assert!(matches!(empty.status, Status::Empty | Status::Partial));
+        assert!(!empty.today.tokens_known);
+        assert!(!empty.last_30_days.tokens_known);
+        assert!(empty.today.estimate.is_none());
+        assert!(empty.last_30_days.estimate.is_none());
+        assert!(service.clear());
+        let cleared = await_snapshot(&service, |state| {
+            !state.enabled && !state.codex_enabled && !state.has_history
+        });
+        assert!(cleared.summary.is_none());
     }
 
     #[test]

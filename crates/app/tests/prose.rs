@@ -1142,6 +1142,22 @@ const SOURCES: &[(&str, &str, usize)] = &[
         3,
     ),
     ("src/startup.rs", include_str!("../src/startup.rs"), 51),
+    ("src/usage/cost.rs", include_str!("../src/usage/cost.rs"), 0),
+    (
+        "src/usage/cost/tests.rs",
+        include_str!("../src/usage/cost/tests.rs"),
+        0,
+    ),
+    (
+        "src/usage/chip/cost.rs",
+        include_str!("../src/usage/chip/cost.rs"),
+        0,
+    ),
+    (
+        "src/usage/chip/cost/tests.rs",
+        include_str!("../src/usage/chip/cost/tests.rs"),
+        0,
+    ),
     ("src/usage.rs", include_str!("../src/usage.rs"), 1),
     (
         "src/usage/codex_controls.rs",

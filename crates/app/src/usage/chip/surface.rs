@@ -40,12 +40,13 @@ pub(super) fn ink(tone: Tone, roles: &Roles, normal: Color32) -> Color32 {
 pub(crate) struct Chip {
     pub(super) claude: Option<Source>,
     pub(super) codex: Option<Source>,
+    pub(super) cost: crate::usage::cost::Model,
     items: Vec<Item>,
     /// The slot's width, from the widest text of the enabled items; zero when there is no chip.
     slot: f32,
     /// The live chip's width, which the box hugs inside the slot.
     live: f32,
-    measured_for: Option<(bool, bool, u32)>,
+    measured_for: Option<(bool, bool, bool, u32)>,
     pub(super) popover: bool,
     /// Whether the summary was open on the last pass, to tell when it opens.
     pub(super) was_open: bool,
@@ -79,15 +80,26 @@ impl Chip {
         let key = (
             claude.enabled(),
             codex.enabled(),
+            self.cost.enabled,
             ctx.pixels_per_point().to_bits(),
         );
         if self.measured_for != Some(key) {
             let templates = templates(&claude, &codex);
             self.slot = width(&templates, &mut |text| measure(ctx, text));
+            if self.cost.enabled {
+                self.slot += cost_width(ctx, !templates.is_empty(), super::cost::TEMPLATE);
+            }
             self.measured_for = Some(key);
         }
         self.live = width(&self.items, &mut |text| measure(ctx, text));
-        if self.items.is_empty() {
+        if self.cost.enabled {
+            self.live += cost_width(
+                ctx,
+                !self.items.is_empty(),
+                &super::cost::label(&self.cost).0,
+            );
+        }
+        if self.items.is_empty() && !self.cost.enabled {
             self.close_summary();
         } else if let Some(at) = super::next_change(&[&claude, &codex], now) {
             // A window at rest paints nothing, so the stale flip and a reset need their own frame.
@@ -104,6 +116,15 @@ impl Chip {
         let width = self.live.min(slot.width());
         Rect::from_min_max(egui::pos2(slot.right() - width, slot.top()), slot.max)
     }
+}
+
+fn cost_width(ctx: &egui::Context, allowances: bool, text: &str) -> f32 {
+    measure(ctx, text)
+        + if allowances {
+            measure(ctx, super::SEPARATOR) + 2.0 * super::ITEM_GAP
+        } else {
+            2.0 * super::PAD
+        }
 }
 
 fn measure(ctx: &egui::Context, text: &str) -> f32 {
@@ -130,13 +151,13 @@ pub(crate) fn paint(window: &mut Window, ui: &egui::Ui, slot: Rect) {
 fn paint_chip(window: &Window, ui: &egui::Ui, slot: Rect) -> bool {
     let state = &window.usage.chip;
     let rect = state.hugged(slot);
-    if state.items.is_empty() || !rect.is_positive() {
+    if state.items.is_empty() && !state.cost.enabled || !rect.is_positive() {
         return false;
     }
     let roles = crate::ui::style::roles(ui.ctx(), &window.theme);
     let response = ui
         .interact(rect, ui.id().with("usage-chip"), Sense::CLICK)
-        .on_hover_text("AI usage allowances");
+        .on_hover_text("AI usage · allowances and estimated API cost");
     let painter = ui.painter_at(rect.expand(1.0));
     let (fill, border) = if state.popover {
         (roles.hover, roles.line2)
@@ -189,6 +210,15 @@ fn paint_chip(window: &Window, ui: &egui::Ui, slot: Rect) -> bool {
             };
             text(&mut x, piece, color);
         }
+    }
+    if state.cost.enabled {
+        if !state.items.is_empty() {
+            x += super::ITEM_GAP;
+            text(&mut x, super::SEPARATOR, roles.line2);
+            x += super::ITEM_GAP;
+        }
+        let (label, tone) = super::cost::label(&state.cost);
+        text(&mut x, &label, ink(tone, &roles, roles.tx));
     }
     response.clicked()
 }

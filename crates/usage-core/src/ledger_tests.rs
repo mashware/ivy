@@ -491,3 +491,44 @@ fn upgrade_preserves_claude_and_reconciles_codex_reasoning_independently() {
         ]
     );
 }
+
+#[test]
+fn totals_visit_skips_model_index_and_honors_cancellation() {
+    let fixture = Fixture::new();
+    let mut ledger = Ledger::open_writer(&fixture.path()).unwrap();
+    let source = [7; 32];
+    ledger.begin(source).unwrap();
+    ledger
+        .stage(&[observation(1, source, 1, Some(100), 20)])
+        .unwrap();
+    publish(&mut ledger, [1; 32]);
+    ledger
+        .connection
+        .execute_batch("DROP INDEX usage_canonical_model")
+        .unwrap();
+    let mut total = 0;
+    ledger
+        .visit_optional_models(
+            0,
+            10000,
+            Arc::default(),
+            |item| {
+                total += item.counts.known_tokens().unwrap();
+                Ok(())
+            },
+            None::<fn(Contribution) -> Result<()>>,
+        )
+        .unwrap();
+    assert_eq!(total, 160);
+    let cancelled = Arc::new(AtomicBool::new(true));
+    assert!(matches!(
+        ledger.visit_optional_models(
+            0,
+            10000,
+            cancelled,
+            |_| { panic!("cancelled queries cannot emit totals") },
+            None::<fn(Contribution) -> Result<()>>
+        ),
+        Err(Error::Cancelled)
+    ));
+}

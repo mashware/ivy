@@ -8,6 +8,7 @@ use chrono::{DateTime, TimeZone};
 use eframe::egui;
 use std::fmt::Display;
 
+mod cost;
 mod popover;
 mod summary;
 mod surface;
@@ -30,6 +31,7 @@ pub(super) fn begin_pass(view: &mut super::View, ctx: &egui::Context, now: i64) 
     let (claude, codex) = selected_sources(view, now);
     #[cfg(test)]
     let (claude, codex) = view.chip.forced.clone().unwrap_or((claude, codex));
+    view.chip.cost = super::cost::model(view);
     view.chip.update(ctx, claude, codex, now);
     if view.chip.popover {
         // The open summary counts minutes («Updated 3m ago», «in 2h 14m»): a window at rest

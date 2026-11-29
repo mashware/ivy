@@ -236,6 +236,58 @@ pub(super) fn read(
     })
 }
 
+pub(super) fn read_totals(
+    ledger: &mut Ledger,
+    range: super::SummaryRange,
+    cancel: Arc<AtomicBool>,
+) -> crate::ledger::Result<Summary> {
+    let catalog = Catalog::bundled();
+    let mut today = Accumulator::default();
+    let mut last_30_days = Accumulator::default();
+    let mut has_events = false;
+    let coverage = ledger.visit_optional_models(
+        range.last_30_days.start_ms,
+        range.last_30_days.end_ms,
+        cancel,
+        |item| {
+            has_events = true;
+            if item.at_ms >= range.today.start_ms && item.at_ms < range.today.end_ms {
+                today.add(&item, catalog);
+            }
+            last_30_days.add(&item, catalog);
+            Ok(())
+        },
+        None::<fn(Contribution) -> crate::ledger::Result<()>>,
+    )?;
+    let today = today.finish();
+    let last_30_days = last_30_days.finish();
+    let partial =
+        today.partial || last_30_days.partial || coverage.source_flags != 0 || coverage.undated;
+    Ok(Summary {
+        snapshot: Snapshot {
+            summary: Some(super::UsageSummary {
+                range,
+                today,
+                last_30_days: last_30_days.clone(),
+                status: super::Status::Importing,
+            }),
+            totals: last_30_days,
+            codex_last_success_at_ms: coverage.meta.codex_last_success_at_ms,
+            last_success_at_ms: coverage.meta.last_success_at_ms,
+            pricing_version: catalog.version.to_string(),
+            pricing_source: catalog.source.to_string(),
+            has_history: coverage.meta.published_epoch > 0,
+            ..Snapshot::default()
+        },
+        source_counts: [
+            coverage.for_provider(Provider::Claude).source_count,
+            coverage.for_provider(Provider::Codex).source_count,
+        ],
+        has_events,
+        partial,
+    })
+}
+
 fn bucket_key(
     local: DateTime<chrono::FixedOffset>,
     granularity: Granularity,
@@ -252,6 +304,35 @@ fn bucket_key(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn codex_tokens_never_receive_a_claude_estimate() {
+        let mut total = Accumulator::default();
+        total.add(
+            &Contribution {
+                provider: Provider::Codex,
+                at_ms: 0,
+                model: Some("claude-sonnet-4-6".into()),
+                counts: crate::accounting::Counts {
+                    uncached_input: Some(100),
+                    cache_read: Some(30),
+                    cache_write: Some(0),
+                    cache_write_1h: Some(0),
+                    output: Some(20),
+                    ..Default::default()
+                },
+                resolution: Resolution::Resolved,
+            },
+            Catalog::bundled(),
+        );
+        let total = total.finish();
+        assert_eq!(total.tokens, 150);
+        assert!(total.tokens_known);
+        assert!(total.estimate.is_none());
+        let empty = Accumulator::default().finish();
+        assert!(!empty.tokens_known);
+        assert!(empty.estimate.is_none());
+    }
 
     #[test]
     fn local_periods_keep_repeated_hours_and_month_boundaries_distinct() {
