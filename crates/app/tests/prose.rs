@@ -2382,6 +2382,10 @@ fn no_comment_in_the_translated_files_reads_as_spanish() {
 /// the same delivery and nothing was left watching them either.
 const DOCUMENTS: &[(&str, &str)] = &[
     (
+        "docs/gentle-linux-validation-2026-11-29.md",
+        include_str!("../../../docs/gentle-linux-validation-2026-11-29.md"),
+    ),
+    (
         "docs/gentle-client-matrix.md",
         include_str!("../../../docs/gentle-client-matrix.md"),
     ),
