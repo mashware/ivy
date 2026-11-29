@@ -261,6 +261,12 @@ const GLOSSARY_CLEAN_FILES: &[&str] = &[
     "app/src/usage/chip/surface.rs",
     "app/src/usage/chip/tests.rs",
     "app/src/usage/codex_controls.rs",
+    "app/src/usage/oauth.rs",
+    "app/src/usage/oauth/credentials.rs",
+    "app/src/usage/oauth/http.rs",
+    "app/src/usage/oauth/display_tests.rs",
+    "app/src/usage/oauth/feed.rs",
+    "app/src/usage/oauth/tests.rs",
     "app/src/usage/paint.rs",
     "app/src/usage/report.rs",
     "app/src/usage/quota_broker.rs",
@@ -669,6 +675,12 @@ const CITATIONS_CHECKED: &[(&str, &str)] = &[
     ("app/src/usage/chip/surface.rs", "app"),
     ("app/src/usage/chip/tests.rs", "app"),
     ("app/src/usage/codex_controls.rs", "app"),
+    ("app/src/usage/oauth.rs", "app"),
+    ("app/src/usage/oauth/credentials.rs", "app"),
+    ("app/src/usage/oauth/http.rs", "app"),
+    ("app/src/usage/oauth/display_tests.rs", "app"),
+    ("app/src/usage/oauth/feed.rs", "app"),
+    ("app/src/usage/oauth/tests.rs", "app"),
     ("app/src/usage/paint.rs", "app"),
     ("app/src/usage/report.rs", "app"),
     ("app/src/usage/quota_broker.rs", "app"),
@@ -1697,6 +1709,16 @@ fn no_file_of_a_finished_crate_is_still_named_in_spanish() {
 /// it closed is what makes the guard below safe to break the build with — and the failure message
 /// says so, because the fix for a genuine foreign name is to add it here, not to widen the rule.
 const NOT_OURS: &[&str] = &[
+    // **The providers' own names (#283, D135).** The variables Codex and Claude Code keep their
+    // sign-in under, and the fields of their usage endpoints' answers.
+    "CODEX_HOME",
+    "CLAUDE_CONFIG_DIR",
+    "rate_limit",
+    "used_percent",
+    "reset_at",
+    "limit_window_seconds",
+    "additional_rate_limits",
+    "utilization",
     // **Locale variables, the C library call and the `NSLocale` method the console's locale is
     // decided against.** `term-core`'s locale module names the ones it reads and the ones it avoids.
     "LANG",

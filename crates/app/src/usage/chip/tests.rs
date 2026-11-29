@@ -44,6 +44,7 @@ fn reading(observed_at: i64, five: Option<Allowance>, week: Option<Allowance>) -
         .flatten()
         .collect(),
         last_failure: None,
+        ..Default::default()
     })
 }
 
@@ -398,6 +399,7 @@ fn codex_shows_its_five_hour_window_or_else_its_shortest_one() {
             })
             .collect(),
         last_failure: None,
+        ..Default::default()
     });
     assert_eq!(
         line(&super::items(&Source::Off, &other, NOW, &zone())),

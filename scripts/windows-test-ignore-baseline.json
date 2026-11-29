@@ -88,5 +88,17 @@
     "binary": "app/app:lib",
     "name": "diagnostics_log::tests::child_writes_one_line",
     "reason": "run by its parent in a process of its own"
+  },
+  {
+    "platform": "linux",
+    "binary": "app/app:lib",
+    "name": "usage::oauth::tests::installed_sign_ins_read_the_providers_once",
+    "reason": "reads the person's own sign-ins and asks the providers once each"
+  },
+  {
+    "platform": "windows",
+    "binary": "app/app:lib",
+    "name": "usage::oauth::tests::installed_sign_ins_read_the_providers_once",
+    "reason": "reads the person's own sign-ins and asks the providers once each"
   }
 ]

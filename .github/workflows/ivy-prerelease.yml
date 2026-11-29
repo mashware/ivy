@@ -152,12 +152,81 @@ jobs:
           python scripts/windows-codex-route-mutations.py --owner-only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test the Windows workspace against its known failures
+        id: windows_workspace
         shell: pwsh
         run: |
           python scripts/windows-known-failures.py 2>&1 | Tee-Object windows-workspace.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/windows-fixture-tests.py windows-workspace.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compare failed Windows shell fixtures with the pull request base
+        if: failure() && github.event_name == 'pull_request' && steps.windows_workspace.outcome == 'failure'
+        timeout-minutes: 35
+        shell: pwsh
+        env:
+          IVY_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $summary = Join-Path $env:GITHUB_WORKSPACE 'windows-shell-diagnostics-summary.log'
+          $basePath = Join-Path $env:RUNNER_TEMP ('ivy-shell-diagnostics-' + [guid]::NewGuid().ToString('N'))
+          $env:CARGO_TARGET_DIR = Join-Path $env:GITHUB_WORKSPACE 'target'
+          function Write-Diagnostic($message) {
+            $message | Tee-Object -FilePath $summary -Append
+          }
+          function Invoke-ShellDiagnostic($target, $label, [string[]]$arguments, $seconds) {
+            $prefix = Join-Path $env:GITHUB_WORKSPACE "windows-shell-diagnostics-$($target.Label)-$label"
+            $started = [datetime]::UtcNow
+            $child = $null
+            Write-Diagnostic "$started label=$($target.Label)/$label sha=$($target.Sha) command=cargo $($arguments -join ' ')"
+            try {
+              $child = Start-Process -FilePath (Get-Command cargo).Source -ArgumentList $arguments -WorkingDirectory $target.Path -NoNewWindow -PassThru -RedirectStandardOutput "$prefix.stdout.log" -RedirectStandardError "$prefix.stderr.log"
+              if ($child.WaitForExit($seconds * 1000)) {
+                Write-Diagnostic "label=$($target.Label)/$label sha=$($target.Sha) exit=$($child.ExitCode) elapsed=$([datetime]::UtcNow - $started)"
+              } else {
+                Write-Diagnostic "label=$($target.Label)/$label sha=$($target.Sha) exit=TIMEOUT pid=$($child.Id) limit_seconds=$seconds"
+              }
+            } catch {
+              Write-Diagnostic "label=$($target.Label)/$label sha=$($target.Sha) exit=ERROR detail=$_"
+            } finally {
+              if ($null -ne $child) {
+                if (-not $child.HasExited) {
+                  taskkill.exe /PID $child.Id /T /F 2>&1 | Tee-Object -FilePath $summary -Append
+                  if (-not $child.WaitForExit(10000)) { throw 'Diagnostic process tree did not stop; refusing overlapping controls.' }
+                }
+                $child.Dispose()
+              }
+            }
+          }
+          $targets = @()
+          $ownsBasePath = -not (Test-Path -LiteralPath $basePath)
+          try {
+            if (-not $ownsBasePath) { throw 'Diagnostic worktree path already exists.' }
+            $candidate = git -C $env:GITHUB_WORKSPACE rev-parse HEAD
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot identify candidate commit.' }
+            $targets += @{ Label = 'candidate'; Sha = $candidate; Path = $env:GITHUB_WORKSPACE }
+            if ($env:IVY_PR_BASE_SHA -notmatch '^[0-9a-fA-F]{40}$') { throw 'Invalid pull request base SHA.' }
+            git -C $env:GITHUB_WORKSPACE fetch --no-tags --depth=1 origin $env:IVY_PR_BASE_SHA 2>&1 | Tee-Object -FilePath $summary -Append
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot fetch exact pull request base.' }
+            git -C $env:GITHUB_WORKSPACE worktree add --detach $basePath $env:IVY_PR_BASE_SHA 2>&1 | Tee-Object -FilePath $summary -Append
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot create base diagnostic worktree.' }
+            $targets += @{ Label = 'base'; Sha = $env:IVY_PR_BASE_SHA; Path = $basePath }
+          } catch {
+            Write-Diagnostic "setup exit=ERROR detail=$_"
+          }
+          try {
+            foreach ($target in $targets) {
+              Invoke-ShellDiagnostic $target 'startup' @('test', '--locked', '-p', 'app', '--lib', '--', 'shell_integration::default_shell_tests::windows_startup_default_and_fallback_run_a_command', '--exact', '--nocapture') 180
+              Invoke-ShellDiagnostic $target 'unc' @('test', '--locked', '-p', 'app', '--lib', '--', 'shell_integration::powershell::tests::windows_powershell_formats_unc_provider_paths_without_network_access', '--exact', '--nocapture') 180
+              Invoke-ShellDiagnostic $target 'full-app' @('test', '--locked', '-p', 'app', '--lib', '--', '--nocapture') 480
+            }
+          } finally {
+            if ($ownsBasePath -and (Test-Path -LiteralPath $basePath)) {
+              git -C $env:GITHUB_WORKSPACE worktree remove --force $basePath 2>&1 | Tee-Object -FilePath $summary -Append
+              if ($LASTEXITCODE -ne 0) { Write-Diagnostic 'cleanup exit=ERROR: base worktree removal failed.' }
+            }
+          }
+          Write-Diagnostic 'Diagnostics completed; the original workspace failure remains blocking.'
+          exit 1
       - name: Prove native Windows fixture regressions with mutations
         shell: pwsh
         run: |
@@ -170,6 +239,7 @@ jobs:
           name: windows-fixture-evidence
           path: |
             windows-workspace.log
+            windows-shell-diagnostics*.log
             target/windows-fixture-mutations/*.log
           if-no-files-found: warn
       - name: Check compiler-listed Unix-only omissions

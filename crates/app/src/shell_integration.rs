@@ -502,17 +502,23 @@ mod powershell {
                 command.env_remove("IVY_CODEX_HELPER");
             }
             let mut child = command.spawn().unwrap();
-            let deadline = Instant::now() + Duration::from_secs(30);
+            let started = Instant::now();
+            let deadline = started + Duration::from_secs(30);
             let status = loop {
                 if let Some(status) = child.try_wait().unwrap() {
                     break status;
                 }
                 if Instant::now() > deadline {
+                    let pid = child.id();
+                    let elapsed = started.elapsed();
+                    let stdout = std::fs::read(&out)
+                        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+                    let stderr = std::fs::read(&err)
+                        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
                     let _ = child.kill();
                     let _ = child.wait();
                     panic!(
-                        "PowerShell did not complete: {}",
-                        std::fs::read_to_string(&err).unwrap()
+                        "PowerShell did not complete: program={program:?}, pid={pid}, elapsed={elapsed:?}, stdout={stdout:?}, stderr={stderr:?}"
                     );
                 }
                 std::thread::sleep(Duration::from_millis(10));
@@ -758,11 +764,17 @@ mod default_shell_tests {
             b"echo IVY\"\"_OK\r"
         };
         pty.write(command).unwrap();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let started = std::time::Instant::now();
+        let deadline = started + std::time::Duration::from_secs(30);
         let (mut seen, mut answered) = (String::new(), 0);
         while !seen.contains("IVY_OK") {
             let left = deadline.saturating_duration_since(std::time::Instant::now());
-            assert!(!left.is_zero(), "{program} never ran the command: {seen:?}");
+            assert!(
+                !left.is_zero(),
+                "{program} never ran the command: elapsed={:?}, ending={:?}, output={seen:?}",
+                started.elapsed(),
+                pty.ending()
+            );
             if let Ok(bytes) = output.recv_timeout(left) {
                 seen.push_str(&String::from_utf8_lossy(&bytes));
             }

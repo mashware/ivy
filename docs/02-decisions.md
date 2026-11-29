@@ -12793,3 +12793,70 @@ accepted above.
 - Waking on every Claude frame, as D128 already discarded for the closed view.
 - Pausing the Codex cadence while a narrow window hides the chip: the figure's freshness would
   depend on the window's width.
+
+## D135 — Read allowances with the installed client's sign-in, read-only and opt-in
+
+**Decision.** When a person enables it for a provider, read that provider's subscription
+allowance with the sign-in its official client keeps on disk. This replaces D134's primary
+source and supersedes the credential-access alternative discarded in D128 and D129. D134's
+chip, input behavior, source ordering, stale-state rules, official-client identity checks,
+accepted compatibility risk and scope remain in force. Its deferred AC7 verification remains
+with PR3; this source change does not complete it.
+
+- **The source.** Codex's sign-in is `auth.json` in `CODEX_HOME` or `~/.codex`; the usage
+  endpoint is `https://chatgpt.com/backend-api/wham/usage`, with that account's header.
+  Claude Code's sign-in is `.credentials.json` in `CLAUDE_CONFIG_DIR` or `~/.claude`; the
+  endpoint is `https://api.anthropic.com/api/oauth/usage`. Both hosts are fixed and redirects
+  are refused.
+- **Read-only.** Read the token on a worker thread for one request, use it only in that
+  request's Authorization header, then drop it. Never renew it, write it back, retain raw
+  credentials in window state, cache them, log them or quote them in an error. Failures use fixed sentences. An expired token is not
+  sent; an expired or refused token retains the last reading, greyed, with «Sign in again by
+  using Claude» or «… Codex». Renewal belongs to the client.
+- **Consent.** Off by default, with one toggle per provider in AI usage. Each toggle discloses
+  the file read and the destination host. Turning it off revokes publication and forgets
+  its observation immediately. A cancelled physical operation is drained before another one
+  may start; an already-sent request may finish, but its result cannot repopulate the view.
+- **Fallbacks.** With no sign-in on disk, retain D129's official Codex client read and D128's
+  Claude reporting launch as amended by D134. A failure with a sign-in present does not fall
+  back. The Codex fallback keeps the complete stable session/user/workspace tuple, matching
+  response workspace ID and boolean `ordinaryUsageAllowed` witness; D134's accepted
+  cross-release semantic gap remains explicit.
+- **Cadence.** Read again five minutes after the previous read finishes while the chip shows
+  that provider, with at most one read in flight. Opening the summary or AI usage requests a
+  new reading when the last one is older than one minute. Honor a provider's Retry-After.
+  A narrow window retains the cadence and a measured run reads nothing. Claude fallback
+  notifications keep D134's receipt ordering and coalescing of unchanged fresh snapshots.
+
+**Why.** Version churn made the official Codex protocol source depend on each client's release;
+Claude's reporting launch only supplies allowances for sessions started through Ivy. The
+provider sign-in and usage endpoint are the approach already used by CodexBar and Syrtis.
+The adopted constraint is read-only access: stale credentials fail closed and their owner
+renews them. D4 remains in force: the request asks for account usage, never calls a model and
+does not introduce a model API bill. Five minutes balances update frequency and request cost;
+it does not bound how far usage can move between reads.
+
+**Discarded.** Renewing with token write-back, as Syrtis does, can race the client that owns the
+file and sign a person out of a running session. Session logs supply only the last session's
+figures. Requiring one admitted Codex release per version breaks reads on client updates.
+Keeping reads only while AI usage is open leaves the chip stale when it is useful. A shorter
+cadence issues more requests, and timing start to start can overlap slow reads. Waking on every
+Claude frame remains discarded by D128 and D134. Claude Code's macOS keychain access remains
+follow-up #293; this delivery reads the file when present. Cost #301 and preferences #302
+remain separate work.
+
+**Review constraints.** An explicit unsupported profile path fails closed instead of falling
+through to a different home account, and the consent text names the configured source. A
+worker carries only an opaque, nonsecret owner binding back with a reading or failure; raw
+credentials remain local to that read. Rechecking the chosen credential after a request
+prevents a changed owner from publishing the previous owner's result. Contradictory Codex
+response identifiers are rejected when their expected values are known; absent identifiers
+are not invented, and this does not claim a continuous account watcher after publication.
+A failed read retains a prior observation only for the same known owner.
+
+Effective window expiry is derived at display time without renewing the original observation
+timestamp or replacing an unknown percentage with zero. The chip, summary and full AI usage
+show the selected source; inactive fallback figures do not masquerade as current OAuth data.
+Both standard Retry-After forms are accepted, preserving the complete wait with bounded
+arithmetic instead of shortening a provider deadline. Window wake intervals are bounded
+separately: a wake rechecks the original provider hold and does not admit an early request.
