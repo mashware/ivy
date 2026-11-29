@@ -12860,3 +12860,35 @@ show the selected source; inactive fallback figures do not masquerade as current
 Both standard Retry-After forms are accepted, preserving the complete wait with bounded
 arithmetic instead of shortening a provider deadline. Window wake intervals are bounded
 separately: a wake rechecks the original provider hold and does not admit an early request.
+
+## D136 — The title bar cost has its own calendar summary
+
+**Decision.** Use the existing local usage service for a separate, fixed summary of today and
+the last 30 local calendar dates, across all saved providers. The full AI usage view keeps its
+own range, provider, model and grouping request. Collection consent remains separate from
+allowance consent. Starting the window may resume the existing consented collection without
+opening the full view; an opted-out startup must neither create a store nor discover history.
+The title bar startup path must not start that service or its fixed-summary query during measurement.
+
+Show today's API-list-rate estimate in the wide title bar and both periods' estimates and
+known token counts in the non-modal summary. Reserve the cost item's width from a bounded
+format template, independently of the live figure. Keep missing estimates unavailable, mark
+partial accounting, and distinguish these amounts from the subscription charge. Codex history
+without a bundled price contributes known tokens and leaves the combined estimate partial;
+do not assign a price from the quota reading. When the local date changes, wait for the new
+period's summary rather than relabeling yesterday's result as today. Cost gives the chip a
+useful reading on platforms without an admitted allowance source, with that limitation visible
+in the summary. The console input and producer-owned panel boundaries of D134 remain in force.
+
+**Why.** The modal's request is mutable: borrowing it would make a title-bar figure follow a
+model filter or replace the range someone is inspecting. A separate request on the same worker
+retains one collector and the existing cancellation, storage and consent boundaries. Calendar
+boundaries must follow local dates rather than assuming each day lasts 24 hours. An unknown
+price cannot be treated as a zero charge, and a number whose width changes must not move tabs.
+
+**Discarded.** A second collector or service duplicates ownership and collection. Reusing the
+modal's filtered totals gives different meanings to the same bar label. Computing quota from
+local history or subscription charges from API rates conflates independent sources. Launching
+collection inside the full view leaves the bar empty until that view is opened. Starting a
+collector in a measurement run adds undeclared work. Preferences stay with #302; this decision
+adds no configuration keys, schema objects, provider endpoint or platform allowance port.
