@@ -188,3 +188,135 @@ fn a_supported_provider_does_not_hide_the_other_platform_limitation() {
     );
     assert!(drawn.iter().any(|text| text == "USD 1.230000"), "{drawn:?}");
 }
+
+#[test]
+fn a_short_summary_scrolls_figures_and_keeps_its_footer_visible_and_clickable() {
+    use crate::usage::chip::{Allowance, FIVE_HOURS, Named, Reading, WEEK};
+    let (mut window, ctx) = integrated();
+    let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 480.0));
+    let now = chrono::Utc::now().timestamp();
+    let claude = Source::Read(Reading {
+        observed_at: now,
+        windows: [FIVE_HOURS, WEEK]
+            .into_iter()
+            .map(|length| Named {
+                name: "window".into(),
+                length,
+                extra: false,
+                window: Allowance {
+                    used: Some(38.0),
+                    resets_at: Some(now + 3600),
+                    expired: false,
+                },
+            })
+            .collect(),
+        ..Default::default()
+    });
+    let (_, codex) = crate::usage::chip::bar_tests::codex();
+    window.usage.chip.forced = Some((claude, codex));
+    crate::usage::cost::fixture(&mut window.usage, reading(0.04, 254.24));
+    for _ in 0..2 {
+        painted(&mut window, &ctx, area, vec![]);
+    }
+    window.usage.chip.popover = true;
+    for _ in 0..2 {
+        painted(&mut window, &ctx, area, vec![]);
+    }
+    let before = painted(&mut window, &ctx, area, vec![]);
+    let summary = crate::usage::chip_summary(&window.usage).unwrap();
+    assert!(
+        area.contains_rect(summary),
+        "summary outside viewport: {summary:?} in {area:?}"
+    );
+    let visible = |shapes: &[egui::epaint::ClippedShape], wanted: &str| {
+        shapes.iter().find_map(|shape| match &shape.shape {
+            egui::Shape::Text(text) if text.galley.text() == wanted => {
+                let bounds = text.galley.rect.translate(text.pos.to_vec2());
+                (area.contains_rect(bounds) && shape.clip_rect.contains_rect(bounds))
+                    .then_some(bounds)
+            }
+            _ => None,
+        })
+    };
+    let footer = visible(&before, "Open AI usage").expect("footer visible before scrolling");
+    assert!(
+        visible(&before, "USD 254.240000").is_none(),
+        "fixture needs scrolling"
+    );
+    let at = egui::pos2(summary.left() + 30.0, summary.top() + 80.0);
+    painted(
+        &mut window,
+        &ctx,
+        area,
+        vec![
+            egui::Event::PointerMoved(at),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -400.0),
+                modifiers: egui::Modifiers::NONE,
+                phase: egui::TouchPhase::Move,
+            },
+        ],
+    );
+    for _ in 0..20 {
+        painted(&mut window, &ctx, area, vec![]);
+    }
+    let after = painted(&mut window, &ctx, area, vec![]);
+    assert!(
+        visible(&after, "USD 254.240000").is_some(),
+        "last30days figure unreachable"
+    );
+    assert_eq!(
+        visible(&after, "Open AI usage"),
+        Some(footer),
+        "footer moved with contents"
+    );
+    let chip = window
+        .usage
+        .chip
+        .hugged(crate::chrome::strip(&window, area).chip.unwrap())
+        .center();
+    for _ in 0..2 {
+        for pressed in [true, false] {
+            painted(
+                &mut window,
+                &ctx,
+                area,
+                vec![
+                    egui::Event::PointerMoved(chip),
+                    egui::Event::PointerButton {
+                        pos: chip,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            );
+        }
+    }
+    let reopened = painted(&mut window, &ctx, area, vec![]);
+    assert!(
+        visible(&reopened, "USD 254.240000").is_none(),
+        "reopening retained the previous scroll offset"
+    );
+    for pressed in [true, false] {
+        painted(
+            &mut window,
+            &ctx,
+            area,
+            vec![
+                egui::Event::PointerMoved(footer.center()),
+                egui::Event::PointerButton {
+                    pos: footer.center(),
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+    }
+    assert!(
+        window.usage.blocks(&ctx),
+        "visible footer did not open AI usage"
+    );
+}

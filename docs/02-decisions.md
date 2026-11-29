@@ -12879,6 +12879,9 @@ do not assign a price from the quota reading. When the local date changes, wait 
 period's summary rather than relabeling yesterday's result as today. Cost gives the chip a
 useful reading on platforms without an admitted allowance source, with that limitation visible
 in the summary. The console input and producer-owned panel boundaries of D134 remain in force.
+Keep the summary inside the available window height. Scroll its contents while retaining
+a fixed, visible Open AI usage footer: the way into the complete view must remain reachable
+without searching below the window edge. Reopening starts at the top.
 
 **Why.** The modal's request is mutable: borrowing it would make a title-bar figure follow a
 model filter or replace the range someone is inspecting. A separate request on the same worker
