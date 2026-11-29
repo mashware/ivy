@@ -432,6 +432,17 @@ impl Ledger {
         daily: impl FnMut(Contribution) -> Result<()>,
         model: impl FnMut(Contribution) -> Result<()>,
     ) -> Result<Coverage> {
+        self.visit_optional_models(start_ms, end_ms, cancel, daily, Some(model))
+    }
+
+    pub(crate) fn visit_optional_models(
+        &mut self,
+        start_ms: i64,
+        end_ms: i64,
+        cancel: Arc<AtomicBool>,
+        daily: impl FnMut(Contribution) -> Result<()>,
+        model: Option<impl FnMut(Contribution) -> Result<()>>,
+    ) -> Result<Coverage> {
         let deadline = Instant::now() + QUERY_TIME;
         let interrupt = Arc::clone(&cancel);
         self.connection.progress_handler(
@@ -911,7 +922,7 @@ fn visit(
     connection: &mut Connection,
     range: VisitRange<'_>,
     daily: impl FnMut(Contribution) -> Result<()>,
-    model: impl FnMut(Contribution) -> Result<()>,
+    model: Option<impl FnMut(Contribution) -> Result<()>>,
 ) -> Result<Coverage> {
     check_deadline(range.cancel, range.deadline)?;
     let transaction = connection.transaction()?;
@@ -933,20 +944,22 @@ fn visit(
         epoch,
         daily,
     )?;
-    visit_contributions(
-        &transaction,
-        &format!(
-            "SELECT event_at_ms, model, uncached_input, cache_read, cache_write,
+    if let Some(model) = model {
+        visit_contributions(
+            &transaction,
+            &format!(
+                "SELECT event_at_ms, model, uncached_input, cache_read, cache_write,
                 cache_write_1h, output, category_flags, resolution, {extra}
          FROM usage_canonical INDEXED BY usage_canonical_model
          WHERE event_at_ms>=?1 AND event_at_ms<?2 AND from_epoch<=?3
            AND (until_epoch IS NULL OR until_epoch>?3)
          ORDER BY model, event_at_ms, id"
-        ),
-        &range,
-        epoch,
-        model,
-    )?;
+            ),
+            &range,
+            epoch,
+            model,
+        )?;
+    }
     let mut providers = [ProviderCoverage::default(); 2];
     let provider = if v2 { "provider" } else { "0" };
     {
