@@ -10,6 +10,7 @@ use usage_core::{DateRange, Granularity, Provider, Service, Snapshot, Status};
 mod allowances;
 mod chip;
 mod codex_controls;
+mod cost;
 mod oauth;
 mod paint;
 mod report;
@@ -69,6 +70,7 @@ pub(crate) struct View {
     awaiting_release: bool,
     focus: Option<egui::Id>,
     service: Option<Service>,
+    cost: cost::State,
     snapshot: Option<Snapshot>,
     allowances: allowances::AllowanceView,
     roots: Vec<PathBuf>,
@@ -504,6 +506,7 @@ pub(crate) fn begin_pass(window: &mut Window, ui: &mut egui::Ui) {
         let now = chrono::Utc::now().timestamp();
         view.frame_epoch = Some(now);
         let now = view.epoch();
+        cost::begin_pass(view, &ctx, now);
         view.oauth.begin_pass(&ctx, started);
         // Every enabled agent is on the chip until its items can be chosen (#283, PR 3); a
         // provider read through its sign-in no longer needs its fallback read (D135).
