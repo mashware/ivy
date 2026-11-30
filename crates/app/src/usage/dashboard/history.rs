@@ -28,9 +28,18 @@ pub(super) fn price(t: &Totals) -> String {
     if t.estimate_causes.arithmetic_overflow {
         reasons.push("arithmetic overflow");
     }
+    let amount = |usd: f64| {
+        if usd == 0.0 {
+            "$0.00".to_owned()
+        } else if usd > 0.0 && usd < 0.000001 {
+            format!("USD {usd}")
+        } else {
+            format!("USD {usd:.6}")
+        }
+    };
     let value = match &t.estimate {
-        Some(c) if c.partial => format!("Partial estimate · at least USD {:.6}", c.usd),
-        Some(c) => format!("USD {:.6}", c.usd),
+        Some(c) if c.partial => format!("Partial estimate · at least {}", amount(c.usd)),
+        Some(c) => amount(c.usd),
         None => "Estimate unavailable".into(),
     };
     if reasons.is_empty() {
@@ -301,7 +310,7 @@ pub(super) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {
             ui.label(format!(
                 "{}{}{}",
                 day.date,
-                if day.totals.partial || !coverage(s) {
+                if day.totals.partial {
                     " · partial coverage"
                 } else {
                     ""

@@ -600,14 +600,75 @@ fn displayed_no_rate_and_measured_zero_are_distinct() {
     let size = egui::vec2(1100.0, 740.0);
     let ctx = egui::Context::default();
     let painted = settled(&mut view, &ctx, size);
-    find(&painted, "USD 0.000000");
+    find(&painted, "$0.00");
     let t = &mut view.snapshot.as_mut().unwrap().models[0].totals;
     t.estimate = None;
     t.estimate_causes.missing_rate = true;
     prepare(&mut view);
     let painted = settled(&mut view, &ctx, size);
     find(&painted, "Estimate unavailable · no rate");
-    assert!(painted.iter().all(|t| t.value != "USD 0.000000"));
+    assert!(painted.iter().all(|t| t.value != "$0.00"));
+}
+
+#[test]
+fn positive_sub_microdollar_estimates_never_paint_as_measured_zero() {
+    let size = egui::vec2(1100.0, 740.0);
+    for partial in [false, true] {
+        let mut view = fixture();
+        view.dashboard.page = Page::Models;
+        let value = &mut view.snapshot.as_mut().unwrap().models[0].totals;
+        *value = totals(1, 0.0000003);
+        value.estimate.as_mut().unwrap().partial = partial;
+        prepare(&mut view);
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        find(
+            &painted,
+            if partial {
+                "Partial estimate · at least USD 0.0000003"
+            } else {
+                "USD 0.0000003"
+            },
+        );
+        assert!(
+            painted
+                .iter()
+                .all(|t| t.value != "$0.00" && t.value != "USD 0.000000")
+        );
+    }
+}
+
+#[test]
+fn range_coverage_does_not_invent_partial_historical_dates() {
+    let size = egui::vec2(1100.0, 740.0);
+    for status in [
+        Status::Partial,
+        Status::Limit,
+        Status::Stale,
+        Status::Disabled,
+    ] {
+        let mut view = fixture();
+        view.dashboard.page = Page::Daily;
+        let date = Local::now().date_naive().pred_opt().unwrap();
+        let s = view.snapshot.as_mut().unwrap();
+        s.status = status;
+        s.totals.partial = true;
+        s.daily[0].date = date;
+        prepare(&mut view);
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        find(&painted, status_label(status));
+        find(&painted, &date.to_string());
+        assert!(
+            painted
+                .iter()
+                .all(|t| t.value != format!("{date} · partial coverage"))
+        );
+        view.snapshot.as_mut().unwrap().daily[0].totals.partial = true;
+        prepare(&mut view);
+        let painted = settled(&mut view, &ctx, size);
+        find(&painted, &format!("{date} · partial coverage"));
+    }
 }
 
 #[cfg(target_os = "linux")]
