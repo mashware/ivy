@@ -12596,6 +12596,38 @@ would know to change before the screen looked empty. And the figures now come fi
 above allowances and folders: painted last, they sat below a scroll area whose bar shows only on
 hover, and the screen looked empty while it held the whole partial result.
 
+**Amended (#291, November 2026) — query work at the event ceiling.** Usage calculation reads
+the qualifying canonical contributions once, without ordering the event set. Calendar reducers
+order their own buckets; each provider retains its fifty smallest nullable model keys and folds
+the remainder into one row. Merging an evicted model keeps integer prices and their incomplete
+and overflow state, because a finished unavailable price no longer distinguishes those causes.
+The existing epoch, coverage, cancellation and publication boundaries remain the read's envelope.
+
+The read budget is twenty seconds, including callbacks, with a separate opt-in measurement guard
+requiring the primary one-million-event calculations to finish within fifteen seconds. The previous
+two-second budget was never sized at that ceiling: three cold samples of every offered range and
+three warm yearly samples expired. Discarded: only raising the old deadline, which leaves both
+noncovering event walks; forcing table scans but keeping both SQL orders, whose measured yearly
+calculation took 4.38–9.43 seconds cold and about 98.2 MiB of peak process memory; and a persistent
+rollup before the streaming alternative has been tried, which adds storage and epoch publication
+work. The first streaming prototype also exhausted a ten-second budget on one cold yearly sample.
+An instrumented yearly sample completed in 6.70 seconds with 0.72 seconds of process CPU and 93.5 MB
+of storage reads, so the budget has to cover storage latency as well as accounting CPU. These
+failed trials stay with the evidence; increasing the budget does not replace the single-pass
+correction or its independent time and memory guards.
+The complete twenty-second trial also failed two cold seven-day samples: one exhausted the
+deadline and another took 15.62 seconds. Other cold calculations took 2.55–3.72 seconds and
+warm yearly calculations 0.43–0.47 seconds. The cold performance criterion remains open;
+observed background writes and file-page waits do not establish the historical failures' cause.
+The ceiling measurement records actual timing, memory and cache conditions; a cold OS cache
+does not claim a cold storage device, and Linux results are not native macOS or Windows evidence.
+
+A longer read can hold its lifecycle guard longer. A request that needs comparison and title-bar
+figures performs two separately budgeted reads, so its calculation can nominally retain the guard
+for forty seconds; blocking IO can overshoot a deadline, and an unread reply has its own existing
+guard lifetime. Clear in another process can therefore remain waiting. Local cancellation and
+generation fencing still revoke stale work; this decision does not promise instantaneous Clear.
+
 ## D128 — Claude allowance reporting is scoped to a previewed launch
 
 **Decision.** AI usage has a separate, window-local opt-in for Claude
