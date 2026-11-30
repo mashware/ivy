@@ -863,6 +863,30 @@ const MODULES: &[(&str, &str)] = &[
     ("src/startup.rs", include_str!("../src/startup.rs")),
     ("src/usage.rs", include_str!("../src/usage.rs")),
     (
+        "src/usage/dashboard.rs",
+        include_str!("../src/usage/dashboard.rs"),
+    ),
+    (
+        "src/usage/dashboard/history.rs",
+        include_str!("../src/usage/dashboard/history.rs"),
+    ),
+    (
+        "src/usage/dashboard/chart.rs",
+        include_str!("../src/usage/dashboard/chart.rs"),
+    ),
+    (
+        "src/usage/dashboard/limits.rs",
+        include_str!("../src/usage/dashboard/limits.rs"),
+    ),
+    (
+        "src/usage/dashboard/tests.rs",
+        include_str!("../src/usage/dashboard/tests.rs"),
+    ),
+    (
+        "src/usage/sources.rs",
+        include_str!("../src/usage/sources.rs"),
+    ),
+    (
         "src/usage/allowances.rs",
         include_str!("../src/usage/allowances.rs"),
     ),

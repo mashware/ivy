@@ -76,6 +76,36 @@ use std::path::Path;
 /// entry down.
 const SOURCES: &[(&str, &str, usize)] = &[
     (
+        "src/usage/dashboard.rs",
+        include_str!("../src/usage/dashboard.rs"),
+        0,
+    ),
+    (
+        "src/usage/dashboard/chart.rs",
+        include_str!("../src/usage/dashboard/chart.rs"),
+        0,
+    ),
+    (
+        "src/usage/dashboard/history.rs",
+        include_str!("../src/usage/dashboard/history.rs"),
+        0,
+    ),
+    (
+        "src/usage/dashboard/limits.rs",
+        include_str!("../src/usage/dashboard/limits.rs"),
+        0,
+    ),
+    (
+        "src/usage/dashboard/tests.rs",
+        include_str!("../src/usage/dashboard/tests.rs"),
+        0,
+    ),
+    (
+        "src/usage/sources.rs",
+        include_str!("../src/usage/sources.rs"),
+        0,
+    ),
+    (
         "src/settings/usage.rs",
         include_str!("../src/settings/usage.rs"),
         1,
@@ -1237,7 +1267,7 @@ const SOURCES: &[(&str, &str, usize)] = &[
     (
         "src/usage/paint.rs",
         include_str!("../src/usage/paint.rs"),
-        1,
+        0,
     ),
     (
         "src/usage/chip.rs",

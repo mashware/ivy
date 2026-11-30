@@ -17,12 +17,13 @@ pub(crate) use consent::{
 mod cost;
 mod oauth;
 pub(crate) use oauth::codex_sign_in_description;
+mod dashboard;
 mod paint;
 mod report;
+mod sources;
 #[cfg(all(test, unix))]
 pub(crate) use chip::fixture_codex_reading;
 pub(crate) use chip::{paint as paint_chip, show_summary};
-use paint::paint_summary;
 pub(crate) use report::configure_measurement;
 
 /// The title bar's slot for the allowance chip, in points; zero when there is no chip.
@@ -88,6 +89,7 @@ pub(crate) struct View {
     confirm_clear: bool,
     hide_result: bool,
     period: Period,
+    dashboard: dashboard::State,
     requested_range: Option<DateRange>,
     timing: Timing,
     measured: Option<Measurement>,
@@ -153,7 +155,7 @@ fn snapshot_has_partial_codex(snapshot: Option<&Snapshot>) -> bool {
 }
 
 fn request_comparison(view: &mut View) {
-    if let (Some(service), Some(range)) = (&view.service, view.period.range()) {
+    if let (Some(service), Some(range)) = (&view.service, view.effective_period().range()) {
         view.requested_range = Some(range);
         service.request_comparison(
             range,
@@ -209,241 +211,7 @@ impl View {
         if let Some(s) = self.service.as_ref().and_then(Service::poll) {
             self.hide_result = self.hide_result && !self.snapshot_matches_range(&s);
             self.snapshot = Some(s);
-        }
-    }
-
-    fn body(&mut self, ui: &mut egui::Ui) {
-        let Some(service) = &self.service else {
-            ui.label("The local cache directory is unavailable.");
-            return;
-        };
-        let waiting = self.snapshot.is_none();
-        let enabled = self.snapshot.as_ref().is_some_and(|s| s.enabled);
-        let supported = self
-            .snapshot
-            .as_ref()
-            .is_none_or(|s| s.status != Status::Unsupported);
-        let clearing = self
-            .snapshot
-            .as_ref()
-            .is_some_and(|s| s.status == Status::WaitingToClear);
-
-        ui.strong("Claude Code · Local, unassigned history");
-        if let Some(s) = &self.snapshot {
-            if let Some(success) = s
-                .last_success_at_ms
-                .and_then(chrono::DateTime::from_timestamp_millis)
-            {
-                ui.label(format!(
-                    "Last successful collection: {}",
-                    success.with_timezone(&Local).format("%Y-%m-%d %H:%M %Z")
-                ));
-            }
-            let scope = if enabled {
-                "Selected"
-            } else {
-                "Previously selected"
-            };
-            match s.roots.as_slice() {
-                [] => {}
-                [root] => {
-                    ui.small(format!("{scope} folder: {}", root.display()));
-                }
-                roots => {
-                    ui.collapsing(format!("{scope} folders ({})", roots.len()), |ui| {
-                        for root in roots {
-                            ui.small(root.display().to_string());
-                        }
-                    });
-                }
-            }
-            if s.has_history && !enabled {
-                ui.small("Previously imported history is available.");
-            }
-        } else {
-            ui.label("Loading local usage settings…");
-        }
-        let incompatible = self
-            .snapshot
-            .as_ref()
-            .is_some_and(|s| s.status == Status::Incompatible);
-        if !waiting && supported && !enabled && !clearing && !incompatible {
-            ui.label("Choose the local folders containing Claude Code history.");
-            ui.horizontal(|ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.new_root)
-                        .hint_text("Absolute folder path")
-                        .desired_width(300.0),
-                );
-                let path = PathBuf::from(self.new_root.trim());
-                if ui
-                    .add_enabled(
-                        path.is_absolute() && !self.roots.contains(&path) && self.roots.len() < 64,
-                        egui::Button::new("Add folder"),
-                    )
-                    .clicked()
-                {
-                    self.roots.push(path);
-                    self.new_root.clear();
-                }
-            });
-            if let Some(default_root) = std::env::home_dir().map(|p| p.join(".claude/projects"))
-                && ui
-                    .add_enabled(
-                        !self.roots.contains(&default_root) && self.roots.len() < 64,
-                        egui::Button::new("Add Claude’s default folder"),
-                    )
-                    .clicked()
-            {
-                self.roots.push(default_root);
-            }
-            let mut remove = None;
-            for (index, root) in self.roots.iter().enumerate() {
-                ui.push_id(index, |ui| {
-                    ui.horizontal(|ui| {
-                        if ui.small_button("Remove").clicked() {
-                            remove = Some(index);
-                        }
-                        ui.label(root.display().to_string());
-                    });
-                });
-            }
-            if let Some(index) = remove {
-                self.roots.remove(index);
-            }
-            if ui
-                .add_enabled(
-                    !self.roots.is_empty(),
-                    egui::Button::new("Enable collection"),
-                )
-                .clicked()
-            {
-                service.enable(std::mem::take(&mut self.roots));
-            }
-        }
-        let codex_enabled = self.codex.paint(
-            ui,
-            service,
-            self.snapshot.as_ref(),
-            !waiting && supported && !clearing && !incompatible,
-        );
-        ui.horizontal(|ui| {
-            if ui
-                .add_enabled(
-                    (enabled || codex_enabled) && !clearing,
-                    egui::Button::new("Stop collection for all providers"),
-                )
-                .clicked()
-            {
-                service.stop();
-            }
-            let has_history = self.snapshot.as_ref().is_some_and(|s| {
-                s.has_history
-                    || s.enabled
-                    || s.codex_enabled
-                    || !s.roots.is_empty()
-                    || !s.codex_roots.is_empty()
-                    || matches!(s.status, Status::Error | Status::Incompatible)
-            });
-            if ui
-                .add_enabled(
-                    supported && has_history && !clearing,
-                    egui::Button::new("Clear history…"),
-                )
-                .clicked()
-            {
-                self.confirm_clear = true;
-            }
-        });
-        if self.confirm_clear {
-            ui.label("Clear Ivy's stored accounting? If the original logs are gone, this history cannot be rebuilt.");
-            ui.horizontal(|ui| {
-                if ui.button("Clear and stop collection").clicked() {
-                    service.clear();
-                    self.hide_result = true;
-                    self.confirm_clear = false;
-                }
-                if ui.button("Cancel").clicked() {
-                    self.confirm_clear = false;
-                }
-            });
-        }
-    }
-
-    /// The figures come before the configuration: below it they sat out of sight in a scroll area
-    /// with no visible bar, and a long status made the window look empty.
-    fn figures(&mut self, ui: &mut egui::Ui) {
-        if self.service.is_none() {
-            return;
-        }
-        if let Some(snapshot) = &self.snapshot {
-            ui.label(status_label(snapshot.status));
-        }
-        if snapshot_has_partial_codex(self.snapshot.as_ref()) {
-            ui.small("Codex coverage can be incomplete. Compressed rollouts and unverified fork history are skipped.");
-        }
-        let old_period = self.period;
-        ui.horizontal_wrapped(|ui| {
-            for (period, label) in Period::OPTIONS {
-                if self.granularity != Granularity::Hour || period == Period::Week {
-                    ui.selectable_value(&mut self.period, period, label);
-                }
-            }
-        });
-        let old_provider = self.provider;
-        let old_granularity = self.granularity;
-        ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.provider, None, "All providers");
-            ui.selectable_value(&mut self.provider, Some(Provider::Claude), "Claude Code");
-            ui.selectable_value(&mut self.provider, Some(Provider::Codex), "Codex");
-        });
-        ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.granularity, Granularity::Hour, "Hourly");
-            ui.selectable_value(&mut self.granularity, Granularity::Day, "Daily");
-            ui.selectable_value(&mut self.granularity, Granularity::Month, "Monthly");
-        });
-        let mut model_changed = false;
-        ui.horizontal(|ui| {
-            let input = ui.add(
-                egui::TextEdit::singleline(&mut self.model_filter)
-                    .hint_text("Model name")
-                    .char_limit(128),
-            );
-            if ui.button("Filter model").clicked()
-                || (input.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)))
-            {
-                let model = self.model_filter.trim();
-                let next = (!model.is_empty()).then(|| model.to_owned());
-                model_changed = self.applied_model != next;
-                self.applied_model = next;
-            }
-            if self.applied_model.is_some() && ui.button("Clear model filter").clicked() {
-                self.model_filter.clear();
-                self.applied_model = None;
-                model_changed = true;
-            }
-        });
-        if self.granularity == Granularity::Hour {
-            self.period = Period::Week;
-        }
-        if old_period != self.period
-            || old_provider != self.provider
-            || old_granularity != self.granularity
-            || model_changed
-        {
-            self.hide_result = true;
-            request_comparison(self);
-            return;
-        }
-        if !self.hide_result
-            && let Some(snapshot) = &self.snapshot
-            && snapshot.status != Status::WaitingToClear
-            && self.snapshot_matches_range(snapshot)
-            && (snapshot.has_history
-                || snapshot.last_success_at_ms.is_some()
-                || snapshot.codex_last_success_at_ms.is_some())
-        {
-            paint_summary(ui, snapshot);
+            dashboard::prepare(self);
         }
     }
 }
@@ -586,9 +354,17 @@ fn show(
     {
         ctx.request_repaint_after(Duration::from_millis(remaining));
     }
+    #[cfg(target_os = "linux")]
+    if let Some(ready) = view.quota.poll() {
+        *launch = Some(ready);
+    }
     let available = ctx.content_rect().size();
     let mut close = false;
     egui::Modal::new(egui::Id::new("ai-usage"))
+        .area(
+            egui::Modal::default_area(egui::Id::new("ai-usage"))
+                .default_size(available - egui::vec2(32.0, 32.0)),
+        )
         .frame(
             crate::ui::floating::dialog_frame(&crate::ui::style::roles(ctx, theme))
                 .inner_margin(16),
@@ -596,42 +372,25 @@ fn show(
         .show(ctx, |ui| {
             crate::ui::floating::style(ui, theme);
             crate::settings::editor::view::settings_geometry(ui.style_mut());
-            ui.set_width((available.x - 64.0).clamp(80.0, 720.0));
+            ui.set_width((available.x - 48.0).clamp(80.0, 1080.0));
+            ui.set_height((available.y - 64.0).max(120.0));
+            ui.spacing_mut().interact_size.y = 28.0;
+            ui.spacing_mut().item_spacing.y = 6.0;
             close = crate::settings::editor::view::dialog::header(ui, "AI usage");
+            dashboard::header(view, ui);
+            let height = ui.available_height().max(40.0);
             egui::ScrollArea::vertical()
-                .id_salt("usage-scroll")
-                .max_height((available.y - 150.0).max(40.0))
+                .id_salt(("usage-scroll", view.dashboard.page))
+                .max_height(height)
                 .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 6.0;
-                    if let Some(error) = &view.consent.error {
-                        ui.colored_label(egui::Color32::LIGHT_RED, error);
-                    }
-                    view.figures(ui);
-                    ui.separator();
-                    let now = view.epoch();
-                    let (claude, codex) = chip::selected_sources(view, now);
-                    if view.oauth.claude.source(now).is_some() {
-                        chip::paint_selected(ui, chip::Agent::Claude, &claude, now, theme);
-                    } else {
+                    ui.spacing_mut().item_spacing.y = 8.0;
+                    dashboard::body(
+                        view,
+                        ui,
+                        theme,
                         #[cfg(target_os = "linux")]
-                        {
-                            *launch = view.quota.show(ui);
-                        }
-                        #[cfg(not(target_os = "linux"))]
-                        ui.small(
-                            "Claude allowance unavailable · This platform has not been verified.",
-                        );
-                    }
-                    ui.separator();
-                    if view.oauth.codex.source(now).is_some() {
-                        chip::paint_selected(ui, chip::Agent::Codex, &codex, now, theme);
-                    } else {
-                        view.allowances.show(ui);
-                    }
-                    ui.separator();
-                    view.oauth.show(ui);
-                    ui.separator();
-                    view.body(ui);
+                        launch,
+                    );
                 });
         });
     if close || ctx.input(|input| input.key_pressed(egui::Key::Escape)) {

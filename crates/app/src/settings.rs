@@ -2450,7 +2450,25 @@ mod tests {
         /// artifact to satisfy a test, which is the tail wagging the dog.
         const DRAWN_RULE: char = '\u{2500}';
 
-        const SOURCES: [(&str, &str); 69] = [
+        const SOURCES: [(&str, &str); 75] = [
+            ("usage/dashboard.rs", include_str!("usage/dashboard.rs")),
+            (
+                "usage/dashboard/chart.rs",
+                include_str!("usage/dashboard/chart.rs"),
+            ),
+            (
+                "usage/dashboard/history.rs",
+                include_str!("usage/dashboard/history.rs"),
+            ),
+            (
+                "usage/dashboard/limits.rs",
+                include_str!("usage/dashboard/limits.rs"),
+            ),
+            (
+                "usage/dashboard/tests.rs",
+                include_str!("usage/dashboard/tests.rs"),
+            ),
+            ("usage/sources.rs", include_str!("usage/sources.rs")),
             (
                 "settings/editor/view/usage.rs",
                 include_str!("settings/editor/view/usage.rs"),

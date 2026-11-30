@@ -75,6 +75,30 @@ use std::path::Path;
 /// to.
 const MODULES: &[(&str, &str)] = &[
     (
+        "app/src/usage/dashboard.rs",
+        include_str!("../src/usage/dashboard.rs"),
+    ),
+    (
+        "app/src/usage/dashboard/chart.rs",
+        include_str!("../src/usage/dashboard/chart.rs"),
+    ),
+    (
+        "app/src/usage/dashboard/history.rs",
+        include_str!("../src/usage/dashboard/history.rs"),
+    ),
+    (
+        "app/src/usage/dashboard/limits.rs",
+        include_str!("../src/usage/dashboard/limits.rs"),
+    ),
+    (
+        "app/src/usage/dashboard/tests.rs",
+        include_str!("../src/usage/dashboard/tests.rs"),
+    ),
+    (
+        "app/src/usage/sources.rs",
+        include_str!("../src/usage/sources.rs"),
+    ),
+    (
         "app/src/settings/usage.rs",
         include_str!("../src/settings/usage.rs"),
     ),

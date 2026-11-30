@@ -99,6 +99,27 @@ fn open_summary(window: &mut Window, ctx: &egui::Context) -> Vec<Text> {
     settled(window, ctx)
 }
 
+fn open_allowances(window: &mut Window, ctx: &egui::Context) {
+    window.usage.open_for_test();
+    let painted = settled(window, ctx);
+    let at = find(&painted, "Allowances", area()).rect.center();
+    for pressed in [true, false] {
+        paint(
+            window,
+            ctx,
+            vec![
+                egui::Event::PointerMoved(at),
+                egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+    }
+}
+
 fn reading(now: i64, used: f64) -> Reading {
     Reading {
         observed_at: now - 120,
@@ -149,7 +170,7 @@ fn cached_oauth_reset_changes_the_actual_chip_summary_and_full_modal_at_the_dead
     );
 
     crate::usage::close_summary(&mut window.usage);
-    window.usage.open_for_test();
+    open_allowances(&mut window, &ctx);
     let initial_modal = settled(&mut window, &ctx);
     let below_bar = Rect::from_min_max(egui::pos2(0.0, slot.bottom()), area().max);
     assert_eq!(find(&initial_modal, "42% used", below_bar).color, roles.tx);
@@ -173,7 +194,7 @@ fn cached_oauth_reset_changes_the_actual_chip_summary_and_full_modal_at_the_dead
                 < find(&expired, "Reset, not read since", summary).rect.top()
         );
         crate::usage::close_summary(&mut window.usage);
-        window.usage.open_for_test();
+        open_allowances(&mut window, &ctx);
         let modal = settled(&mut window, &ctx);
         assert_eq!(
             find(&modal, "Reset, not read since", below_bar).color,
@@ -193,7 +214,7 @@ fn full_modal_selects_oauth_figures_instead_of_an_inactive_native_or_platform_me
     let (mut window, ctx, now) = fixture();
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     window.usage.allowances.weekly_for_test(99.0);
-    window.usage.open_for_test();
+    open_allowances(&mut window, &ctx);
     let fallback = settled(&mut window, &ctx);
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     assert!(
@@ -203,7 +224,7 @@ fn full_modal_selects_oauth_figures_instead_of_an_inactive_native_or_platform_me
     #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
     find(
         &fallback,
-        "Official allowance reads are unsupported on this platform.",
+        "Allowances are not available on this platform.",
         area(),
     );
     for agent in [Agent::Codex, Agent::Claude] {
@@ -211,10 +232,16 @@ fn full_modal_selects_oauth_figures_instead_of_an_inactive_native_or_platform_me
             Agent::Codex => &mut window.usage.oauth.codex,
             Agent::Claude => &mut window.usage.oauth.claude,
         };
-        feed.fixture_reading(reading(
-            now,
-            if agent == Agent::Codex { 42.0 } else { 38.0 },
-        ));
+        let mut selected = reading(now, if agent == Agent::Codex { 42.0 } else { 38.0 });
+        if agent == Agent::Claude {
+            let window = selected.windows[0].clone();
+            for i in 0..7 {
+                let mut next = window.clone();
+                next.name = format!("Extra window {i}");
+                selected.windows.push(next);
+            }
+        }
+        feed.fixture_reading(selected);
     }
     let modal = settled(&mut window, &ctx);
     let strip = crate::chrome::strip(&window, area());
@@ -258,6 +285,10 @@ fn full_modal_selects_oauth_figures_instead_of_an_inactive_native_or_platform_me
         if scrolled
             .iter()
             .any(|text| text.value == "42% used" && viewport.contains_rect(text.rect))
+            && scrolled.iter().any(|text| {
+                text.value == "Codex · Subscription allowances"
+                    && text.rect.top() < codex_heading.top()
+            })
         {
             break;
         }
@@ -292,7 +323,7 @@ fn selected_oauth_failure_and_retained_stale_reading_are_painted_in_both_surface
         .oauth
         .codex
         .fixture_problem(Problem::Unreachable);
-    window.usage.open_for_test();
+    open_allowances(&mut window, &ctx);
     let failed = settled(&mut window, &ctx);
     let strip = crate::chrome::strip(&window, area());
     let roles = crate::ui::style::roles(&ctx, &window.theme);
