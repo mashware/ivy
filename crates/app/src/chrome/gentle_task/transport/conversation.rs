@@ -252,7 +252,8 @@ impl ConversationStore {
             }
             "message_update" => {
                 let event = &v["assistantMessageEvent"];
-                if event["type"] != "text_delta" {
+                let final_block = event["type"] == "text_end";
+                if event["type"] != "text_delta" && !final_block {
                     if matches!(
                         event["type"].as_str(),
                         Some("thinking_start" | "toolcall_start")
@@ -268,7 +269,8 @@ impl ConversationStore {
                     }
                     return false;
                 }
-                let Some(delta) = event["delta"].as_str() else {
+                let Some(delta) = event[if final_block { "content" } else { "delta" }].as_str()
+                else {
                     return false;
                 };
                 let id = *self.assistant.get_or_insert_with(|| {
@@ -281,6 +283,17 @@ impl ConversationStore {
                     self.truncated = true;
                     return true;
                 }
+                if final_block {
+                    self.blocks.remove(&index);
+                    self.rows.retain(|(message, row)| {
+                        if *message == id && row.content_index == index {
+                            self.bytes -= row.text.len() + ROW_BYTES;
+                            false
+                        } else {
+                            true
+                        }
+                    });
+                }
                 let total: usize = self.blocks.values().sum();
                 let mut end = delta.len().min(MAX_BYTES.saturating_sub(total));
                 while !delta.is_char_boundary(end) {
@@ -290,7 +303,6 @@ impl ConversationStore {
                     self.truncated = true;
                 }
                 *self.blocks.entry(index).or_default() += end;
-                // Append only new bytes; final content is authoritative and replaces these chunks.
                 self.append_block(id, "assistant", &delta[..end], index);
             }
             "tool_execution_start" | "tool_execution_update" | "tool_execution_end" => {
@@ -405,5 +417,151 @@ mod tests {
         display.observe(&json!({"type":"message_end","message":{"role":"assistant","content":[]}}));
         assert!(!display.poll(&mut cache, &mut budget));
         assert!(cache.rows.is_empty());
+    }
+
+    #[test]
+    fn text_end_replaces_cached_block_before_message_end_and_preserves_neighbors() {
+        let display = display();
+        display.user("earlier question");
+        display
+            .observe(&json!({"type":"message_start","message":{"role":"assistant","content":[]}}));
+        for (index, delta) in [(0, "partial"), (2, "neighbor")] {
+            display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":index,"delta":delta}}));
+        }
+        display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"thinking_start","contentIndex":1}}));
+        display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"toolcall_start","contentIndex":3}}));
+        let mut cache = drain(&display);
+        assert_eq!(
+            text(&cache),
+            "earlier questionpartial[thinking content]neighbor[toolcall content]"
+        );
+
+        display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"text_end","contentIndex":0,"content":"final"}}));
+        assert!(!display.poll(&mut cache, &mut FRAME_BYTES.clone()));
+        assert_eq!(
+            text(&cache),
+            "earlier questionfinal[thinking content]neighbor[toolcall content]"
+        );
+        assert_eq!(cache.rows.front().unwrap().role, "user");
+        assert_eq!(
+            cache
+                .rows
+                .iter()
+                .filter(|r| r.role == "assistant")
+                .map(|r| r.content_index)
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2, 3]
+        );
+
+        display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":2,"delta":" continues"}}));
+        assert!(!display.poll(&mut cache, &mut FRAME_BYTES.clone()));
+        assert_eq!(
+            text(&cache),
+            "earlier questionfinal[thinking content]neighbor continues[toolcall content]"
+        );
+    }
+
+    #[test]
+    fn text_end_is_idempotent_and_empty_content_clears_only_its_cached_block() {
+        let display = display();
+        display.user("history");
+        for (index, delta) in [(0, "partial"), (1, "keep")] {
+            display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":index,"delta":delta}}));
+        }
+        let mut cache = drain(&display);
+        let final_event = json!({"type":"message_update","assistantMessageEvent":{"type":"text_end","contentIndex":0,"content":"final"}});
+        for _ in 0..2 {
+            display.observe(&final_event);
+            assert!(!display.poll(&mut cache, &mut FRAME_BYTES.clone()));
+            assert_eq!(text(&cache), "historyfinalkeep");
+        }
+        display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"text_end","contentIndex":0,"content":""}}));
+        assert!(!display.poll(&mut cache, &mut FRAME_BYTES.clone()));
+        assert_eq!(text(&cache), "historykeep");
+        assert!(
+            !cache
+                .rows
+                .iter()
+                .any(|r| r.role == "assistant" && r.content_index == 0)
+        );
+    }
+
+    #[test]
+    fn text_end_unicode_replacement_obeys_retention_and_shared_poll_budget() {
+        let display = display();
+        display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"obsolete partial"}}));
+        let mut cache = drain(&display);
+        let final_text = "界🦀".repeat(MAX_BYTES / 7 + FRAME_BYTES);
+        display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"text_end","contentIndex":0,"content":final_text}}));
+
+        let mut second_cache = Cache::default();
+        let mut remaining = FRAME_BYTES;
+        assert!(display.poll(&mut cache, &mut remaining));
+        assert!(display.poll(&mut second_cache, &mut remaining));
+        let projected_bytes = |c: &Cache| {
+            c.rows
+                .iter()
+                .map(|r| r.text.len() + ROW_BYTES)
+                .sum::<usize>()
+        };
+        assert_eq!(
+            projected_bytes(&cache) + projected_bytes(&second_cache) + remaining,
+            FRAME_BYTES
+        );
+        assert!(!cache.rows.is_empty());
+        assert!(!text(&cache).contains("obsolete partial"));
+        let mut polls = 0;
+        while display.poll(&mut cache, &mut FRAME_BYTES.clone()) {
+            polls += 1;
+            assert!(polls <= MAX_BYTES / (FRAME_BYTES - CHUNK_BYTES) + 2);
+        }
+        assert!(cache.truncated);
+        assert!(projected_bytes(&cache) <= MAX_BYTES);
+        assert!(cache.rows.len() <= MAX_ROWS);
+        let visible = text(&cache);
+        assert!(visible.len() > FRAME_BYTES);
+        assert!(visible.chars().all(|ch| matches!(ch, '界' | '🦀')));
+    }
+
+    #[test]
+    fn text_end_blocks_obey_visible_row_limit() {
+        let display = display();
+        for index in 0..MAX_ROWS + 10 {
+            display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"text_end","contentIndex":index,"content":"界"}}));
+        }
+        let cache = drain(&display);
+        assert!(!cache.rows.is_empty());
+        assert!(cache.rows.len() <= MAX_ROWS);
+        assert!(
+            cache
+                .rows
+                .iter()
+                .map(|r| r.text.len() + ROW_BYTES)
+                .sum::<usize>()
+                <= MAX_BYTES
+        );
+        assert!(cache.gap || cache.truncated);
+        assert!(cache.rows.iter().all(|r| &*r.text == "界"));
+        assert!(
+            cache
+                .rows
+                .iter()
+                .zip(cache.rows.iter().skip(1))
+                .all(|(a, b)| a.content_index < b.content_index)
+        );
+    }
+
+    #[test]
+    fn text_end_reconciles_captured_start_snapshot_and_matching_deltas() {
+        let display = display();
+        display.observe(&json!({"type":"message_start","message":{"role":"assistant","content":[{"type":"text","text":"First "}]}}));
+        for delta in ["First ", "αβ🙂", " answer for A"] {
+            display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":delta}}));
+        }
+        let mut cache = drain(&display);
+        assert_eq!(text(&cache), "First First αβ🙂 answer for A");
+        display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"text_end","contentIndex":0,"content":"First αβ🙂 answer for A"}}));
+        assert!(!display.poll(&mut cache, &mut FRAME_BYTES.clone()));
+        assert_eq!(text(&cache), "First αβ🙂 answer for A");
     }
 }
