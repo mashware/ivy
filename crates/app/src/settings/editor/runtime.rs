@@ -579,6 +579,139 @@ mod tests {
                 .size()
         })
     }
+    fn admission(
+        window: &mut Window,
+        ctx: &egui::Context,
+        count: &std::sync::atomic::AtomicUsize,
+    ) -> (usize, bool) {
+        let client = crate::usage::source_admission(&mut window.usage, ctx);
+        (count.load(Ordering::Relaxed), client)
+    }
+    #[test]
+    fn usage_saved_grants_cross_committed_pass_and_restart_exactly() {
+        for (sign_in, client) in [(false, false), (true, false), (false, true), (true, true)] {
+            let file = File::new("# keep\n");
+            let ctx = egui::Context::default();
+            crate::fonts::install_bundled(&ctx);
+            let mut window = window(&file);
+            let count = crate::usage::source_fixture(&mut window.usage);
+            frame(&mut window, &ctx);
+            assert_eq!(admission(&mut window, &ctx, &count), (0, false));
+            set(
+                &mut window,
+                "usage.codex.sign_in",
+                if sign_in { "on" } else { "off" },
+            );
+            set(
+                &mut window,
+                "usage.codex.client",
+                if client { "on" } else { "off" },
+            );
+            assert!(window.settings_editor.save(&mut window.discoverer));
+            assert_eq!(admission(&mut window, &ctx, &count), (0, false));
+            frame(&mut window, &ctx);
+            assert_eq!(
+                admission(&mut window, &ctx, &count),
+                (0, false),
+                "queueing is not a committed pass"
+            );
+            frame(&mut window, &ctx);
+            let expected = (
+                usize::from(sign_in),
+                client && cfg!(all(target_os = "linux", target_arch = "x86_64")),
+            );
+            assert_eq!(admission(&mut window, &ctx, &count), expected);
+            let text = file.read();
+            assert!(text.starts_with("# keep\n"));
+            let (saved, _) = crate::settings::interpret(&text).unwrap();
+            let mut restarted = crate::tests::window_of_tabs([["sleep 30", "sleep 30"]]);
+            let reads = crate::usage::source_fixture(&mut restarted.usage);
+            saved.apply_to(&mut restarted);
+            assert_eq!(admission(&mut restarted, &ctx, &reads), expected);
+        }
+    }
+    #[test]
+    fn usage_cancel_and_failed_save_never_admit_sources() {
+        let file = File::new("usage.codex.sign_in=off\nusage.codex.client=off\n");
+        let ctx = egui::Context::default();
+        crate::fonts::install_bundled(&ctx);
+        let mut window = window(&file);
+        let count = crate::usage::source_fixture(&mut window.usage);
+        frame(&mut window, &ctx);
+        set(&mut window, "usage.codex.sign_in", "on");
+        set(&mut window, "usage.codex.client", "on");
+        window.settings_editor.usage_enable_intent = super::super::UsageEnableIntent {
+            sign_in: true,
+            client: true,
+        };
+        one_frame_in(
+            &mut window,
+            &ctx,
+            area_of(1200.0),
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
+        frame(&mut window, &ctx);
+        assert_eq!(admission(&mut window, &ctx, &count), (0, false));
+        assert_eq!(
+            file.read(),
+            "usage.codex.sign_in=off\nusage.codex.client=off\n"
+        );
+        window.settings_editor.open(Some(file.0.clone()));
+        set(&mut window, "usage.codex.sign_in", "on");
+        set(&mut window, "usage.codex.client", "on");
+        fs::write(&file.0, "# outside edit\n").unwrap();
+        let saved = window.settings_editor.save(&mut window.discoverer);
+        frame(&mut window, &ctx);
+        frame(&mut window, &ctx);
+        assert_eq!(admission(&mut window, &ctx, &count), (0, false));
+        assert!(!saved);
+        assert_eq!(file.read(), "# outside edit\n");
+    }
+    #[test]
+    fn usage_queued_enable_cannot_undo_later_revoke_but_later_saved_enable_can() {
+        let file = File::new("usage.codex.sign_in=on\n");
+        let ctx = egui::Context::default();
+        crate::fonts::install_bundled(&ctx);
+        let mut window = window(&file);
+        let count = crate::usage::source_fixture(&mut window.usage);
+        frame(&mut window, &ctx);
+        window.settings_editor.usage_enable_intent.sign_in = true;
+        assert!(window.settings_editor.save(&mut window.discoverer));
+        crate::usage::revoke_sign_in(&mut window);
+        frame(&mut window, &ctx);
+        frame(&mut window, &ctx);
+        assert_eq!(
+            admission(&mut window, &ctx, &count).0,
+            0,
+            "older saved enable must not undo newer revoke"
+        );
+        set(&mut window, "usage.bar.percent", "left");
+        assert!(window.settings_editor.save(&mut window.discoverer));
+        frame(&mut window, &ctx);
+        frame(&mut window, &ctx);
+        assert_eq!(
+            admission(&mut window, &ctx, &count).0,
+            0,
+            "unrelated Save must retain failed-persistence revocation"
+        );
+        window.settings_editor.usage_enable_intent.sign_in = true;
+        assert!(window.settings_editor.save(&mut window.discoverer));
+        assert_eq!(admission(&mut window, &ctx, &count).0, 0);
+        frame(&mut window, &ctx);
+        assert_eq!(admission(&mut window, &ctx, &count).0, 0);
+        frame(&mut window, &ctx);
+        assert_eq!(
+            admission(&mut window, &ctx, &count).0,
+            1,
+            "later explicit saved enable must start a fake-adapter read"
+        );
+    }
     #[test]
     fn gentle_save_cancel_and_reset_change_only_the_saved_preference() {
         let file = File::new("# retain\n");

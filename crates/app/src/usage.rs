@@ -763,3 +763,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+pub(crate) use consent::{revoke_sign_in, source_admission, source_fixture};

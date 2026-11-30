@@ -156,3 +156,20 @@ pub(super) fn requested(window: &mut Window) {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+pub(crate) fn source_fixture(view: &mut View) -> std::sync::Arc<std::sync::atomic::AtomicUsize> {
+    tests::stub(view)
+}
+#[cfg(test)]
+pub(crate) fn source_admission(view: &mut View, ctx: &eframe::egui::Context) -> bool {
+    view.oauth
+        .begin_pass_shown(ctx, std::time::Instant::now(), [true, true]);
+    view.oauth.codex.wait_for_reply();
+    view.allowances.tick(ctx, std::time::Instant::now(), true);
+    view.allowances.polling()
+}
+#[cfg(test)]
+pub(crate) fn revoke_sign_in(window: &mut Window) {
+    change(window, Grant::SignIn, false);
+}

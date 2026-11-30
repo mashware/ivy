@@ -5,7 +5,7 @@ use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
 };
-fn stub(view: &mut View) -> Arc<AtomicUsize> {
+pub(super) fn stub(view: &mut View) -> Arc<AtomicUsize> {
     let count = Arc::new(AtomicUsize::new(0));
     let cloned = Arc::clone(&count);
     view.oauth.codex.stub_without_consent(move |_| {
