@@ -43,6 +43,14 @@ pub(crate) struct EstimateTotal {
 }
 
 impl EstimateTotal {
+    pub(crate) fn merge(&mut self, other: Self) {
+        self.incomplete |= other.incomplete;
+        self.overflowed |= other.overflowed;
+        if let Some(price) = other.known {
+            self.add(Estimate::Complete(price));
+        }
+    }
+
     pub(crate) fn add(&mut self, estimate: Estimate) {
         self.incomplete |= !matches!(estimate, Estimate::Complete(_));
         if let Estimate::Partial(price) | Estimate::Complete(price) = estimate {
@@ -63,6 +71,10 @@ impl EstimateTotal {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "pricing_merge_tests.rs"]
+mod merge_tests;
 
 #[derive(Deserialize)]
 struct Rates {
