@@ -1,15 +1,15 @@
 ---
 id: asp_some-measured-batches-paint-the-integrated-chrome_5ymyq5
 slug: some-measured-batches-paint-the-integrated-chrome
-name: 'Some measured batches paint the integrated chrome: «the measured runs keep the historical look»
-  is false for any restyle of it'
+name: 'Some measured batches paint the integrated chrome: «the measured runs keep
+  the historical look» is false for any restyle of it'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-16T18:09:53.042Z'
-updated_at: '2026-11-30T10:30:14.395Z'
-last_verified: '2026-11-30T10:30:14.395Z'
+updated_at: '2026-11-30T20:08:50.325Z'
+last_verified: '2026-11-30T20:08:50.325Z'
 file_paths:
 - crates/app/src/startup.rs
 - scripts/measure-frame.sh
@@ -19,7 +19,7 @@ symbols:
 content_hashes:
   crates/app/src/startup.rs: sha256:f0e5cabf7159c506e5ccd4a161a9252232d31f87ab5c549fba3410f4dff9169b
   scripts/measure-frame.sh: sha256:51f706007aea8fc98bf48f601610eb06ac771e23afebd1f42bb94e6747202b72
-  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/02-decisions.md: sha256:ada5da125e9390dbbd0beac7958ac3fbe0691a2ade3ed5580b1b84a4d53de7ca
 tags:
 - measurement
 - restyle

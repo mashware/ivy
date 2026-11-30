@@ -1,15 +1,15 @@
 ---
 id: asp_a-guard-binds-only-when-a-number-forces-it_h2had9
 slug: a-guard-binds-only-when-a-number-forces-it
-name: 'A guard binds only when a number forces it: the ratchet''s tolerance went to zero and fired
-  twice the same day, and two more guards were found satisfied by nothing'
+name: 'A guard binds only when a number forces it: the ratchet''s tolerance went to
+  zero and fired twice the same day, and two more guards were found satisfied by nothing'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-07T17:43:53.647Z'
-updated_at: '2026-11-30T10:26:12.548Z'
-last_verified: '2026-11-30T10:26:12.548Z'
+updated_at: '2026-11-30T20:07:38.726Z'
+last_verified: '2026-11-30T20:07:38.726Z'
 file_paths:
 - crates/app/tests/shape.rs
 - crates/app/tests/prose.rs
@@ -29,7 +29,7 @@ content_hashes:
   crates/app/tests/prose.rs: sha256:f6d71906980914c0837f1f445ccee4a33fdb9d29ef9044764b56dd4a50c8c974
   crates/app/tests/glossary.rs: sha256:a8a8a1e052bd6c7f45d3a58a858821e5dc70961ca1f5a6a93a1954db5d2d7215
   crates/app/tests/scripts.rs: sha256:673ab0adcee105e8ca1f210e0ae5cb8c749248e100a24fe07b621463ed479fac
-  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/02-decisions.md: sha256:ada5da125e9390dbbd0beac7958ac3fbe0691a2ade3ed5580b1b84a4d53de7ca
 tags:
 - guards
 - ratchet

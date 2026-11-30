@@ -7,8 +7,8 @@ status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-19T17:44:49.260Z'
-updated_at: '2026-11-30T10:27:12.412Z'
-last_verified: '2026-11-30T10:27:12.412Z'
+updated_at: '2026-11-30T20:08:01.366Z'
+last_verified: '2026-11-30T20:08:01.366Z'
 feature_id: feat_panel-contract_8y2gc0
 file_paths:
 - crates/app/src/panel/document.rs
@@ -25,7 +25,7 @@ content_hashes:
   crates/app/src/panel/document.rs: sha256:077e5fa32e7bfe1488f516cb95692196f3bd35fffa864ff27902fe007694e5e1
   crates/app/src/control.rs: sha256:d93a11f685ed509df9c1f8ea920efa4b14c3688dc82812bc2a1c20c06bbf13ec
   crates/panel-control/src/listener.rs: sha256:eb77726a0301f3542e513c1af0c7de11d9199afa9c6fc1acd56a287afbc11ec8
-  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/02-decisions.md: sha256:ada5da125e9390dbbd0beac7958ac3fbe0691a2ade3ed5580b1b84a4d53de7ca
   docs/04-panel-contract.md: sha256:8cb5d744bbb07a2e40955731cdadfc2e1931c1e3e2876195e726d5f26049e6fe
 ---
 

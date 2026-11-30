@@ -1,15 +1,15 @@
 ---
 id: asp_the-echo-forges-the-evidence-a-test-reads_nfhnsj
 slug: the-echo-forges-the-evidence-a-test-reads
-name: The line discipline forges, character for character, the evidence a terminal test reads — and
-  no control character can tell it from the program
+name: The line discipline forges, character for character, the evidence a terminal
+  test reads — and no control character can tell it from the program
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-06T17:06:57.340Z'
-updated_at: '2026-11-30T10:24:30.602Z'
-last_verified: '2026-11-30T10:24:30.602Z'
+updated_at: '2026-11-30T20:07:24.793Z'
+last_verified: '2026-11-30T20:07:24.793Z'
 file_paths:
 - crates/app/src/lib.rs
 - crates/app/tests/scripts.rs
@@ -21,7 +21,7 @@ symbols:
 content_hashes:
   crates/app/src/lib.rs: sha256:71f680d1eb63bce74513252e59d4cbb370074d074fab378619d8242ab298cb68
   crates/app/tests/scripts.rs: sha256:673ab0adcee105e8ca1f210e0ae5cb8c749248e100a24fe07b621463ed479fac
-  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/02-decisions.md: sha256:ada5da125e9390dbbd0beac7958ac3fbe0691a2ade3ed5580b1b84a4d53de7ca
 tags:
 - testing
 - termios

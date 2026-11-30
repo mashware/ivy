@@ -1,15 +1,15 @@
 ---
 id: asp_a-ratchet-with-slack-ratchets-late_hhrtnw
 slug: a-ratchet-with-slack-ratchets-late
-name: A ratchet whose recorded number is not the measured number fires on the fourth offence — and
-  stays green while a delivery grows the file it forbids growing
+name: A ratchet whose recorded number is not the measured number fires on the fourth
+  offence — and stays green while a delivery grows the file it forbids growing
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-06T19:32:33.883Z'
-updated_at: '2026-11-30T10:26:07.300Z'
-last_verified: '2026-11-30T10:26:07.300Z'
+updated_at: '2026-11-30T20:07:30.835Z'
+last_verified: '2026-11-30T20:07:30.835Z'
 file_paths:
 - crates/app/tests/shape.rs
 - crates/app/src/lib.rs
@@ -19,7 +19,7 @@ symbols:
 content_hashes:
   crates/app/tests/shape.rs: sha256:623c1068240174e77cae098123a10d5e67155b73e67765c03dbd5580b9597765
   crates/app/src/lib.rs: sha256:71f680d1eb63bce74513252e59d4cbb370074d074fab378619d8242ab298cb68
-  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/02-decisions.md: sha256:ada5da125e9390dbbd0beac7958ac3fbe0691a2ade3ed5580b1b84a4d53de7ca
 tags:
 - guards
 - ratchet

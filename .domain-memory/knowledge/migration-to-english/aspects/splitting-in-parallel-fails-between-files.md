@@ -1,15 +1,15 @@
 ---
 id: asp_splitting-in-parallel-fails-between-files_tekr4a
 slug: splitting-in-parallel-fails-between-files
-name: 'Splitting a translation across parallel agents does not fail inside a file: it fails BETWEEN
-  files, and the glossary guard cannot see it'
+name: 'Splitting a translation across parallel agents does not fail inside a file:
+  it fails BETWEEN files, and the glossary guard cannot see it'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-03T16:07:08.972Z'
-updated_at: '2026-11-30T10:24:01.498Z'
-last_verified: '2026-11-30T10:24:01.498Z'
+updated_at: '2026-11-30T20:07:00.666Z'
+last_verified: '2026-11-30T20:07:00.666Z'
 file_paths:
 - crates/app/src/panel.rs
 - crates/app/src/measure.rs
@@ -29,7 +29,7 @@ content_hashes:
   crates/app/src/session.rs: sha256:834c10e0547ad4c8f00cc3d08cdf4fc08da8cd747e8b84e38c0e675bbccc339a
   crates/app/tests/glossary.rs: sha256:a8a8a1e052bd6c7f45d3a58a858821e5dc70961ca1f5a6a93a1954db5d2d7215
   crates/app/tests/prose.rs: sha256:f6d71906980914c0837f1f445ccee4a33fdb9d29ef9044764b56dd4a50c8c974
-  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/02-decisions.md: sha256:ada5da125e9390dbbd0beac7958ac3fbe0691a2ade3ed5580b1b84a4d53de7ca
 tags:
 - d27
 - f2.12

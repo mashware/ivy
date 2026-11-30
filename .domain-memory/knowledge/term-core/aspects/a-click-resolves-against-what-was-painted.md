@@ -1,15 +1,15 @@
 ---
 id: asp_a-click-resolves-against-what-was-painted_x6pyc7
 slug: a-click-resolves-against-what-was-painted
-name: A click that opens something resolves against the snapshot the last paint used, never the live
-  grid or the current panel document
+name: A click that opens something resolves against the snapshot the last paint used,
+  never the live grid or the current panel document
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-22T19:51:41.208Z'
-updated_at: '2026-11-30T10:29:20.257Z'
-last_verified: '2026-11-30T10:29:20.257Z'
+updated_at: '2026-11-30T20:08:07.070Z'
+last_verified: '2026-11-30T20:08:07.070Z'
 file_paths:
 - crates/app/src/links/console.rs
 - crates/app/src/pointer/links.rs
@@ -26,7 +26,7 @@ content_hashes:
   crates/app/src/pointer/links.rs: sha256:a1bf80815feb2dc72181e2de8c4d4d725329581c22e615a50494b2b70b77e489
   crates/app/src/panel/links.rs: sha256:b6693e04c6d44d80b875c2d5cd7a12323d20f08d35159f180a37cf144086d03c
   crates/term-core/src/view.rs: sha256:a2854155c623ebd36e6e58b4616527e5a90a270bb39f4303eeb2615257efbdeb
-  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/02-decisions.md: sha256:ada5da125e9390dbbd0beac7958ac3fbe0691a2ade3ed5580b1b84a4d53de7ca
 tags:
 - links
 - pointer
