@@ -671,6 +671,200 @@ fn range_coverage_does_not_invent_partial_historical_dates() {
     }
 }
 
+#[test]
+fn daily_leader_requires_known_complete_and_untied_competition() {
+    let size = egui::vec2(1100.0, 740.0);
+    for case in [
+        "complete",
+        "tie",
+        "unknown-count",
+        "partial",
+        "unknown-model",
+    ] {
+        let mut view = fixture();
+        view.dashboard.page = Page::Daily;
+        let s = view.snapshot.as_mut().unwrap();
+        let day = s.daily[0].date;
+        let mut competitor = totals(if case == "tie" { 240 } else { 100 }, 1.0);
+        competitor.tokens_known = case != "unknown-count";
+        competitor.partial = case == "partial";
+        s.models.push(Model {
+            provider: Provider::Codex,
+            label: "competitor".into(),
+            group: if case == "unknown-model" {
+                GroupKind::Unknown
+            } else {
+                GroupKind::Named
+            },
+            totals: competitor.clone(),
+        });
+        s.day_models.push(DayModel {
+            date: day,
+            group_index: 1,
+            totals: competitor,
+        });
+        prepare(&mut view);
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        find(&painted, &format!("{day} · today, ongoing"));
+        if case == "complete" {
+            find(&painted, "model-alpha");
+        } else {
+            find(&painted, "Unavailable");
+            assert!(
+                painted.iter().all(|t| t.value != "model-alpha"),
+                "a {case} competitor prevents a proven leader"
+            );
+        }
+    }
+}
+
+#[test]
+fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible() {
+    let size = egui::vec2(1100.0, 740.0);
+    for provider in [None, Some(Provider::Claude), Some(Provider::Codex)] {
+        let mut view = fixture();
+        view.provider = provider;
+        let s = view.snapshot.as_mut().unwrap();
+        s.provider = provider;
+        s.last_success_at_ms = Some(1_800_000_000_000);
+        s.codex_last_success_at_ms = None;
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        assert_eq!(
+            painted
+                .iter()
+                .any(|t| t.value.starts_with("Claude Code collected:")),
+            provider != Some(Provider::Codex)
+        );
+        assert_eq!(
+            painted
+                .iter()
+                .any(|t| t.value == "Codex collected: not collected yet"),
+            provider != Some(Provider::Claude)
+        );
+        if provider != Some(Provider::Codex) {
+            assert!(painted.iter().any(|t| {
+                t.value.starts_with("Claude Code collected:")
+                    && !t.value.ends_with("not collected yet")
+            }));
+        }
+        for status in [Status::Partial, Status::Limit] {
+            let s = view.snapshot.as_mut().unwrap();
+            s.last_success_at_ms = None;
+            s.status = status;
+            view.hide_result = true;
+            let painted = settled(&mut view, &ctx, size);
+            find(&painted, status_label(status));
+            if provider != Some(Provider::Codex) {
+                find(&painted, "Claude Code collected: not collected yet");
+            }
+            find(&painted, "Updating selected scope...");
+            assert!(painted.iter().all(|t| t.value != "240 tokens"));
+        }
+    }
+}
+
+#[test]
+fn every_calendar_range_names_its_scope_and_rejects_late_range_model_or_granularity() {
+    let size = egui::vec2(1100.0, 740.0);
+    for (period, days, label) in [
+        (Period::Week, 7, "7 days"),
+        (Period::Month, 30, "30 days"),
+        (Period::Quarter, 90, "90 days"),
+        (Period::Year, 365, "365 days"),
+    ] {
+        let mut view = fixture();
+        view.period = period;
+        let range = period.range().unwrap();
+        let local_date = |ms| {
+            chrono::DateTime::from_timestamp_millis(ms)
+                .unwrap()
+                .with_timezone(&Local)
+                .date_naive()
+        };
+        let end = local_date(range.end_ms);
+        assert_eq!(end, Local::now().date_naive().succ_opt().unwrap());
+        assert_eq!((end - local_date(range.start_ms)).num_days(), days);
+        view.requested_range = Some(range);
+        view.snapshot.as_mut().unwrap().range = Some(range);
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        find(&painted, label);
+        find(&painted, "240 tokens");
+        find(
+            &painted,
+            &format!(
+                "All providers · {} - {} · Model: All models",
+                local_date(range.start_ms).format("%b %d, %Y"),
+                local_date(range.end_ms - 1).format("%b %d, %Y")
+            ),
+        );
+        let selected = view.snapshot.clone();
+        for mismatch in ["range", "model", "granularity"] {
+            view.snapshot = selected.clone();
+            view.hide_result = false;
+            let s = view.snapshot.as_mut().unwrap();
+            match mismatch {
+                "range" => s.range.as_mut().unwrap().end_ms -= 1,
+                "model" => s.model_filter = Some("another-model".into()),
+                "granularity" => s.granularity = Granularity::Hour,
+                _ => unreachable!(),
+            }
+            let painted = settled(&mut view, &ctx, size);
+            find(&painted, "Waiting for selected history...");
+            assert!(painted.iter().all(|t| t.value != "240 tokens"));
+        }
+    }
+}
+
+#[test]
+fn component_tables_preserve_authoritative_totals_and_daily_dates_are_newest_first() {
+    let size = egui::vec2(1100.0, 740.0);
+    for page in [Page::Models, Page::Daily] {
+        let mut view = fixture();
+        view.dashboard.page = page;
+        let s = view.snapshot.as_mut().unwrap();
+        let mut t = totals(909, 1.0);
+        t.uncached_input = 101;
+        t.output = 202;
+        t.cache_read = 303;
+        t.cache_write = 404;
+        s.models[0].totals = t.clone();
+        s.daily[0].totals = t;
+        let today = s.daily[0].date;
+        let yesterday = today.pred_opt().unwrap();
+        s.daily.insert(
+            0,
+            Day {
+                date: yesterday,
+                totals: totals(240, 2.4),
+            },
+        );
+        prepare(&mut view);
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        for (heading, value) in [
+            ("Input", "101"),
+            ("Output", "202"),
+            ("Cache read", "303"),
+            ("Cache write", "404"),
+            ("Total", "909"),
+        ] {
+            let column = find(&painted, heading);
+            let value = find(&painted, value);
+            assert!((value.rect.left() - column.rect.left()).abs() < 1.0);
+            assert!(value.rect.top() > column.rect.bottom());
+        }
+        assert!(painted.iter().all(|t| t.value != "1010"));
+        if page == Page::Daily {
+            let newest = find(&painted, &format!("{today} · today, ongoing"));
+            let older = find(&painted, &yesterday.to_string());
+            assert!(newest.rect.top() < older.rect.top());
+        }
+    }
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn pending_source_setup_completes_while_another_page_is_active() {
