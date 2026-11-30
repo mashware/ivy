@@ -35,14 +35,55 @@ pub enum Estimate {
     Complete(Price),
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EstimateCauses {
+    pub missing_rate: bool,
+    pub missing_counts: bool,
+    pub arithmetic_overflow: bool,
+}
+
+impl EstimateCauses {
+    fn merge(&mut self, other: Self) {
+        self.missing_rate |= other.missing_rate;
+        self.missing_counts |= other.missing_counts;
+        self.arithmetic_overflow |= other.arithmetic_overflow;
+    }
+
+    pub(crate) fn no_rate(counts: &Counts) -> Self {
+        Self {
+            missing_rate: true,
+            missing_counts: missing_counts(counts),
+            ..Self::default()
+        }
+    }
+}
+
+fn missing_counts(counts: &Counts) -> bool {
+    counts.flags != 0
+        || counts.uncached_input.is_none()
+        || counts.cache_read.is_none()
+        || counts.output.is_none()
+        || match (counts.cache_write, counts.cache_write_1h) {
+            (Some(0), None | Some(0)) => false,
+            (Some(total), Some(hour)) if hour <= total => false,
+            _ => true,
+        }
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct EstimateTotal {
     known: Option<Price>,
     incomplete: bool,
     overflowed: bool,
+    pub(crate) causes: EstimateCauses,
 }
 
 impl EstimateTotal {
+    pub(crate) fn add_with_causes(&mut self, estimate: Estimate, causes: EstimateCauses) {
+        self.causes.merge(causes);
+        self.add(estimate);
+    }
+
     pub(crate) fn add(&mut self, estimate: Estimate) {
         self.incomplete |= !matches!(estimate, Estimate::Complete(_));
         if let Estimate::Partial(price) | Estimate::Complete(price) = estimate {
@@ -51,6 +92,7 @@ impl EstimateTotal {
                 self.known = Some(Price(amount));
             } else {
                 self.overflowed = true;
+                self.causes.arithmetic_overflow = true;
             }
         }
     }
@@ -74,7 +116,16 @@ struct Rates {
 }
 
 impl Rates {
+    #[cfg(test)]
     fn estimate(&self, counts: &Counts) -> Estimate {
+        self.estimate_with_causes(counts).0
+    }
+
+    fn estimate_with_causes(&self, counts: &Counts) -> (Estimate, EstimateCauses) {
+        let mut causes = EstimateCauses {
+            missing_counts: missing_counts(counts),
+            ..EstimateCauses::default()
+        };
         let writes = match (counts.cache_write, counts.cache_write_1h) {
             (Some(0), None | Some(0)) => (Some(0), Some(0)),
             (Some(total), Some(hour)) if hour <= total => (Some(total - hour), Some(hour)),
@@ -99,7 +150,8 @@ impl Rates {
                             value.checked_mul(ATTODOLLARS_PER_TOKEN_PER_MICRODOLLAR_PER_MTOK)
                         });
                 let Some(sum) = contribution.and_then(|value| amount.checked_add(value)) else {
-                    return Estimate::Unavailable;
+                    causes.arithmetic_overflow = true;
+                    return (Estimate::Unavailable, causes);
                 };
                 amount = sum;
             } else {
@@ -107,11 +159,12 @@ impl Rates {
             }
         }
 
-        match (known, incomplete) {
+        let estimate = match (known, incomplete) {
             (false, _) => Estimate::Unavailable,
             (true, true) => Estimate::Partial(Price(amount)),
             (true, false) => Estimate::Complete(Price(amount)),
-        }
+        };
+        (estimate, causes)
     }
 }
 
@@ -135,11 +188,23 @@ impl Catalog {
         self.models.contains_key(id)
     }
 
+    #[cfg(test)]
     pub(crate) fn estimate(&self, model: Option<&str>, counts: &Counts) -> Estimate {
+        self.estimate_with_causes(model, counts).0
+    }
+
+    pub(crate) fn estimate_with_causes(
+        &self,
+        model: Option<&str>,
+        counts: &Counts,
+    ) -> (Estimate, EstimateCauses) {
         model
             .and_then(|id| self.models.get(id))
             .and_then(Option::as_ref)
-            .map_or(Estimate::Unavailable, |rates| rates.estimate(counts))
+            .map_or_else(
+                || (Estimate::Unavailable, EstimateCauses::no_rate(counts)),
+                |rates| rates.estimate_with_causes(counts),
+            )
     }
 }
 
@@ -230,5 +295,129 @@ mod tests {
         sum.add(priced);
         sum.add(Estimate::Unavailable);
         assert_eq!(sum.estimate(), Estimate::Partial(Price(0)));
+    }
+}
+
+#[cfg(test)]
+mod cause_tests {
+    use super::*;
+    fn zero() -> Counts {
+        Counts {
+            uncached_input: Some(0),
+            cache_read: Some(0),
+            cache_write: Some(0),
+            cache_write_1h: None,
+            output: Some(0),
+            ..Counts::default()
+        }
+    }
+    #[test]
+    fn causes_distinguish_known_zero_missing_rate_missing_counts_and_mixed_partial() {
+        let catalog = Catalog::bundled();
+        let (zero, causes) = catalog.estimate_with_causes(Some("claude-sonnet-4-6"), &zero());
+        assert_eq!(zero, Estimate::Complete(Price(0)));
+        assert_eq!(causes, EstimateCauses::default());
+        let (missing, causes) = catalog.estimate_with_causes(Some("missing"), &self::zero());
+        assert_eq!(missing, Estimate::Unavailable);
+        assert_eq!(
+            causes,
+            EstimateCauses {
+                missing_rate: true,
+                ..EstimateCauses::default()
+            }
+        );
+        let (counts, causes2) =
+            catalog.estimate_with_causes(Some("claude-sonnet-4-6"), &Counts::default());
+        assert_eq!(counts, Estimate::Unavailable);
+        assert_eq!(
+            causes2,
+            EstimateCauses {
+                missing_counts: true,
+                ..EstimateCauses::default()
+            }
+        );
+        let mut sum = EstimateTotal::default();
+        sum.add_with_causes(zero, EstimateCauses::default());
+        sum.add_with_causes(missing, causes);
+        sum.add_with_causes(counts, causes2);
+        assert_eq!(sum.estimate(), Estimate::Partial(Price(0)));
+        assert_eq!(
+            sum.causes,
+            EstimateCauses {
+                missing_counts: true,
+                missing_rate: true,
+                arithmetic_overflow: false
+            }
+        );
+        let (_, both) = catalog.estimate_with_causes(None, &Counts::default());
+        assert!(both.missing_counts && both.missing_rate);
+        for counts in [
+            Counts {
+                cache_write: Some(5),
+                cache_write_1h: None,
+                ..self::zero()
+            },
+            Counts {
+                cache_write: Some(1),
+                cache_write_1h: Some(2),
+                ..self::zero()
+            },
+            Counts {
+                flags: Counts::INPUT_INVALID,
+                ..self::zero()
+            },
+        ] {
+            let (estimate, causes) =
+                catalog.estimate_with_causes(Some("claude-sonnet-4-6"), &counts);
+            assert_eq!(estimate, Estimate::Partial(Price(0)));
+            assert_eq!(
+                causes,
+                EstimateCauses {
+                    missing_counts: true,
+                    ..EstimateCauses::default()
+                }
+            );
+        }
+    }
+    #[test]
+    fn arithmetic_failure_is_independent_of_missing_counts_and_rate() {
+        let rates = Rates {
+            input: u64::MAX,
+            cache_read: 1,
+            cache_write_5m: 1,
+            cache_write_1h: 1,
+            output: 1,
+        };
+        let (estimate, causes) = rates.estimate_with_causes(&Counts {
+            uncached_input: Some(i64::MAX),
+            ..zero()
+        });
+        assert_eq!(estimate, Estimate::Unavailable);
+        assert_eq!(
+            causes,
+            EstimateCauses {
+                arithmetic_overflow: true,
+                ..EstimateCauses::default()
+            }
+        );
+        let (_, causes2) = rates.estimate_with_causes(&Counts {
+            uncached_input: Some(i64::MAX),
+            output: None,
+            ..zero()
+        });
+        assert!(causes2.missing_counts && causes2.arithmetic_overflow && !causes2.missing_rate);
+        let mut sum = EstimateTotal::default();
+        sum.add_with_causes(Estimate::Complete(Price(17)), EstimateCauses::default());
+        sum.add_with_causes(estimate, causes);
+        assert_eq!(sum.estimate(), Estimate::Partial(Price(17)));
+        assert!(sum.causes.arithmetic_overflow);
+        let mut sum = EstimateTotal::default();
+        sum.add_with_causes(
+            Estimate::Complete(Price(i128::MAX)),
+            EstimateCauses::default(),
+        );
+        sum.add_with_causes(Estimate::Complete(Price(1)), EstimateCauses::default());
+        assert_eq!(sum.estimate(), Estimate::Unavailable);
+        assert_eq!(sum.causes, causes);
     }
 }

@@ -11,6 +11,8 @@ mod pricing;
 
 pub use accounting::Provider;
 pub use collector::{
-    Bucket, Cost, DateRange, Day, Granularity, Model, Service, Snapshot, Status, SummaryRange,
-    Totals, UsageSummary,
+    Bucket, Cost, DateRange, Day, DayModel, Granularity, GroupKind, Model, Service, Snapshot,
+    Status, SummaryRange, Totals, UsageSummary,
 };
+
+pub use pricing::EstimateCauses;

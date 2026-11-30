@@ -111,6 +111,7 @@ pub struct Totals {
     pub output_known: bool,
     pub partial: bool,
     pub estimate: Option<Cost>,
+    pub estimate_causes: crate::pricing::EstimateCauses,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -141,8 +142,23 @@ pub struct Day {
     pub totals: Totals,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GroupKind {
+    Named,
+    Unknown,
+    Other,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DayModel {
+    pub date: NaiveDate,
+    pub group_index: u16,
+    pub totals: Totals,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Model {
+    pub group: GroupKind,
     pub provider: Provider,
     pub label: String,
     pub totals: Totals,
@@ -169,6 +185,8 @@ pub struct Snapshot {
     pub totals: Totals,
     pub daily: Vec<Day>,
     pub models: Vec<Model>,
+    pub day_models: Vec<DayModel>,
+    pub model_overflow: Vec<Provider>,
 }
 
 enum Command {

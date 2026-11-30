@@ -12908,3 +12908,50 @@ Configured provider items, rather than the width actually painted, determine bac
 Why: the current Settings transaction already owns preserving replacement, external-edit conflicts and Save/Cancel. Both existing Codex controls disclose different source operations, so restoring both from one boolean would expand permission. A last disable must not be reversed by the stale saved on value or an older queued enable.
 
 Discarded: another preference file/service; autosaving every checkbox and weakening Cancel; inferring consent from selected items or history collection; copying an in-memory grant to disk; restoring both source operations from either existing grant; pausing configured reads just because a narrow window cannot draw the chip; representing unknown usage as 100% left.
+
+
+## D138 — AI usage is one local dashboard with explicit uncertainty
+
+**Decision.** The existing AI usage surface becomes six views: Overview, Models, Daily, Hourly,
+Allowances and Sources. Provider, local-calendar range and any applied model filter describe
+the displayed accounting. Hourly uses the existing seven-date timeline, labels repeated local
+hours with their offset and preserves the daily range for the return journey. Overview includes
+the token/cost figures, model-stacked days, selected subscription allowances and model summary.
+
+Use the existing collector and report lifecycle. Extend its transient result with sparse dated
+model groups, sharing the existing per-provider model admission with the model totals. Retain
+at most 50 admitted groups per provider, including an unknown model, plus a typed Other remainder.
+For a maximum 366-date report this permits at most 37,332 day/model rows. Other is an aggregate,
+not an individual model, and a real model named Other models is distinct from that remainder.
+Keep the original canonical accounting and integer price calculations. Expose independent
+missing-rate, missing-count and arithmetic-failure causes instead of treating every absent
+estimate as no rate.
+
+A partial known amount is a lower bound, not an exact ranked price. An omitted or incomplete
+competitor makes an exact model rank or daily leader unproven; say so rather than declaring a
+winner. Missing data stays unavailable and a measured zero stays zero. Range-wide missing
+coverage does not prove which historic date is incomplete. Today's ongoing date is identified
+separately. Estimates remain bundled API-list-rate estimates, never subscription charges.
+
+Allowances retain their own selected source and observation times, independent of historical
+filters. The All header keeps each provider's collection time rather than inventing a common
+successful sweep. Sources rehosts the existing controls through their existing authority paths:
+collection, credential reads and official-client launch remain independent grants. Navigation
+and filters grant none. Stop and confirmed Clear retain their all-provider scope, including
+when the accounting header names only one provider. Keep the titlebar's fixed today/30-day
+summary independent (D136). Keep modal navigation and Close reachable while the page scrolls.
+
+**Why.** Separate day and model marginals cannot reconstruct daily model stacks or prove a day's
+leading model. Sharing the bounded admission while contributions are already grouped avoids a
+third ledger scan or an unbounded event/model map. Explicit uncertainty is necessary because
+retained groups, partial history and absent rates cannot prove a global leader or complete cost.
+The existing controls already own cancellation, persisted intent ordering and source consent;
+relocating them must not expand that authority or remove a way to stop collection.
+
+**Discarded.** A second collector or ledger; materializing all hourly data for an unopened
+365-day view; new persistent schema or indexes for presentation; per-model rescans; parsing
+formatted labels to identify Other; assigning zero prices to unpriced Codex history; ranking
+partial lower bounds as complete prices; a dashboard-specific consent store; filtering the
+scope of Stop/Clear from a statistics selector; and a data-only delivery whose sole consumer
+would remain an unfinished dashboard. System-tray presentation, platform allowance readers
+and the independent query-ceiling investigation remain their own work.
