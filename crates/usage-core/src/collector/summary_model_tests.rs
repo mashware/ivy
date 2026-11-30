@@ -216,3 +216,218 @@ fn evicted_conflict_marks_remainder_partial() {
     assert_eq!(other.totals.tokens, 51);
     assert!(other.totals.partial);
 }
+
+#[test]
+fn scrambled_ledger_summary_matches_sorted_reference_across_calendar_and_filters() {
+    use super::super::DateRange;
+    use rusqlite::{Connection, params};
+
+    struct Fixture(std::path::PathBuf);
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            std::fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+    let mut nonce = [0_u8; 8];
+    getrandom::fill(&mut nonce).unwrap();
+    let fixture = Fixture(std::env::temp_dir().canonicalize().unwrap().join(format!(
+        "ivy-summary-parity-{:016x}",
+        u64::from_le_bytes(nonce)
+    )));
+    std::fs::create_dir(&fixture.0).unwrap();
+    let path = fixture.0.join("usage.sqlite");
+    let mut ledger = Ledger::open_writer(&path).unwrap();
+    ledger.upgrade_for_codex().unwrap();
+    drop(ledger);
+
+    let first = DateTime::parse_from_rfc3339("2026-10-30T12:00:00Z")
+        .unwrap()
+        .timestamp_millis();
+    let last = DateTime::parse_from_rfc3339("2026-11-02T12:00:00Z")
+        .unwrap()
+        .timestamp_millis();
+    let mut rows = [
+        item(Provider::Claude, Some("claude-sonnet-4-6"), 100),
+        item(Provider::Claude, Some("claude-sonnet-4-6"), 200),
+        item(Provider::Claude, None, 7),
+        item(Provider::Claude, Some("Unknown model"), 11),
+        item(Provider::Codex, Some("claude-sonnet-4-6"), 300),
+        item(Provider::Codex, Some("gpt-5.3-codex"), 400),
+    ];
+    for (index, row) in rows.iter_mut().enumerate() {
+        row.at_ms = if index % 2 == 0 { first } else { last };
+    }
+    rows[3].counts.output = None;
+    rows[3].resolution = Resolution::Conflicted;
+    rows[5].counts.reasoning_output = None;
+    let connection = Connection::open(&path).unwrap();
+    for index in [5, 2, 0, 4, 3, 1] {
+        let row = &rows[index];
+        let counts = row.counts;
+        connection
+            .execute(
+                "INSERT INTO usage_canonical(event_key,from_epoch,event_at_ms,model,
+             uncached_input,cache_read,cache_write,cache_write_1h,output,category_flags,
+             resolution,provider,reasoning_output)
+             VALUES(?1,1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+                params![
+                    [index as u8; 32],
+                    row.at_ms,
+                    row.model,
+                    counts.uncached_input,
+                    counts.cache_read,
+                    counts.cache_write,
+                    counts.cache_write_1h,
+                    counts.output,
+                    counts.flags,
+                    row.resolution as i64,
+                    row.provider as i64,
+                    counts.reasoning_output
+                ],
+            )
+            .unwrap();
+    }
+    connection
+        .execute(
+            "UPDATE usage_meta SET published_epoch=1,stable_event_count=6",
+            [],
+        )
+        .unwrap();
+    drop(connection);
+    let mut ledger = Ledger::open_reader(&path).unwrap();
+    let mut sorted: Vec<_> = rows.iter().collect();
+    sorted.sort_by_key(|row| (row.at_ms, row.provider as i64, row.model.clone()));
+    let catalog = Catalog::bundled();
+    for (provider, model, expected_tokens) in [
+        (None, None, 1068),
+        (Some(Provider::Claude), None, 350),
+        (Some(Provider::Codex), None, 718),
+        (None, Some("claude-sonnet-4-6"), 627),
+        (Some(Provider::Claude), Some("claude-sonnet-4-6"), 318),
+        (Some(Provider::Codex), Some("claude-sonnet-4-6"), 309),
+        (Some(Provider::Claude), Some("Unknown model"), 32),
+        (Some(Provider::Codex), Some("gpt-5.3-codex"), 409),
+    ] {
+        for granularity in [Granularity::Day, Granularity::Hour, Granularity::Month] {
+            let request = Request {
+                range: DateRange {
+                    start_ms: first - 1,
+                    end_ms: last + 1,
+                },
+                provider,
+                model: model.map(str::to_owned),
+                granularity,
+            };
+            let actual = read(&mut ledger, &request, Arc::default())
+                .unwrap()
+                .snapshot;
+            let mut overall = Accumulator::default();
+            let mut days = BTreeMap::<NaiveDate, Accumulator>::new();
+            let mut periods = BTreeMap::<String, Accumulator>::new();
+            let mut models = BTreeMap::<(i64, Option<String>), Accumulator>::new();
+            for row in &sorted {
+                if matches!(provider, Some(selected) if selected != row.provider) {
+                    continue;
+                }
+                if matches!(model, Some(selected) if selected != row.model.as_deref().unwrap_or("Unknown model"))
+                {
+                    continue;
+                }
+                overall.add(row, catalog);
+                let local = DateTime::<Utc>::from_timestamp_millis(row.at_ms)
+                    .unwrap()
+                    .with_timezone(&Local);
+                match granularity {
+                    Granularity::Day => days
+                        .entry(local.date_naive())
+                        .or_default()
+                        .add(row, catalog),
+                    Granularity::Hour | Granularity::Month => {
+                        let format = if granularity == Granularity::Hour {
+                            "%Y-%m-%d %H:00 %:z"
+                        } else {
+                            "%Y-%m"
+                        };
+                        periods
+                            .entry(local.format(format).to_string())
+                            .or_default()
+                            .add(row, catalog);
+                    }
+                }
+                models
+                    .entry((row.provider as i64, row.model.clone()))
+                    .or_default()
+                    .add(row, catalog);
+            }
+            assert_eq!(actual.totals.tokens, expected_tokens, "{request:?}");
+            assert_eq!(actual.totals, overall.finish(), "{request:?}");
+            assert_eq!(
+                actual.daily,
+                days.into_iter()
+                    .map(|(date, total)| Day {
+                        date,
+                        totals: total.finish()
+                    })
+                    .collect::<Vec<_>>()
+            );
+            assert_eq!(
+                actual.buckets,
+                periods
+                    .into_iter()
+                    .map(|(label, total)| Bucket {
+                        label,
+                        totals: total.finish()
+                    })
+                    .collect::<Vec<_>>()
+            );
+            assert_eq!(
+                actual.models,
+                models
+                    .into_iter()
+                    .map(|((provider, model), total)| Model {
+                        provider: if provider == 0 {
+                            Provider::Claude
+                        } else {
+                            Provider::Codex
+                        },
+                        label: model.unwrap_or_else(|| "Unknown model".into()),
+                        totals: total.finish(),
+                    })
+                    .collect::<Vec<_>>()
+            );
+            if provider.is_none() && model.is_none() {
+                let totals = &actual.totals;
+                assert_eq!(
+                    [
+                        totals.uncached_input,
+                        totals.cache_read,
+                        totals.cache_write,
+                        totals.output,
+                        totals.reasoning_output,
+                        totals.tokens
+                    ],
+                    [1018, 12, 18, 20, 5, 1068]
+                );
+                assert!(
+                    totals.tokens_known
+                        && totals.uncached_input_known
+                        && totals.cache_read_known
+                        && totals.cache_write_known
+                        && totals.output_known
+                        && totals.reasoning_output_known
+                        && totals.partial
+                );
+                let calendar_tokens: Vec<_> = if granularity == Granularity::Day {
+                    actual.daily.iter().map(|day| day.totals.tokens).collect()
+                } else {
+                    actual
+                        .buckets
+                        .iter()
+                        .map(|bucket| bucket.totals.tokens)
+                        .collect()
+                };
+                assert_eq!(calendar_tokens, [434, 634]);
+            }
+        }
+    }
+}

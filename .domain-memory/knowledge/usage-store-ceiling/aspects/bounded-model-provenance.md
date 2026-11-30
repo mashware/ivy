@@ -24,7 +24,7 @@ symbols:
 - model_binding
 content_hashes:
   crates/usage-core/src/collector/summary.rs: sha256:a10a8a8ab743207790c5cfd0192f94b7529f616a0dfa13840143911d2a27aebb
-  crates/usage-core/src/collector/summary_model_tests.rs: sha256:9c1e0ce49c5f206c65b90189fb01ae0830c245aea877d85eeb1af1e08495ff90
+  crates/usage-core/src/collector/summary_model_tests.rs: sha256:039e599ce245af9ebdb545f2eec0ce3d430dbda61c066e706a642ea97a336d41
   crates/usage-core/src/pricing.rs: sha256:59ec6ddb6f5ebab0131bd1b70f8fcc9b43d9a57fde414765fcffd171cc791ddd
   crates/usage-core/src/pricing_merge_tests.rs: sha256:c4b0c89d9556c4dca88299003b108bcdc9e36503268bd3529830e9346700c892
   crates/usage-core/src/claude.rs: sha256:f456c20e2a80f818607aa2ae203ae09474dd868db2b7e1c134748d84e34c86eb
