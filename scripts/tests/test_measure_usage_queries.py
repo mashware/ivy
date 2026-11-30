@@ -57,7 +57,8 @@ class EvidenceVerdictTests(unittest.TestCase):
             for name in ('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml'):
                 (root / name).write_text('fixture')
             (crate / 'Cargo.toml').write_text('fixture')
-            source = crate / 'lib.rs'
+            (crate / 'src').mkdir()
+            source = crate / 'src/lib.rs'
             source.write_text('pub const VALUE: u8 = 1;')
             original = module.build_identity(root)
             stamp = source.stat()
@@ -65,6 +66,14 @@ class EvidenceVerdictTests(unittest.TestCase):
             os.utime(source, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
             changed = module.build_identity(root)
             self.assertNotEqual(original, changed)
+            catalog = crate / 'src/claude_prices.json'
+            catalog.write_text('{"price":1}')
+            before_catalog = module.build_identity(root)
+            stamp = catalog.stat()
+            catalog.write_text('{"price":2}')
+            os.utime(catalog, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+            changed = module.build_identity(root)
+            self.assertNotEqual(before_catalog, changed)
             other = Path(directory) / 'corrected'
             shutil.copytree(root, other)
             self.assertNotEqual(changed, module.build_identity(other))

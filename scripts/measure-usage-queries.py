@@ -24,7 +24,9 @@ def build_identity(root):
     digest = hashlib.sha256(str(root).encode() + b'\0')
     paths = [root / name for name in ('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml')]
     crate = root / 'crates/usage-core'
-    paths += [crate / 'Cargo.toml', *sorted(crate.rglob('*.rs'))]
+    paths += [crate / 'Cargo.toml', *sorted(path for path in (crate / 'src').rglob('*') if path.is_file())]
+    if (crate / 'build.rs').is_file():
+        paths.append(crate / 'build.rs')
     for path in paths:
         digest.update(str(path.relative_to(root)).encode() + b'\0')
         digest.update(path.read_bytes() + b'\0')
@@ -79,7 +81,7 @@ def main():
     if args.sample:
         environment['IVY_USAGE_QUERY_SAMPLE'] = args.sample
     fingerprint = hashlib.sha256()
-    for relative in ['ledger.rs', 'collector/summary.rs', 'pricing.rs']:
+    for relative in ['ledger.rs', 'collector/summary.rs', 'pricing.rs', 'claude_prices.json']:
         fingerprint.update((root / 'crates/usage-core/src' / relative).read_bytes())
     evidence = args.output.open('x') if args.output else None
     try:
