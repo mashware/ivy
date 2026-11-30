@@ -77,28 +77,17 @@ fn publish(ledger: &mut Ledger, fingerprint: Key) {
 
 fn read(ledger: &mut Ledger) -> Vec<(Resolution, Option<i128>)> {
     let mut daily = Vec::new();
-    let mut by_model = Vec::new();
     ledger
-        .visit(
-            0,
-            10000,
-            Arc::default(),
-            |item| {
-                assert_eq!(item.at_ms, 1000);
-                daily.push((item.resolution, item.counts.known_tokens()));
-                Ok(())
-            },
-            |item| {
-                assert_eq!(
-                    item.model.as_deref(),
-                    (item.resolution == Resolution::Resolved).then_some("claude-sonnet-4-6")
-                );
-                by_model.push((item.resolution, item.counts.known_tokens()));
-                Ok(())
-            },
-        )
+        .visit(0, 10000, Arc::default(), |item| {
+            assert_eq!(item.at_ms, 1000);
+            assert_eq!(
+                item.model.as_deref(),
+                (item.resolution == Resolution::Resolved).then_some("claude-sonnet-4-6")
+            );
+            daily.push((item.resolution, item.counts.known_tokens()));
+            Ok(())
+        })
         .unwrap();
-    assert_eq!(daily, by_model);
     daily
 }
 
@@ -254,22 +243,12 @@ fn cancellation_and_undated_coverage_preserve_snapshot_identity() {
     value.at_ms = None;
     ledger.stage(&[value]).unwrap();
     publish(&mut ledger, [1; 32]);
-    let cancelled = ledger.visit(
-        0,
-        10_000,
-        Arc::new(AtomicBool::new(true)),
-        |_| Ok(()),
-        |_| Ok(()),
-    );
+    let cancelled = ledger.visit(0, 10_000, Arc::new(AtomicBool::new(true)), |_| Ok(()));
     assert!(matches!(cancelled, Err(Error::Cancelled)));
     let coverage = ledger
-        .visit(
-            0,
-            10_000,
-            Arc::default(),
-            |_| panic!("undated row in the daily interval"),
-            |_| panic!("undated row in the model interval"),
-        )
+        .visit(0, 10_000, Arc::default(), |_| {
+            panic!("undated row in the requested interval")
+        })
         .unwrap();
     assert_eq!(coverage.meta.published_epoch, 1);
     assert_eq!(coverage.for_provider(Provider::Claude).source_count, 1);
@@ -435,18 +414,12 @@ fn upgrade_preserves_claude_and_reconciles_codex_reasoning_independently() {
 
     let mut contribution = None;
     let coverage = reader
-        .visit(
-            0,
-            2000,
-            Arc::new(AtomicBool::new(false)),
-            |row| {
-                if row.provider == Provider::Codex {
-                    contribution = Some(row);
-                }
-                Ok(())
-            },
-            |_| Ok(()),
-        )
+        .visit(0, 2000, Arc::new(AtomicBool::new(false)), |row| {
+            if row.provider == Provider::Codex {
+                contribution = Some(row);
+            }
+            Ok(())
+        })
         .unwrap();
     let contribution = contribution.unwrap();
     assert_eq!(contribution.counts.reasoning_output, Some(5));
@@ -472,17 +445,12 @@ fn upgrade_preserves_claude_and_reconciles_codex_reasoning_independently() {
         .unwrap();
     let mut states = Vec::new();
     reader
-        .visit(
-            0,
-            2000,
-            Arc::new(AtomicBool::new(false)),
-            |row| {
-                states.push((row.provider, row.resolution, row.counts.known_tokens()));
-                Ok(())
-            },
-            |_| Ok(()),
-        )
+        .visit(0, 2000, Arc::new(AtomicBool::new(false)), |row| {
+            states.push((row.provider, row.resolution, row.counts.known_tokens()));
+            Ok(())
+        })
         .unwrap();
+    states.sort_by_key(|state| state.0 as i64);
     assert_eq!(
         states,
         [
@@ -493,7 +461,7 @@ fn upgrade_preserves_claude_and_reconciles_codex_reasoning_independently() {
 }
 
 #[test]
-fn totals_visit_skips_model_index_and_honors_cancellation() {
+fn visit_does_not_require_the_model_index_and_honors_cancellation() {
     let fixture = Fixture::new();
     let mut ledger = Ledger::open_writer(&fixture.path()).unwrap();
     let source = [7; 32];
@@ -508,27 +476,111 @@ fn totals_visit_skips_model_index_and_honors_cancellation() {
         .unwrap();
     let mut total = 0;
     ledger
-        .visit_optional_models(
-            0,
-            10000,
-            Arc::default(),
-            |item| {
-                total += item.counts.known_tokens().unwrap();
-                Ok(())
-            },
-            None::<fn(Contribution) -> Result<()>>,
-        )
+        .visit(0, 10000, Arc::default(), |item| {
+            total += item.counts.known_tokens().unwrap();
+            Ok(())
+        })
         .unwrap();
     assert_eq!(total, 160);
     let cancelled = Arc::new(AtomicBool::new(true));
     assert!(matches!(
-        ledger.visit_optional_models(
-            0,
-            10000,
-            cancelled,
-            |_| { panic!("cancelled queries cannot emit totals") },
-            None::<fn(Contribution) -> Result<()>>
-        ),
+        ledger.visit(0, 10000, cancelled, |_| {
+            panic!("cancelled queries cannot emit totals")
+        },),
         Err(Error::Cancelled)
     ));
+}
+
+#[test]
+fn unordered_visit_emits_each_visible_row_once_with_the_same_coverage() {
+    let fixture = Fixture::new();
+    let mut ledger = Ledger::open_writer(&fixture.path()).unwrap();
+    ledger.upgrade_for_codex().unwrap();
+    ledger
+        .connection
+        .execute(
+            "UPDATE usage_meta SET published_epoch=2,stable_event_count=3",
+            [],
+        )
+        .unwrap();
+    let versions = [
+        (1, 1, Some(2), Some(1200), 101, 0),
+        (1, 2, None, Some(1500), 7, 0),
+        (2, 3, None, Some(1100), 103, 0),
+        (3, 1, Some(3), Some(2500), 11, 0),
+        (4, 1, None, Some(1000), 17, 0),
+        (5, 1, None, Some(3000), 107, 0),
+        (6, 1, None, None, 109, 0),
+        (7, 1, None, None, 113, 1),
+    ];
+    for (key, from, until, at, tokens, provider) in versions {
+        ledger
+            .connection
+            .execute(
+                "INSERT INTO usage_canonical
+             (event_key,from_epoch,until_epoch,event_at_ms,uncached_input,cache_read,
+              cache_write,cache_write_1h,output,category_flags,resolution,provider)
+             VALUES(?1,?2,?3,?4,?5,0,0,0,0,0,0,?6)",
+                params![[key as u8; 32], from, until, at, tokens, provider],
+            )
+            .unwrap();
+    }
+    for provider in 0..=1 {
+        ledger.connection.execute(
+            "INSERT INTO usage_sources(source_key,root_key,published_prefix_bytes,coverage,provider)
+             VALUES(?1,?2,0,?3,?4)",
+            params![[provider as u8;32],[8u8;32],provider+1,provider],
+        ).unwrap();
+    }
+    ledger
+        .connection
+        .execute_batch("PRAGMA reverse_unordered_selects=ON")
+        .unwrap();
+    let mut values = Vec::new();
+    let coverage = ledger
+        .visit(1000, 3000, Arc::default(), |item| {
+            values.push((item.at_ms, item.counts.known_tokens()));
+            Ok(())
+        })
+        .unwrap();
+    values.sort();
+    assert_eq!(
+        values,
+        [(1000, Some(17)), (1500, Some(7)), (2500, Some(11))]
+    );
+    assert_eq!(coverage.meta.published_epoch, 2);
+    assert_eq!(coverage.source_flags, 3);
+    for provider in [Provider::Claude, Provider::Codex] {
+        assert_eq!(coverage.for_provider(provider).source_count, 1);
+        assert!(coverage.for_provider(provider).undated);
+    }
+}
+
+#[test]
+fn last_callback_cancellation_is_checked_and_the_progress_hook_is_removed() {
+    let fixture = Fixture::new();
+    let mut ledger = Ledger::open_writer(&fixture.path()).unwrap();
+    ledger.connection.execute(
+        "INSERT INTO usage_canonical(event_key,from_epoch,event_at_ms,output,category_flags,resolution)
+         VALUES(?1,0,500,1,0,0)",[[1u8;32]],
+    ).unwrap();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let mut emitted = 0;
+    let result = ledger.visit(0, 1000, Arc::clone(&cancel), |_| {
+        emitted += 1;
+        cancel.store(true, Ordering::Relaxed);
+        Ok(())
+    });
+    assert_eq!(emitted, 1);
+    assert!(matches!(result, Err(Error::Cancelled)));
+    let count: i64 = ledger
+        .connection
+        .query_row(
+            "WITH RECURSIVE n(x) AS(VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<5000)
+         SELECT COUNT(*) FROM n",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 5000);
 }

@@ -22,7 +22,8 @@ const PAGER_SOURCE_ID: &str =
     "2024-05-23 13:25:27 96c92aba00c8375bc32fafcdf12429c58bd8aabfcadab6683e35bbb9cdebf19e";
 const MAX_EVENTS: i64 = 1_000_000;
 const WRITE_BATCH: usize = 128;
-const QUERY_TIME: Duration = Duration::from_secs(2);
+// D127: the ceiling witness covers the complete calculation, including callbacks.
+const QUERY_TIME: Duration = Duration::from_secs(20);
 type Key = [u8; 32];
 
 #[derive(Debug)]
@@ -429,19 +430,7 @@ impl Ledger {
         start_ms: i64,
         end_ms: i64,
         cancel: Arc<AtomicBool>,
-        daily: impl FnMut(Contribution) -> Result<()>,
-        model: impl FnMut(Contribution) -> Result<()>,
-    ) -> Result<Coverage> {
-        self.visit_optional_models(start_ms, end_ms, cancel, daily, Some(model))
-    }
-
-    pub(crate) fn visit_optional_models(
-        &mut self,
-        start_ms: i64,
-        end_ms: i64,
-        cancel: Arc<AtomicBool>,
-        daily: impl FnMut(Contribution) -> Result<()>,
-        model: Option<impl FnMut(Contribution) -> Result<()>>,
+        emit: impl FnMut(Contribution) -> Result<()>,
     ) -> Result<Coverage> {
         let deadline = Instant::now() + QUERY_TIME;
         let interrupt = Arc::clone(&cancel);
@@ -458,8 +447,7 @@ impl Ledger {
                 deadline,
                 cancel: &cancel,
             },
-            daily,
-            model,
+            emit,
         );
         self.connection.progress_handler(0, None::<fn() -> bool>);
         check_deadline(&cancel, deadline)?;
@@ -921,8 +909,7 @@ fn provider_columns(v2: bool) -> &'static str {
 fn visit(
     connection: &mut Connection,
     range: VisitRange<'_>,
-    daily: impl FnMut(Contribution) -> Result<()>,
-    model: Option<impl FnMut(Contribution) -> Result<()>>,
+    emit: impl FnMut(Contribution) -> Result<()>,
 ) -> Result<Coverage> {
     check_deadline(range.cancel, range.deadline)?;
     let transaction = connection.transaction()?;
@@ -935,31 +922,14 @@ fn visit(
         &format!(
             "SELECT event_at_ms, model, uncached_input, cache_read, cache_write,
                 cache_write_1h, output, category_flags, resolution, {extra}
-         FROM usage_canonical INDEXED BY usage_canonical_day
+         FROM usage_canonical NOT INDEXED
          WHERE event_at_ms>=?1 AND event_at_ms<?2 AND from_epoch<=?3
-           AND (until_epoch IS NULL OR until_epoch>?3)
-         ORDER BY event_at_ms, id"
+           AND (until_epoch IS NULL OR until_epoch>?3)"
         ),
         &range,
         epoch,
-        daily,
+        emit,
     )?;
-    if let Some(model) = model {
-        visit_contributions(
-            &transaction,
-            &format!(
-                "SELECT event_at_ms, model, uncached_input, cache_read, cache_write,
-                cache_write_1h, output, category_flags, resolution, {extra}
-         FROM usage_canonical INDEXED BY usage_canonical_model
-         WHERE event_at_ms>=?1 AND event_at_ms<?2 AND from_epoch<=?3
-           AND (until_epoch IS NULL OR until_epoch>?3)
-         ORDER BY model, event_at_ms, id"
-            ),
-            &range,
-            epoch,
-            model,
-        )?;
-    }
     let mut providers = [ProviderCoverage::default(); 2];
     let provider = if v2 { "provider" } else { "0" };
     {
