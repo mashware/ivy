@@ -100,5 +100,35 @@
     "binary": "app/app:lib",
     "name": "usage::oauth::tests::installed_sign_ins_read_the_providers_once",
     "reason": "reads the person's own sign-ins and asks the providers once each"
+  },
+  {
+    "platform": "linux",
+    "binary": "usage-core/usage_core:lib",
+    "name": "collector::query_ceiling::measure_existing_fixture",
+    "reason": "reads a 1M-event synthetic store; requires quiet Linux persistent storage"
+  },
+  {
+    "platform": "linux",
+    "binary": "usage-core/usage_core:lib",
+    "name": "collector::query_fixture::seed_fixture",
+    "reason": "creates a large synthetic store at the explicitly selected new directory"
+  },
+  {
+    "platform": "linux",
+    "binary": "usage-core/usage_core:lib",
+    "name": "collector::query_lifecycle_tests::clear_child_helper",
+    "reason": "spawned explicitly by other_process_clear_waits_for_reader_and_fences_old_history"
+  },
+  {
+    "platform": "windows",
+    "binary": "usage-core/usage_core:lib",
+    "name": "collector::query_fixture::seed_fixture",
+    "reason": "creates a large synthetic store at the explicitly selected new directory"
+  },
+  {
+    "platform": "windows",
+    "binary": "usage-core/usage_core:lib",
+    "name": "collector::query_lifecycle_tests::clear_child_helper",
+    "reason": "spawned explicitly by other_process_clear_waits_for_reader_and_fences_old_history"
   }
 ]
