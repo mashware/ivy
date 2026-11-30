@@ -1,8 +1,10 @@
-use super::{Bucket, Cost, Day, Granularity, Model, Provider, Request, Snapshot, Totals};
+mod models;
+use super::{Bucket, Cost, Day, Granularity, Provider, Request, Snapshot, Totals};
 use crate::accounting::Resolution;
 use crate::ledger::{Contribution, Ledger};
 use crate::pricing::{Catalog, Estimate, EstimateTotal};
 use chrono::{DateTime, Local, NaiveDate, Utc};
+use models::Models;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -50,13 +52,18 @@ impl Accumulator {
         self.totals.reasoning_output_known |= counts.reasoning_output.is_some();
         self.totals.reasoning_output += counts.reasoning_output.unwrap_or_default() as u128;
         self.totals.output += counts.output.unwrap_or_default() as u128;
-        self.estimates.add(match item.provider {
-            Provider::Claude => catalog.estimate(item.model.as_deref(), counts),
-            Provider::Codex => Estimate::Unavailable,
-        });
+        let (estimate, causes) = match item.provider {
+            Provider::Claude => catalog.estimate_with_causes(item.model.as_deref(), counts),
+            Provider::Codex => (
+                Estimate::Unavailable,
+                crate::pricing::EstimateCauses::no_rate(counts),
+            ),
+        };
+        self.estimates.add_with_causes(estimate, causes);
     }
 
     fn finish(mut self) -> Totals {
+        self.totals.estimate_causes = self.estimates.causes;
         self.totals.estimate = match self.estimates.estimate() {
             Estimate::Unavailable => None,
             Estimate::Partial(price) => Some(Cost {
@@ -69,60 +76,6 @@ impl Accumulator {
             }),
         };
         self.totals
-    }
-}
-
-#[derive(Default)]
-struct Models {
-    provider: Provider,
-    visible: BTreeMap<Option<String>, Accumulator>,
-    remainder: Accumulator,
-    has_remainder: bool,
-}
-
-impl Models {
-    fn add(&mut self, item: Contribution, catalog: &Catalog) {
-        if let Some(total) = self.visible.get_mut(&item.model) {
-            total.add(&item, catalog);
-            return;
-        }
-        if self.visible.len() == 50 {
-            self.has_remainder = true;
-            if self
-                .visible
-                .last_key_value()
-                .is_some_and(|(last, _)| item.model > *last)
-            {
-                self.remainder.add(&item, catalog);
-                return;
-            }
-            if let Some((_, total)) = self.visible.pop_last() {
-                self.remainder.merge(total);
-            }
-        }
-        let mut total = Accumulator::default();
-        total.add(&item, catalog);
-        self.visible.insert(item.model, total);
-    }
-
-    fn finish(self) -> Vec<Model> {
-        let mut visible: Vec<_> = self
-            .visible
-            .into_iter()
-            .map(|(label, total)| Model {
-                provider: self.provider,
-                label: label.unwrap_or_else(|| "Unknown model".into()),
-                totals: total.finish(),
-            })
-            .collect();
-        if self.has_remainder {
-            visible.push(Model {
-                provider: self.provider,
-                label: "Other models".into(),
-                totals: self.remainder.finish(),
-            });
-        }
-        visible
     }
 }
 
@@ -142,10 +95,7 @@ pub(super) fn read(
     let catalog = Catalog::bundled();
     let mut days: BTreeMap<NaiveDate, Accumulator> = BTreeMap::new();
     let mut claude_models = Models::default();
-    let mut codex_models = Models {
-        provider: Provider::Codex,
-        ..Models::default()
-    };
+    let mut codex_models = Models::new(Provider::Codex);
     let mut buckets = BTreeMap::<(chrono::NaiveDate, u32, i32), (String, Accumulator)>::new();
     let matches_provider =
         |item: &Contribution| request.provider.is_none_or(|p| p == item.provider);
@@ -185,8 +135,8 @@ pub(super) fn read(
         }
         overall.add(&item, catalog);
         match item.provider {
-            Provider::Claude => claude_models.add(item, catalog),
-            Provider::Codex => codex_models.add(item, catalog),
+            Provider::Claude => claude_models.add(item, catalog, request.granularity),
+            Provider::Codex => codex_models.add(item, catalog, request.granularity),
         }
         Ok(())
     })?;
@@ -199,6 +149,12 @@ pub(super) fn read(
                 (scoped.source_flags, scoped.undated)
             });
     let partial = totals.partial || source_flags != 0 || undated;
+    let mut models = Vec::new();
+    let mut day_models = Vec::new();
+    let mut model_overflow = Vec::new();
+    claude_models.finish(&mut models, &mut day_models, &mut model_overflow);
+    codex_models.finish(&mut models, &mut day_models, &mut model_overflow);
+    day_models.sort_by_key(|row| (row.date, row.group_index));
     let summary = Snapshot {
         range: Some(range),
         provider: request.provider,
@@ -224,11 +180,9 @@ pub(super) fn read(
                 totals: total.finish(),
             })
             .collect(),
-        models: claude_models
-            .finish()
-            .into_iter()
-            .chain(codex_models.finish())
-            .collect(),
+        models,
+        day_models,
+        model_overflow,
         ..Snapshot::default()
     };
     Ok(Summary {
@@ -357,3 +311,6 @@ mod tests {
         assert!(bucket_key(october, Granularity::Month) < bucket_key(early, Granularity::Month));
     }
 }
+
+#[cfg(test)]
+mod report_tests;

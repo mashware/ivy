@@ -104,6 +104,19 @@ impl Startup {
 
 impl QuotaView {
     #[cfg(test)]
+    pub(super) fn pending_failure_for_test(&mut self) {
+        let (send, receive) = mpsc::channel();
+        send.send(Err(io::Error::other("Fixture setup failed")))
+            .unwrap();
+        self.pending = Some(receive);
+    }
+
+    #[cfg(test)]
+    pub(super) fn has_pending_for_test(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    #[cfg(test)]
     pub(super) fn install_fixture(&mut self, broker: Arc<Broker>, wake: Arc<Wake>) {
         self.enabled.store(true, Ordering::Release);
         self.wake = Some(wake);
@@ -159,7 +172,7 @@ impl QuotaView {
         }
     }
 
-    fn poll(&mut self) -> Option<Launch> {
+    pub(super) fn poll(&mut self) -> Option<Launch> {
         let result = match self.pending.as_ref()?.try_recv() {
             Ok(result) => result,
             Err(mpsc::TryRecvError::Empty) => return None,

@@ -1668,6 +1668,11 @@
     "reason": "unix-only: invokes sh to execute the measurement guard script"
   },
   {
+    "binary": "app/batches:test",
+    "name": "dashboard_guards_require_each_painted_effect_and_capture",
+    "reason": "unix-only: invokes sh to run POSIX report validation functions"
+  },
+  {
     "binary": "app/scope_launch:test",
     "name": "bounded_kernel_oom_is_attributed_without_touching_other_scopes",
     "reason": "unix-only: requires delegated Linux cgroup memory-controller scopes",
@@ -2347,5 +2352,10 @@
     "binary": "app/app:lib",
     "name": "usage::chip::summary_tests::the_summary_blocks_buttons_and_keeps_keyboard_input_during_motion",
     "reason": "unix-only: uses stty raw mode and cat to witness the console program's input"
+  },
+  {
+    "binary": "app/app:lib",
+    "name": "usage::report::tests::dashboard_fixture_paints_every_body_metric_and_real_scroll",
+    "reason": "unix-only: native allowance fixture requires Linux x86_64"
   }
 ]

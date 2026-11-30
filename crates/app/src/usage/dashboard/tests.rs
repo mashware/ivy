@@ -1,0 +1,998 @@
+#![cfg(test)]
+
+use super::*;
+use usage_core::{Cost, Day, DayModel, GroupKind, Model, Totals};
+
+#[derive(Debug)]
+struct Text {
+    value: String,
+    rect: egui::Rect,
+    clip: egui::Rect,
+}
+fn texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<Text> {
+    fn add(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<Text>) {
+        match shape {
+            egui::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    add(shape, clip, out);
+                }
+            }
+            egui::Shape::Text(t) => {
+                let rect = egui::Rect::from_min_size(t.pos, t.galley.size());
+                if clip.intersects(rect) {
+                    out.push(Text {
+                        value: t.galley.text().into(),
+                        rect: rect.intersect(clip),
+                        clip,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for s in shapes {
+        add(&s.shape, s.clip_rect, &mut out);
+    }
+    out
+}
+fn pass(
+    view: &mut View,
+    ctx: &egui::Context,
+    size: egui::Vec2,
+    events: Vec<egui::Event>,
+) -> Vec<Text> {
+    #[cfg(target_os = "linux")]
+    let mut launch = None;
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+            events,
+            ..Default::default()
+        },
+        |ui| {
+            super::super::show(
+                view,
+                ui.ctx(),
+                &Theme::default(),
+                #[cfg(target_os = "linux")]
+                &mut launch,
+            );
+        },
+    );
+    output.textures_delta.clear();
+    texts(&output.shapes)
+}
+fn settled(view: &mut View, ctx: &egui::Context, size: egui::Vec2) -> Vec<Text> {
+    pass(view, ctx, size, vec![]);
+    pass(view, ctx, size, vec![])
+}
+fn find<'a>(text: &'a [Text], wanted: &str) -> &'a Text {
+    text.iter()
+        .find(|t| t.value == wanted)
+        .unwrap_or_else(|| panic!("missing {wanted}: {text:?}"))
+}
+fn click(view: &mut View, ctx: &egui::Context, size: egui::Vec2, at: egui::Pos2) {
+    for pressed in [true, false] {
+        pass(
+            view,
+            ctx,
+            size,
+            vec![
+                egui::Event::PointerMoved(at),
+                egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+    }
+}
+fn totals(tokens: u128, cost: f64) -> Totals {
+    Totals {
+        tokens,
+        tokens_known: true,
+        uncached_input: tokens / 2,
+        uncached_input_known: true,
+        output: tokens / 2,
+        output_known: true,
+        cache_read_known: true,
+        cache_write_known: true,
+        estimate: Some(Cost {
+            usd: cost,
+            partial: false,
+        }),
+        ..Default::default()
+    }
+}
+fn fixture() -> View {
+    let range = Period::Month.range().unwrap();
+    let day = Local::now().date_naive();
+    let t = totals(240, 2.4);
+    let mut view = View {
+        open: true,
+        requested_range: Some(range),
+        snapshot: Some(Snapshot {
+            status: Status::Ready,
+            range: Some(range),
+            granularity: Granularity::Day,
+            has_history: true,
+            totals: t.clone(),
+            daily: vec![Day {
+                date: day,
+                totals: t.clone(),
+            }],
+            models: vec![Model {
+                provider: Provider::Claude,
+                label: "model-alpha".into(),
+                group: GroupKind::Named,
+                totals: t.clone(),
+            }],
+            day_models: vec![DayModel {
+                date: day,
+                group_index: 0,
+                totals: t,
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    prepare(&mut view);
+    view
+}
+#[test]
+fn dashboard_navigation_metric_scroll_and_close_remain_reachable() {
+    for size in [egui::vec2(1100.0, 740.0), egui::vec2(800.0, 480.0)] {
+        let ctx = egui::Context::default();
+        let mut view = fixture();
+        let mut painted = settled(&mut view, &ctx, size);
+        let tokens = find(&painted, "240 tokens");
+        assert!(tokens.clip.contains_rect(tokens.rect));
+        let heading = find(&painted, "AI usage").rect;
+        let wheel_at = tokens.rect.center();
+        for _ in 0..8 {
+            if painted.iter().any(|t| t.value == "Est. cost") {
+                break;
+            }
+            painted = pass(
+                &mut view,
+                &ctx,
+                size,
+                vec![
+                    egui::Event::PointerMoved(wheel_at),
+                    egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: egui::vec2(0.0, -50.0),
+                        modifiers: egui::Modifiers::NONE,
+                        phase: egui::TouchPhase::Move,
+                    },
+                ],
+            );
+        }
+        let metric = find(&painted, "Est. cost").rect.center();
+        click(&mut view, &ctx, size, metric);
+        assert!(view.dashboard.metric == chart::Metric::Cost);
+        let painted = settled(&mut view, &ctx, size);
+        let at = find(&painted, "Usage per day · stacked by model")
+            .rect
+            .center();
+        for _ in 0..8 {
+            pass(
+                &mut view,
+                &ctx,
+                size,
+                vec![
+                    egui::Event::PointerMoved(at),
+                    egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: egui::vec2(0.0, -100.0),
+                        modifiers: egui::Modifiers::NONE,
+                        phase: egui::TouchPhase::Move,
+                    },
+                ],
+            );
+        }
+        let scrolled = settled(&mut view, &ctx, size);
+        assert_eq!(find(&scrolled, "AI usage").rect.top(), heading.top());
+        let models = find(&scrolled, "Models").rect.center();
+        click(&mut view, &ctx, size, models);
+        let painted = settled(&mut view, &ctx, size);
+        find(&painted, "Models by estimated cost");
+        find(&painted, "model-alpha · Claude Code");
+        let daily = find(&painted, "Daily").rect.center();
+        click(&mut view, &ctx, size, daily);
+        let painted = settled(&mut view, &ctx, size);
+        find(&painted, "Daily usage");
+        if size.x < 1000.0 {
+            let at = find(&painted, "Input").rect.center();
+            for _ in 0..3 {
+                pass(
+                    &mut view,
+                    &ctx,
+                    size,
+                    vec![
+                        egui::Event::PointerMoved(at),
+                        egui::Event::MouseWheel {
+                            unit: egui::MouseWheelUnit::Point,
+                            delta: egui::vec2(-500.0, 0.0),
+                            modifiers: egui::Modifiers::NONE,
+                            phase: egui::TouchPhase::Move,
+                        },
+                    ],
+                );
+            }
+            let scrolled = settled(&mut view, &ctx, size);
+            find(&scrolled, "model-alpha");
+        } else {
+            find(&painted, "model-alpha");
+        }
+        let previous = egui::Id::new("dashboard-previous-console");
+        view.focus = Some(previous);
+        let painted = settled(&mut view, &ctx, size);
+        let close = painted
+            .iter()
+            .find(|t| t.value.is_empty() && t.rect.top() < heading.bottom())
+            .expect("close button text slot")
+            .rect
+            .center();
+        click(&mut view, &ctx, size, close);
+        assert!(!view.open);
+        assert_eq!(ctx.memory(|memory| memory.focused()), Some(previous));
+    }
+}
+#[test]
+fn hourly_is_lazy_and_restores_daily_period_and_rejects_late_scope() {
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1100.0, 740.0);
+    let mut view = fixture();
+    let painted = settled(&mut view, &ctx, size);
+    click(
+        &mut view,
+        &ctx,
+        size,
+        find(&painted, "Hourly").rect.center(),
+    );
+    assert_eq!(view.granularity, Granularity::Hour);
+    assert!(view.period == Period::Month);
+    assert!(view.effective_period() == Period::Week);
+    let painted = settled(&mut view, &ctx, size);
+    assert!(painted.iter().all(|t| t.value != "240 tokens"));
+    assert!(!view.snapshot_matches_range(view.snapshot.as_ref().unwrap()));
+    click(&mut view, &ctx, size, find(&painted, "Daily").rect.center());
+    assert_eq!(view.granularity, Granularity::Day);
+    assert!(view.effective_period() == Period::Month);
+    let painted = settled(&mut view, &ctx, size);
+    click(&mut view, &ctx, size, find(&painted, "Codex").rect.center());
+    assert!(!view.snapshot_matches_range(view.snapshot.as_ref().unwrap()));
+    view.hide_result = false;
+    let painted = settled(&mut view, &ctx, size);
+    find(&painted, "Waiting for selected history...");
+    assert!(
+        painted
+            .iter()
+            .all(|t| t.value != "Daily usage" && t.value != "model-alpha")
+    );
+}
+#[test]
+fn partial_costs_and_overflow_never_claim_an_exact_leader() {
+    let mut view = fixture();
+    let s = view.snapshot.as_mut().unwrap();
+    s.model_overflow = vec![Provider::Claude];
+    s.totals.estimate.as_mut().unwrap().partial = true;
+    s.totals.estimate_causes.missing_rate = true;
+    s.totals.estimate_causes.missing_counts = true;
+    prepare(&mut view);
+    view.dashboard.page = Page::Daily;
+    let ctx = egui::Context::default();
+    let text = settled(&mut view, &ctx, egui::vec2(1100.0, 740.0));
+    find(&text, "Unavailable");
+    assert!(text.iter().all(|t| t.value != "model-alpha"));
+    assert!(text.iter().any(|t| {
+        t.value
+            .contains("Partial estimate · at least USD 2.400000 · no rate, missing counts")
+    }));
+    view.dashboard.page = Page::Models;
+    let text = settled(&mut view, &ctx, egui::vec2(1100.0, 740.0));
+    assert!(
+        text.iter()
+            .any(|t| t.value.starts_with("Incomplete ranking"))
+    );
+}
+
+#[test]
+fn sources_navigation_keeps_all_four_independent_grants_and_ignores_scope_filters() {
+    use std::sync::atomic::Ordering;
+    let size = egui::vec2(1100.0, 740.0);
+    for sign_in in [false, true] {
+        for client in [false, true] {
+            let ctx = egui::Context::default();
+            let mut view = fixture();
+            let cache = std::env::temp_dir().join(format!(
+                "ivy-282-dashboard-grants-{}-{sign_in}-{client}",
+                std::process::id()
+            ));
+            view.service = Some(Service::new(cache.clone(), || {}));
+            let count = super::super::source_fixture(&mut view);
+            super::super::configure(
+                &mut view,
+                crate::settings::Usage {
+                    codex_sign_in: sign_in,
+                    codex_client: client,
+                    ..Default::default()
+                },
+            );
+            view.provider = Some(Provider::Codex);
+            view.applied_model = Some("unmatched model".into());
+            view.hide_result = true;
+            let painted = settled(&mut view, &ctx, size);
+            click(
+                &mut view,
+                &ctx,
+                size,
+                find(&painted, "Sources").rect.center(),
+            );
+            let painted = settled(&mut view, &ctx, size);
+            find(&painted, "Local usage history");
+            find(&painted, "Claude Code · Local, unassigned history");
+            assert!(
+                painted
+                    .iter()
+                    .all(|t| t.value != "Updating selected scope...")
+            );
+            assert_eq!(
+                count.load(Ordering::Relaxed),
+                0,
+                "navigation grants no source"
+            );
+            let native = super::super::source_admission(&mut view, &ctx);
+            assert_eq!(count.load(Ordering::Relaxed), usize::from(sign_in));
+            assert_eq!(
+                native,
+                client && super::super::allowances::SUPPORTED_PLATFORM
+            );
+            assert_eq!(view.preferences.codex_sign_in, sign_in);
+            assert_eq!(view.preferences.codex_client, client);
+            drop(view);
+            let _ = std::fs::remove_dir_all(cache);
+        }
+    }
+}
+
+#[test]
+fn hourly_rows_keep_dst_offsets_and_header_collection_times_are_independent() {
+    let mut view = fixture();
+    let s = view.snapshot.as_mut().unwrap();
+    s.last_success_at_ms = Some(1_800_000_000_000);
+    s.codex_last_success_at_ms = Some(1_800_003_600_000);
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1100.0, 740.0);
+    let painted = settled(&mut view, &ctx, size);
+    let claude = painted
+        .iter()
+        .find(|t| t.value.starts_with("Claude Code collected:"))
+        .unwrap();
+    let codex = painted
+        .iter()
+        .find(|t| t.value.starts_with("Codex collected:"))
+        .unwrap();
+    assert_ne!(
+        claude.value.split(": ").nth(1),
+        codex.value.split(": ").nth(1)
+    );
+    view.dashboard.page = Page::Hourly;
+    view.granularity = Granularity::Hour;
+    let range = view.effective_period().range().unwrap();
+    view.requested_range = Some(range);
+    let s = view.snapshot.as_mut().unwrap();
+    s.granularity = Granularity::Hour;
+    s.range = Some(range);
+    s.buckets = vec![
+        usage_core::Bucket {
+            label: "2026-10-25 02:00 +02:00".into(),
+            totals: totals(123, 1.0),
+        },
+        usage_core::Bucket {
+            label: "2026-10-25 02:00 +01:00".into(),
+            totals: totals(456, 2.0),
+        },
+    ];
+    let painted = settled(&mut view, &ctx, size);
+    let earlier = find(&painted, "2026-10-25 02:00 +02:00");
+    let later = find(&painted, "2026-10-25 02:00 +01:00");
+    assert!(later.rect.top() < earlier.rect.top());
+    find(&painted, "123");
+    find(&painted, "456");
+}
+
+#[test]
+fn chart_metric_switch_changes_the_painted_day_model_stack_heights() {
+    let mut view = fixture();
+    let s = view.snapshot.as_mut().unwrap();
+    let day = Local::now().date_naive();
+    s.daily = vec![
+        Day {
+            date: day.pred_opt().unwrap(),
+            totals: totals(100, 1.0),
+        },
+        Day {
+            date: day,
+            totals: totals(50, 10.0),
+        },
+    ];
+    s.day_models = s
+        .daily
+        .iter()
+        .map(|d| DayModel {
+            date: d.date,
+            group_index: 0,
+            totals: d.totals.clone(),
+        })
+        .collect();
+    let ctx = egui::Context::default();
+    let heights = |mut metric| {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1100.0, 740.0),
+                )),
+                ..Default::default()
+            },
+            |ui| chart::paint(ui, s, &mut metric),
+        );
+        output.textures_delta.clear();
+        let color = ctx.global_style().visuals.selection.bg_fill;
+        let mut bars = Vec::new();
+        fn collect(shape: &egui::Shape, color: egui::Color32, bars: &mut Vec<egui::Rect>) {
+            match shape {
+                egui::Shape::Vec(shapes) => {
+                    for s in shapes {
+                        collect(s, color, bars)
+                    }
+                }
+                egui::Shape::Rect(r)
+                    if r.fill == color && r.rect.width() < 40.0 && r.rect.height() > 10.0 =>
+                {
+                    bars.push(r.rect)
+                }
+                _ => {}
+            }
+        }
+        for shape in &output.shapes {
+            collect(&shape.shape, color, &mut bars);
+        }
+        bars.sort_by(|a, b| a.left().total_cmp(&b.left()));
+        bars.into_iter().map(|r| r.height()).collect::<Vec<_>>()
+    };
+    heights(chart::Metric::Tokens);
+    let tokens = heights(chart::Metric::Tokens);
+    let cost = heights(chart::Metric::Cost);
+    assert_eq!(tokens.len(), 2, "{tokens:?}");
+    assert_eq!(cost.len(), 2, "{cost:?}");
+    assert!(
+        (tokens[0] - 180.0).abs() < 0.1 && (tokens[1] - 90.0).abs() < 0.1,
+        "{tokens:?}"
+    );
+    assert!(
+        (cost[0] - 18.0).abs() < 0.1 && (cost[1] - 180.0).abs() < 0.1,
+        "{cost:?}"
+    );
+}
+
+#[test]
+fn sources_clear_all_requires_the_visible_confirmation_and_cancel_preserves_figures() {
+    let mut view = fixture();
+    let size = egui::vec2(1100.0, 740.0);
+    let ctx = egui::Context::default();
+    let cache =
+        std::env::temp_dir().join(format!("ivy-282-dashboard-clear-{}", std::process::id()));
+    view.service = Some(Service::new(cache.clone(), || {}));
+    view.snapshot.as_mut().unwrap().enabled = true;
+    let painted = settled(&mut view, &ctx, size);
+    click(
+        &mut view,
+        &ctx,
+        size,
+        find(&painted, "Sources").rect.center(),
+    );
+    let painted = settled(&mut view, &ctx, size);
+    find(&painted, "Stop collection for all providers");
+    click(
+        &mut view,
+        &ctx,
+        size,
+        find(&painted, "Clear all collected usage...").rect.center(),
+    );
+    let painted = settled(&mut view, &ctx, size);
+    assert!(view.confirm_clear);
+    assert!(!view.hide_result);
+    find(&painted, "Clear all history and stop collection");
+    click(
+        &mut view,
+        &ctx,
+        size,
+        find(&painted, "Cancel").rect.center(),
+    );
+    assert!(!view.confirm_clear);
+    assert!(!view.hide_result);
+    assert_eq!(view.snapshot.as_ref().unwrap().totals.tokens, 240);
+    let painted = settled(&mut view, &ctx, size);
+    click(
+        &mut view,
+        &ctx,
+        size,
+        find(&painted, "Clear all collected usage...").rect.center(),
+    );
+    let painted = settled(&mut view, &ctx, size);
+    click(
+        &mut view,
+        &ctx,
+        size,
+        find(&painted, "Clear all history and stop collection")
+            .rect
+            .center(),
+    );
+    assert!(!view.confirm_clear);
+    assert!(view.hide_result);
+    drop(view);
+    let _ = std::fs::remove_dir_all(cache);
+}
+
+#[test]
+fn models_place_complete_named_estimates_before_unranked_partial_and_typed_remainders() {
+    let mut view = fixture();
+    view.dashboard.page = Page::Models;
+    let s = view.snapshot.as_mut().unwrap();
+    let mut partial = totals(900, 999.0);
+    partial.estimate.as_mut().unwrap().partial = true;
+    s.models = vec![
+        Model {
+            provider: Provider::Claude,
+            label: "partial-model".into(),
+            group: GroupKind::Named,
+            totals: partial,
+        },
+        Model {
+            provider: Provider::Claude,
+            label: "remainder".into(),
+            group: GroupKind::Other,
+            totals: totals(800, 888.0),
+        },
+        Model {
+            provider: Provider::Claude,
+            label: "Other models".into(),
+            group: GroupKind::Named,
+            totals: totals(700, 7.0),
+        },
+        Model {
+            provider: Provider::Claude,
+            label: "complete-model".into(),
+            group: GroupKind::Named,
+            totals: totals(600, 6.0),
+        },
+    ];
+    s.model_overflow = vec![Provider::Claude];
+    prepare(&mut view);
+    let ctx = egui::Context::default();
+    let painted = settled(&mut view, &ctx, egui::vec2(1100.0, 740.0));
+    let named = find(&painted, "Other models · Claude Code");
+    let complete = find(&painted, "complete-model · Claude Code");
+    let partial = find(&painted, "partial-model · Claude Code");
+    let remainder = find(&painted, "remainder · Claude Code · combined remainder");
+    assert!(named.rect.top() < complete.rect.top());
+    assert!(complete.rect.top() < partial.rect.top());
+    assert!(complete.rect.top() < remainder.rect.top());
+    assert!(
+        painted
+            .iter()
+            .any(|t| t.value.starts_with("Incomplete ranking"))
+    );
+}
+
+#[test]
+fn displayed_no_rate_and_measured_zero_are_distinct() {
+    let mut view = fixture();
+    view.dashboard.page = Page::Models;
+    view.snapshot.as_mut().unwrap().models[0].totals = totals(0, 0.0);
+    prepare(&mut view);
+    let size = egui::vec2(1100.0, 740.0);
+    let ctx = egui::Context::default();
+    let painted = settled(&mut view, &ctx, size);
+    find(&painted, "$0.00");
+    let t = &mut view.snapshot.as_mut().unwrap().models[0].totals;
+    t.estimate = None;
+    t.estimate_causes.missing_rate = true;
+    prepare(&mut view);
+    let painted = settled(&mut view, &ctx, size);
+    find(&painted, "Estimate unavailable · no rate");
+    assert!(painted.iter().all(|t| t.value != "$0.00"));
+}
+
+#[test]
+fn positive_sub_microdollar_estimates_never_paint_as_measured_zero() {
+    let size = egui::vec2(1100.0, 740.0);
+    for partial in [false, true] {
+        let mut view = fixture();
+        view.dashboard.page = Page::Models;
+        let value = &mut view.snapshot.as_mut().unwrap().models[0].totals;
+        *value = totals(1, 0.0000003);
+        value.estimate.as_mut().unwrap().partial = partial;
+        prepare(&mut view);
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        find(
+            &painted,
+            if partial {
+                "Partial estimate · at least USD 0.0000003"
+            } else {
+                "USD 0.0000003"
+            },
+        );
+        assert!(
+            painted
+                .iter()
+                .all(|t| t.value != "$0.00" && t.value != "USD 0.000000")
+        );
+    }
+}
+
+#[test]
+fn range_coverage_does_not_invent_partial_historical_dates() {
+    let size = egui::vec2(1100.0, 740.0);
+    for status in [
+        Status::Partial,
+        Status::Limit,
+        Status::Stale,
+        Status::Disabled,
+    ] {
+        let mut view = fixture();
+        view.dashboard.page = Page::Daily;
+        let date = Local::now().date_naive().pred_opt().unwrap();
+        let s = view.snapshot.as_mut().unwrap();
+        s.status = status;
+        s.totals.partial = true;
+        s.daily[0].date = date;
+        prepare(&mut view);
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        find(&painted, status_label(status));
+        find(&painted, &date.to_string());
+        assert!(
+            painted
+                .iter()
+                .all(|t| t.value != format!("{date} · partial coverage"))
+        );
+        view.snapshot.as_mut().unwrap().daily[0].totals.partial = true;
+        prepare(&mut view);
+        let painted = settled(&mut view, &ctx, size);
+        find(&painted, &format!("{date} · partial coverage"));
+    }
+}
+
+#[test]
+fn daily_leader_requires_known_complete_and_untied_competition() {
+    let size = egui::vec2(1100.0, 740.0);
+    for case in [
+        "complete",
+        "tie",
+        "unknown-count",
+        "partial",
+        "unknown-model",
+    ] {
+        let mut view = fixture();
+        view.dashboard.page = Page::Daily;
+        let s = view.snapshot.as_mut().unwrap();
+        let day = s.daily[0].date;
+        let mut competitor = totals(if case == "tie" { 240 } else { 100 }, 1.0);
+        competitor.tokens_known = case != "unknown-count";
+        competitor.partial = case == "partial";
+        s.models.push(Model {
+            provider: Provider::Codex,
+            label: "competitor".into(),
+            group: if case == "unknown-model" {
+                GroupKind::Unknown
+            } else {
+                GroupKind::Named
+            },
+            totals: competitor.clone(),
+        });
+        s.day_models.push(DayModel {
+            date: day,
+            group_index: 1,
+            totals: competitor,
+        });
+        prepare(&mut view);
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        find(&painted, &format!("{day} · today, ongoing"));
+        if case == "complete" {
+            find(&painted, "model-alpha");
+        } else {
+            find(&painted, "Unavailable");
+            assert!(
+                painted.iter().all(|t| t.value != "model-alpha"),
+                "a {case} competitor prevents a proven leader"
+            );
+        }
+    }
+}
+
+#[test]
+fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible() {
+    let size = egui::vec2(1100.0, 740.0);
+    for provider in [None, Some(Provider::Claude), Some(Provider::Codex)] {
+        let mut view = fixture();
+        view.provider = provider;
+        let s = view.snapshot.as_mut().unwrap();
+        s.provider = provider;
+        s.last_success_at_ms = Some(1_800_000_000_000);
+        s.codex_last_success_at_ms = None;
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        assert_eq!(
+            painted
+                .iter()
+                .any(|t| t.value.starts_with("Claude Code collected:")),
+            provider != Some(Provider::Codex)
+        );
+        assert_eq!(
+            painted
+                .iter()
+                .any(|t| t.value == "Codex collected: not collected yet"),
+            provider != Some(Provider::Claude)
+        );
+        if provider != Some(Provider::Codex) {
+            assert!(painted.iter().any(|t| {
+                t.value.starts_with("Claude Code collected:")
+                    && !t.value.ends_with("not collected yet")
+            }));
+        }
+        for status in [Status::Partial, Status::Limit] {
+            let s = view.snapshot.as_mut().unwrap();
+            s.last_success_at_ms = None;
+            s.status = status;
+            view.hide_result = true;
+            let painted = settled(&mut view, &ctx, size);
+            find(&painted, status_label(status));
+            if provider != Some(Provider::Codex) {
+                find(&painted, "Claude Code collected: not collected yet");
+            }
+            find(&painted, "Updating selected scope...");
+            assert!(painted.iter().all(|t| t.value != "240 tokens"));
+        }
+    }
+}
+
+#[test]
+fn every_calendar_range_names_its_scope_and_rejects_late_range_model_or_granularity() {
+    let size = egui::vec2(1100.0, 740.0);
+    for (period, days, label) in [
+        (Period::Week, 7, "7 days"),
+        (Period::Month, 30, "30 days"),
+        (Period::Quarter, 90, "90 days"),
+        (Period::Year, 365, "365 days"),
+    ] {
+        let mut view = fixture();
+        view.period = period;
+        let range = period.range().unwrap();
+        let local_date = |ms| {
+            chrono::DateTime::from_timestamp_millis(ms)
+                .unwrap()
+                .with_timezone(&Local)
+                .date_naive()
+        };
+        let end = local_date(range.end_ms);
+        assert_eq!(end, Local::now().date_naive().succ_opt().unwrap());
+        assert_eq!((end - local_date(range.start_ms)).num_days(), days);
+        view.requested_range = Some(range);
+        view.snapshot.as_mut().unwrap().range = Some(range);
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        find(&painted, label);
+        find(&painted, "240 tokens");
+        find(
+            &painted,
+            &format!(
+                "All providers · {} - {} · Model: All models",
+                local_date(range.start_ms).format("%b %d, %Y"),
+                local_date(range.end_ms - 1).format("%b %d, %Y")
+            ),
+        );
+        let selected = view.snapshot.clone();
+        for mismatch in ["range", "model", "granularity"] {
+            view.snapshot = selected.clone();
+            view.hide_result = false;
+            let s = view.snapshot.as_mut().unwrap();
+            match mismatch {
+                "range" => s.range.as_mut().unwrap().end_ms -= 1,
+                "model" => s.model_filter = Some("another-model".into()),
+                "granularity" => s.granularity = Granularity::Hour,
+                _ => unreachable!(),
+            }
+            let painted = settled(&mut view, &ctx, size);
+            find(&painted, "Waiting for selected history...");
+            assert!(painted.iter().all(|t| t.value != "240 tokens"));
+        }
+    }
+}
+
+#[test]
+fn component_tables_preserve_authoritative_totals_and_daily_dates_are_newest_first() {
+    let size = egui::vec2(1100.0, 740.0);
+    for page in [Page::Models, Page::Daily] {
+        let mut view = fixture();
+        view.dashboard.page = page;
+        let s = view.snapshot.as_mut().unwrap();
+        let mut t = totals(909, 1.0);
+        t.uncached_input = 101;
+        t.output = 202;
+        t.cache_read = 303;
+        t.cache_write = 404;
+        s.models[0].totals = t.clone();
+        s.daily[0].totals = t;
+        let today = s.daily[0].date;
+        let yesterday = today.pred_opt().unwrap();
+        s.daily.insert(
+            0,
+            Day {
+                date: yesterday,
+                totals: totals(240, 2.4),
+            },
+        );
+        prepare(&mut view);
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        for (heading, value) in [
+            ("Input", "101"),
+            ("Output", "202"),
+            ("Cache read", "303"),
+            ("Cache write", "404"),
+            ("Total", "909"),
+        ] {
+            let column = find(&painted, heading);
+            let value = find(&painted, value);
+            assert!((value.rect.left() - column.rect.left()).abs() < 1.0);
+            assert!(value.rect.top() > column.rect.bottom());
+        }
+        assert!(painted.iter().all(|t| t.value != "1010"));
+        if page == Page::Daily {
+            let newest = find(&painted, &format!("{today} · today, ongoing"));
+            let older = find(&painted, &yesterday.to_string());
+            assert!(newest.rect.top() < older.rect.top());
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn pending_source_setup_completes_while_another_page_is_active() {
+    let mut view = fixture();
+    view.quota.pending_failure_for_test();
+    assert!(view.quota.has_pending_for_test());
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1100.0, 740.0);
+    let painted = settled(&mut view, &ctx, size);
+    assert!(!view.quota.has_pending_for_test());
+    click(
+        &mut view,
+        &ctx,
+        size,
+        find(&painted, "Sources").rect.center(),
+    );
+    let mut painted = settled(&mut view, &ctx, size);
+    let at = find(&painted, "Local usage history").rect.center();
+    for _ in 0..15 {
+        if painted
+            .iter()
+            .any(|t| t.value.contains("Fixture setup failed"))
+        {
+            break;
+        }
+        painted = pass(
+            &mut view,
+            &ctx,
+            size,
+            vec![
+                egui::Event::PointerMoved(at),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::vec2(0.0, -100.0),
+                    modifiers: egui::Modifiers::NONE,
+                    phase: egui::TouchPhase::Move,
+                },
+            ],
+        );
+    }
+    assert!(
+        painted
+            .iter()
+            .any(|t| t.value.contains("Fixture setup failed")),
+        "{painted:?}"
+    );
+}
+
+#[test]
+fn no_store_status_finishes_the_cleared_filtered_view_without_reusing_old_figures() {
+    let size = egui::vec2(1100.0, 740.0);
+    for page in [Page::Overview, Page::Models, Page::Daily, Page::Hourly] {
+        let mut view = fixture();
+        view.dashboard.page = page;
+        view.provider = Some(Provider::Claude);
+        view.applied_model = Some("model-alpha".into());
+        view.hide_result = true;
+        view.snapshot = Some(Snapshot::default());
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        find(&painted, "Collection is off.");
+        find(
+            &painted,
+            "No stored usage. Manage local history in Sources.",
+        );
+        assert!(painted.iter().all(|t| {
+            t.value != "Updating selected scope..."
+                && t.value != "Waiting for selected history..."
+                && t.value != "240 tokens"
+                && t.value != "Daily usage"
+        }));
+    }
+}
+
+#[test]
+fn populated_overview_cards_keep_modal_width_inside_the_viewport() {
+    fn check(shape: &egui::Shape, screen: egui::Rect) {
+        match shape {
+            egui::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    check(shape, screen);
+                }
+            }
+            egui::Shape::Rect(r)
+                if r.rect.width() > screen.width() * 0.8
+                    && r.rect.height() > screen.height() * 0.8 =>
+            {
+                assert!(
+                    r.rect.left() >= -0.5 && r.rect.right() <= screen.right() + 0.5,
+                    "{:?}",
+                    r.rect
+                );
+            }
+            _ => {}
+        }
+    }
+    for size in [egui::vec2(1100.0, 740.0), egui::vec2(800.0, 480.0)] {
+        let mut view = fixture();
+        let t = &mut view.snapshot.as_mut().unwrap().totals;
+        t.estimate.as_mut().unwrap().partial = true;
+        t.estimate_causes.missing_rate = true;
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+        for pass in 0..4 {
+            #[cfg(target_os = "linux")]
+            let mut launch = None;
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |ui| {
+                    super::super::show(
+                        &mut view,
+                        ui.ctx(),
+                        &Theme::default(),
+                        #[cfg(target_os = "linux")]
+                        &mut launch,
+                    );
+                },
+            );
+            output.textures_delta.clear();
+            if pass >= 2 {
+                find(&texts(&output.shapes), "240 tokens");
+                for shape in &output.shapes {
+                    check(&shape.shape, screen);
+                }
+            }
+        }
+    }
+}

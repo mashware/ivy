@@ -1,5 +1,12 @@
 use super::*;
 use crate::accounting::Counts;
+use crate::collector::{GroupKind, Model};
+
+fn finish(models: Models) -> Vec<Model> {
+    let (mut result, mut days, mut overflow) = (Vec::new(), Vec::new(), Vec::new());
+    models.finish(&mut result, &mut days, &mut overflow);
+    result
+}
 
 fn item(provider: Provider, model: Option<&str>, n: i64) -> Contribution {
     Contribution {
@@ -38,10 +45,7 @@ fn unordered_selection_matches_independent_sorted_groups_and_conserves_totals() 
         rows.push(partial);
 
         let mut groups: BTreeMap<Option<String>, Vec<Contribution>> = BTreeMap::new();
-        let mut models = Models {
-            provider,
-            ..Models::default()
-        };
+        let mut models = Models::new(provider);
         for row in rows {
             groups
                 .entry(row.model.clone())
@@ -53,10 +57,10 @@ fn unordered_selection_matches_independent_sorted_groups_and_conserves_totals() 
                     counts: row.counts,
                     resolution: row.resolution,
                 });
-            models.add(row, catalog);
-            assert!(models.visible.len() <= 50);
+            models.add(row, catalog, Granularity::Day);
+            assert!(models.len() <= 50);
         }
-        assert_eq!(models.visible.len(), 50);
+        assert_eq!(models.len(), 50);
         let mut expected = Vec::new();
         let mut other = Accumulator::default();
         for (index, (key, group)) in groups.into_iter().enumerate() {
@@ -67,6 +71,11 @@ fn unordered_selection_matches_independent_sorted_groups_and_conserves_totals() 
             if index < 50 {
                 expected.push(Model {
                     provider,
+                    group: if key.is_some() {
+                        GroupKind::Named
+                    } else {
+                        GroupKind::Unknown
+                    },
                     label: key.unwrap_or_else(|| "Unknown model".into()),
                     totals: total.finish(),
                 });
@@ -78,10 +87,11 @@ fn unordered_selection_matches_independent_sorted_groups_and_conserves_totals() 
         }
         expected.push(Model {
             provider,
+            group: GroupKind::Other,
             label: "Other models".into(),
             totals: other.finish(),
         });
-        let actual = models.finish();
+        let actual = finish(models);
         assert_eq!(actual.len(), 51);
         for (actual, expected) in actual.iter().zip(&expected) {
             assert_eq!(actual, expected);
@@ -122,22 +132,21 @@ fn unordered_selection_matches_independent_sorted_groups_and_conserves_totals() 
 
 #[test]
 fn exact_boundary_has_no_remainder_and_codex_never_uses_claude_prices() {
-    let mut models = Models {
-        provider: Provider::Codex,
-        ..Models::default()
-    };
+    let mut models = Models::new(Provider::Codex);
     for i in 0..49 {
         models.add(
             item(Provider::Codex, Some(&format!("m{i:02}")), 1),
             Catalog::bundled(),
+            Granularity::Day,
         );
     }
     models.add(
         item(Provider::Codex, Some("claude-sonnet-4-6"), 100),
         Catalog::bundled(),
+        Granularity::Day,
     );
-    assert_eq!(models.visible.len(), 50);
-    let result = models.finish();
+    assert_eq!(models.len(), 50);
+    let result = finish(models);
     assert_eq!(result.len(), 50);
     let priced_name = result
         .iter()
@@ -152,15 +161,20 @@ fn overflowed_evicted_model_remains_unavailable_in_remainder() {
     let catalog: Catalog = serde_json::from_str(r#"{"version":"test","source":"test","models":{"z-priced":{"input":1000000000000,"cache_read":0,"cache_write_5m":0,"cache_write_1h":0,"output":0}}}"#).unwrap();
     let mut models = Models::default();
     for _ in 0..25 {
-        models.add(item(Provider::Claude, Some("z-priced"), i64::MAX), &catalog);
+        models.add(
+            item(Provider::Claude, Some("z-priced"), i64::MAX),
+            &catalog,
+            Granularity::Day,
+        );
     }
     for i in 0..50 {
         models.add(
             item(Provider::Claude, Some(&format!("a{i:02}")), 1),
             &catalog,
+            Granularity::Day,
         );
     }
-    let result = models.finish();
+    let result = finish(models);
     let other = result.last().unwrap();
     assert_eq!(other.label, "Other models");
     assert_eq!(other.totals.uncached_input, 25 * i64::MAX as u128);
@@ -180,15 +194,20 @@ fn evicted_priced_zero_and_unknown_form_a_partial_zero() {
         output: Some(0),
         ..Counts::default()
     };
-    models.add(zero, catalog);
-    models.add(item(Provider::Claude, Some("zz-unknown"), 5), catalog);
+    models.add(zero, catalog, Granularity::Day);
+    models.add(
+        item(Provider::Claude, Some("zz-unknown"), 5),
+        catalog,
+        Granularity::Day,
+    );
     for i in 0..50 {
         models.add(
             item(Provider::Claude, Some(&format!("a{i:02}")), 1),
             catalog,
+            Granularity::Day,
         );
     }
-    let result = models.finish();
+    let result = finish(models);
     let other = result.last().unwrap();
     assert_eq!(other.label, "Other models");
     assert_eq!(other.totals.tokens, 14);
@@ -203,14 +222,15 @@ fn evicted_conflict_marks_remainder_partial() {
     let mut models = Models::default();
     let mut conflicted = item(Provider::Claude, Some("z-conflicted"), 42);
     conflicted.resolution = Resolution::Conflicted;
-    models.add(conflicted, catalog);
+    models.add(conflicted, catalog, Granularity::Day);
     for i in 0..50 {
         models.add(
             item(Provider::Claude, Some(&format!("a{i:02}")), 1),
             catalog,
+            Granularity::Day,
         );
     }
-    let result = models.finish();
+    let result = finish(models);
     let other = result.last().unwrap();
     assert_eq!(other.label, "Other models");
     assert_eq!(other.totals.tokens, 51);
@@ -389,6 +409,11 @@ fn scrambled_ledger_summary_matches_sorted_reference_across_calendar_and_filters
                             Provider::Claude
                         } else {
                             Provider::Codex
+                        },
+                        group: if model.is_some() {
+                            GroupKind::Named
+                        } else {
+                            GroupKind::Unknown
                         },
                         label: model.unwrap_or_else(|| "Unknown model".into()),
                         totals: total.finish(),

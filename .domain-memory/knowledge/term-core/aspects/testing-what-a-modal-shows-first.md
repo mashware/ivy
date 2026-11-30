@@ -1,35 +1,29 @@
 ---
 id: asp_testing-what-a-modal-shows-first_77205n
 slug: testing-what-a-modal-shows-first
-name: 'Testing what an egui Modal shows without scrolling: two passes, and the window size the person
-  had'
+name: >-
+  Testing what an egui Modal shows without scrolling: two passes, and the window
+  size the person had
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-27T15:47:15.883Z'
-updated_at: '2026-11-30T10:31:37.026Z'
-last_verified: '2026-11-30T10:31:37.026Z'
+updated_at: '2026-11-30T17:15:26.980Z'
+last_verified: '2026-11-30T17:15:26.980Z'
 file_paths:
-- crates/app/src/usage.rs
-- crates/app/src/usage/oauth/display_tests.rs
-- crates/app/src/usage/chip/popover.rs
-- crates/app/src/usage/chip/cost/tests.rs
-symbols:
-- figures_are_laid_out_above_the_configuration
-- full_modal_selects_oauth_figures_instead_of_an_inactive_native_or_platform_message
+  - crates/app/src/usage.rs
+  - crates/app/src/usage/dashboard/tests.rs
+  - crates/app/src/usage/report.rs
+  - crates/app/src/usage/oauth/display_tests.rs
+  - crates/app/src/usage/chip/popover.rs
+  - crates/app/src/usage/chip/cost/tests.rs
+symbols: []
 content_hashes:
-  crates/app/src/usage.rs: sha256:0406ac33b0f9d27563515a24991e5060033f045c15a9bc545e22a2078f3a06de
-  crates/app/src/usage/oauth/display_tests.rs: sha256:53292b8ae1863ac04a16edd742a07838f6362e07a1a6025f5e25856877769fe9
-  crates/app/src/usage/chip/popover.rs: sha256:1751efe259a5521a818a40ffe138ac545acf05316026470408d38c1ca29f5d64
-  crates/app/src/usage/chip/cost/tests.rs: sha256:06e2d719ef222034f9f6d7a02a1cd3df9b449f97612a8e49ce25f767a4bac543
-tags:
-- egui
-- testing
-- mutation
+  crates/app/src/usage.rs: 'sha256:4d33d3429247a3cdec071a6d5f54c25327af94a69921edf6230489784f7ea851'
+tags: []
 feature_id: feat_term-core_nx0g1r
 ---
-
 
 ## What it does
 
@@ -63,6 +57,12 @@ fail.
 
 A figure inside the summary's own rectangle and painter clip may still be outside the window. In #301, 900-point tests passed while a 505-point summary escaped a 480-point viewport. Test visible clipped rectangles against the viewport, drive real wheel input, and click the footer; a parent-rectangle assertion alone cannot prove reachability.
 
+A nested ScrollArea can retain Modal's initially measured, undersized Area. In #282 a 1100x740 native window left only a 99-point body until viewport-derived Area sizing and an explicit body height were supplied; removing that sizing compiled and failed the realistic-viewport navigation witness.
+
+Selecting a page does not prove its body was painted. Record the modal PaintList index before the body; inspect only later primitives intersecting their clip and viewport, and read ScrollArea output.state.offset for actual scrolling. A navigation-only fixture must leave every body-effect counter at zero. Four compiled measurement mutants removed chart, prepared rows, scrolling or allowance-share observations and failed their witnesses.
+
+A negative painted-text assertion must name the active surface. A Daily late-response mutant initially survived because the test denied Overview's token label, which Daily never paints. With hide_result=false, asserting the actual waiting surface and absence of Daily's heading/model killed the same compiled identity-gate mutant. Evidence: #282 dashboard/report tests and isolated Linux/X11 native captures, 2026-11-30.
+
 ## Where it lives
 
 crates/app/src/usage.rs tests (figures_are_laid_out_above_the_configuration)
@@ -72,3 +72,5 @@ crates/app/src/usage/oauth/display_tests.rs
 verified on Linux during #300 with real wheel input and an inactive-source mutation.
 
 crates/app/src/usage/chip/popover.rs and crates/app/src/usage/chip/cost/tests.rs; short-viewport wheel, visible-footer click and reopen regression witnesses from #301.
+
+crates/app/src/usage/dashboard/tests.rs: dashboard_navigation_metric_scroll_and_close_remain_reachable and late-scope witnesses; crates/app/src/usage/report.rs: observe, observe_scroll, selecting_pages_without_body_primitives_proves_nothing.

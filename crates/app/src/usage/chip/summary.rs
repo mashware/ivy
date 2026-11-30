@@ -9,19 +9,19 @@ use std::fmt::Display;
 const PACE_MARGIN: f64 = 5.0;
 
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Panel {
+pub(in crate::usage) struct Panel {
     /// «Updated …», when there is a reading.
-    pub(super) updated: Option<String>,
+    pub(in crate::usage) updated: Option<String>,
     /// How old the reading is, once it is stale.
-    pub(super) stale: Option<String>,
+    pub(in crate::usage) stale: Option<String>,
     /// Why the last read did not replace the reading shown. Kept apart from staleness, so an old
     /// reading whose refresh failed says both.
-    pub(super) failure: Option<String>,
-    pub(super) body: Body,
+    pub(in crate::usage) failure: Option<String>,
+    pub(in crate::usage) body: Body,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum Body {
+pub(in crate::usage) enum Body {
     /// No windows to show: what the state is and, where known, what happens next.
     Message {
         text: String,
@@ -32,14 +32,14 @@ pub(super) enum Body {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Row {
-    pub(super) name: String,
+pub(in crate::usage) struct Row {
+    pub(in crate::usage) name: String,
     /// The share for the bar; none where the figure is unknown.
-    pub(super) used: Option<f64>,
-    pub(super) used_text: String,
-    pub(super) reset: Option<String>,
-    pub(super) pace: Option<String>,
-    pub(super) tone: Tone,
+    pub(in crate::usage) used: Option<f64>,
+    pub(in crate::usage) used_text: String,
+    pub(in crate::usage) reset: Option<String>,
+    pub(in crate::usage) pace: Option<String>,
+    pub(in crate::usage) tone: Tone,
 }
 
 fn message(text: &str, hint: Option<String>, tone: Tone) -> Panel {
@@ -55,7 +55,12 @@ fn message(text: &str, hint: Option<String>, tone: Tone) -> Panel {
     }
 }
 
-pub(super) fn describe<Tz: TimeZone>(agent: Agent, source: &Source, now: i64, zone: &Tz) -> Panel
+pub(in crate::usage) fn describe<Tz: TimeZone>(
+    agent: Agent,
+    source: &Source,
+    now: i64,
+    zone: &Tz,
+) -> Panel
 where
     Tz::Offset: Display,
 {
@@ -211,7 +216,7 @@ fn ago(seconds: i64) -> String {
 }
 
 /// A span in its two largest units: «3h 53m», «3d 20h», «42m».
-pub(super) fn duration(seconds: i64) -> String {
+pub(in crate::usage) fn duration(seconds: i64) -> String {
     let minutes = seconds.max(0) / 60;
     let (days, hours, minutes) = (minutes / 1440, minutes / 60 % 24, minutes % 60);
     if days > 0 {
@@ -221,61 +226,4 @@ pub(super) fn duration(seconds: i64) -> String {
     } else {
         format!("{minutes}m")
     }
-}
-
-/// AI usage presents the same selected reading as the chip; inactive fallback figures must not
-/// compete with it (D135). The local-history controls keep their existing collection scope.
-pub(in super::super) fn paint_selected(
-    ui: &mut eframe::egui::Ui,
-    agent: Agent,
-    source: &Source,
-    now: i64,
-    theme: &crate::theme::Theme,
-) {
-    use eframe::egui::{Grid, RichText};
-    let roles = crate::ui::style::roles(ui.ctx(), theme);
-    let panel = describe(agent, source, now, &chrono::Local);
-    ui.strong(format!("{} · Subscription allowances", agent.name()));
-    ui.small("Current source: this account’s sign-in");
-    if let Some(plan) = source.reading().and_then(|reading| reading.plan.as_deref()) {
-        ui.small(format!("Plan: {plan}"));
-    }
-    if let Some(updated) = &panel.updated {
-        ui.small(updated);
-    }
-    if let Some(stale) = &panel.stale {
-        ui.colored_label(roles.tx3, stale);
-    }
-    if let Some(failure) = &panel.failure {
-        ui.colored_label(roles.block, failure);
-    }
-    match panel.body {
-        Body::Message { text, hint, tone } => {
-            ui.colored_label(super::surface::ink(tone, &roles, roles.tx), text);
-            if let Some(hint) = hint {
-                ui.small(hint);
-            }
-        }
-        Body::Windows(rows) => {
-            Grid::new(("selected-allowances", agent.name()))
-                .num_columns(3)
-                .spacing([16.0, 4.0])
-                .show(ui, |ui| {
-                    ui.strong("Window");
-                    ui.strong("Used");
-                    ui.strong("Reset");
-                    ui.end_row();
-                    for row in rows {
-                        ui.label(row.name);
-                        ui.label(
-                            RichText::new(row.used_text)
-                                .color(super::surface::ink(row.tone, &roles, roles.tx)),
-                        );
-                        ui.label(row.reset.as_deref().unwrap_or("Unavailable"));
-                        ui.end_row();
-                    }
-                });
-        }
-    }
-    ui.small("Turn off sign-in reads below to configure the client or reporting fallback.");
 }

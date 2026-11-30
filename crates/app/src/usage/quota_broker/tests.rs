@@ -353,6 +353,7 @@ fn received_quota_is_painted_only_in_the_open_view_and_the_chip_declares_its_rea
         })
     };
     window.usage.open = true;
+    window.usage.dashboard.page = super::super::dashboard::Page::Allowances;
     window.usage.quota.open(&ctx);
     // The first modal pass computes its size before drawing.
     ctx.run_ui(input(), |ui| crate::usage::begin_pass(&mut window, ui))
@@ -362,8 +363,8 @@ fn received_quota_is_painted_only_in_the_open_view_and_the_chip_declares_its_rea
     let before = window.timed_separately;
     let mut visible = ctx.run_ui(input(), |ui| crate::usage::begin_pass(&mut window, ui));
     visible.textures_delta.clear();
-    assert!(has_quota(&visible.shapes, "0.0% used"));
-    assert!(has_quota(&visible.shapes, "account unverified"));
+    assert!(has_quota(&visible.shapes, "0% used"));
+    assert!(has_quota(&visible.shapes, "Account not verified"));
     let paint_cost = window.usage.timing.pending[1].unwrap();
     let chip_cost = window.usage.timing.pending[super::super::report::CHIP].unwrap();
     assert!(paint_cost > Duration::ZERO);
@@ -376,7 +377,7 @@ fn received_quota_is_painted_only_in_the_open_view_and_the_chip_declares_its_rea
     let before = window.timed_separately;
     let mut hidden = ctx.run_ui(input(), |ui| crate::usage::begin_pass(&mut window, ui));
     hidden.textures_delta.clear();
-    assert!(!has_quota(&hidden.shapes, "0.0% used"));
+    assert!(!has_quota(&hidden.shapes, "0% used"));
     assert_eq!(window.usage.timing.pending[1], None);
     let chip_cost = window.usage.timing.pending[super::super::report::CHIP].unwrap();
     assert_eq!(window.timed_separately - before, chip_cost);

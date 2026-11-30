@@ -56,3 +56,37 @@ fn merge_preserves_overflow_from_either_input_and_detects_new_overflow() {
     left.merge(total(&[Estimate::Complete(Price(1))]));
     assert_eq!(left.estimate(), Estimate::Unavailable);
 }
+
+#[test]
+fn merge_preserves_independent_causes_in_both_orders() {
+    for reverse in [false, true] {
+        let mut missing = EstimateTotal::default();
+        missing.add_with_causes(
+            Estimate::Unavailable,
+            EstimateCauses {
+                missing_rate: true,
+                missing_counts: true,
+                arithmetic_overflow: false,
+            },
+        );
+        let mut overflow = total(&[
+            Estimate::Complete(Price(i128::MAX)),
+            Estimate::Complete(Price(1)),
+        ]);
+        if reverse {
+            missing.merge(overflow);
+            overflow = missing;
+        } else {
+            overflow.merge(missing);
+        }
+        assert_eq!(overflow.estimate(), Estimate::Unavailable);
+        assert_eq!(
+            overflow.causes,
+            EstimateCauses {
+                missing_rate: true,
+                missing_counts: true,
+                arithmetic_overflow: true,
+            }
+        );
+    }
+}

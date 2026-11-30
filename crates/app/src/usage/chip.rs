@@ -12,10 +12,9 @@ mod cost;
 mod popover;
 mod preferences;
 pub(super) use preferences::demand;
-mod summary;
+pub(super) mod summary;
 mod surface;
 pub(crate) use popover::show as show_summary;
-pub(super) use summary::paint_selected;
 pub(crate) use surface::{Chip, paint};
 
 #[cfg(all(test, unix))]
