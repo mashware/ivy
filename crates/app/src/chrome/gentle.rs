@@ -122,6 +122,70 @@ mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
+    // The extra user installation candidate is a Linux desktop compatibility choice.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_discovery_includes_user_install_after_existing_candidates() {
+        const EXPECTED: &str = "IVY_GENTLE_DISCOVERY_EXPECTED";
+        const TEST: &str = "chrome::gentle::tests::linux_discovery_includes_user_install_after_existing_candidates";
+        if let Some(expected) = std::env::var_os(EXPECTED) {
+            let result = resolve();
+            if expected.is_empty() {
+                assert!(result.is_err());
+            } else {
+                assert_eq!(result.unwrap(), PathBuf::from(expected));
+            }
+            return;
+        }
+
+        let root = std::env::temp_dir().join(format!(
+            "ivy-gentle-roots-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let home = root.join("home with spaces");
+        let user = home.join(".local/bin/gentle-shell");
+        let bundle = home.join(".gentle-shell/bin/gentle-shell");
+        let path_client = root.join("desktop bin/gentle-shell");
+        let install = |program: &Path| {
+            std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+            std::fs::write(program, "#!/bin/sh\nexit 0\n").unwrap();
+            std::fs::set_permissions(program, std::fs::Permissions::from_mode(0o700)).unwrap();
+        };
+        let check = |home: Option<&Path>, path: &std::ffi::OsStr, expected: Option<&Path>| {
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+            child.args(["--exact", TEST, "--nocapture"]);
+            child.env("PATH", path).env_remove("HOME");
+            if let Some(home) = home {
+                child.env("HOME", home);
+            }
+            child.env(EXPECTED, expected.map(Path::as_os_str).unwrap_or_default());
+            let output = child.output().unwrap();
+            assert!(
+                output.status.success(),
+                "{}\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+        };
+        let untrusted = std::env::join_paths(["", ".", "relative"]).unwrap();
+        install(&user);
+        check(Some(&home), &untrusted, Some(&user));
+        install(&bundle);
+        check(Some(&home), &untrusted, Some(&bundle));
+        install(&path_client);
+        let desktop = std::env::join_paths([path_client.parent().unwrap()]).unwrap();
+        check(Some(&home), &desktop, Some(&path_client));
+        std::fs::set_permissions(&path_client, std::fs::Permissions::from_mode(0o600)).unwrap();
+        check(Some(&home), &desktop, Some(&bundle));
+        std::fs::remove_file(&bundle).unwrap();
+        check(Some(&home), &desktop, Some(&user));
+        check(Some(Path::new("relative-home")), &untrusted, None);
+        check(None, &untrusted, None);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn missing_client_produces_a_visible_failure() {
         let ctx = egui::Context::default();
