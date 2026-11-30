@@ -7631,8 +7631,15 @@ mod tests {
             painted(&mut window, &ctx, vec![]);
             let focused = window.active().focus;
             // The drawer holds the keys on Changes, so the agent's image is marked and not shown.
-            crate::viewer::open_diff_for_pane(&mut window, focused);
-            window.viewer.keyboard = true;
+            // Keep unrelated Git completion wakes out of the image-close repaint witness.
+            crate::viewer::select_state(&mut window, false);
+            crate::sidebar::select(&mut window, Tool::Git);
+            window.viewer.origin = Some(Source {
+                pane: focused,
+                ..source()
+            });
+            window.viewer.open_diff();
+            window.viewer.editing_path = false;
             let (answer, _) = agent_pass(&mut window, &ctx, vec![], focused, &path);
             assert_eq!(answer, Ok(crate::viewer::origin::MARKED_FOR_THE_PERSON));
             slot_mut(&mut window).unseen = marked;
