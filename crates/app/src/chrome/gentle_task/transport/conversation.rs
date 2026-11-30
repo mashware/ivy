@@ -189,6 +189,14 @@ impl ConversationStore {
         self.append(message, role, text);
     }
 
+    fn block_content(block: &Value) -> String {
+        if block["type"] == "text" {
+            block["text"].as_str().unwrap_or("").to_owned()
+        } else {
+            format!("[{} content]", block["type"].as_str().unwrap_or("non-text"))
+        }
+    }
+
     fn content(message: &Value) -> String {
         if let Some(text) = message["content"].as_str() {
             return text.to_owned();
@@ -197,13 +205,7 @@ impl ConversationStore {
             .as_array()
             .into_iter()
             .flatten()
-            .map(|block| {
-                if block["type"] == "text" {
-                    block["text"].as_str().unwrap_or("").to_owned()
-                } else {
-                    format!("[{} content]", block["type"].as_str().unwrap_or("non-text"))
-                }
-            })
+            .map(Self::block_content)
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -237,7 +239,18 @@ impl ConversationStore {
                         self.message += 1;
                         self.assistant = Some(self.message);
                         self.blocks.clear();
-                        self.append(self.message, "assistant", &Self::content(&v["message"]));
+                        if let Some(blocks) = v["message"]["content"].as_array() {
+                            for (index, block) in blocks.iter().enumerate() {
+                                self.append_block(
+                                    self.message,
+                                    "assistant",
+                                    &Self::block_content(block),
+                                    index,
+                                );
+                            }
+                        } else {
+                            self.append(self.message, "assistant", &Self::content(&v["message"]));
+                        }
                     } else {
                         let id = self.assistant.take().unwrap_or_else(|| {
                             self.message += 1;
@@ -563,5 +576,37 @@ mod tests {
         display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"text_end","contentIndex":0,"content":"First αβ🙂 answer for A"}}));
         assert!(!display.poll(&mut cache, &mut FRAME_BYTES.clone()));
         assert_eq!(text(&cache), "First αβ🙂 answer for A");
+    }
+
+    #[test]
+    fn text_end_preserves_initial_snapshot_blocks_in_either_completion_order() {
+        for indices in [[0, 2], [2, 0]] {
+            let display = display();
+            display.user("history");
+            display.observe(&json!({"type":"message_start","message":{"role":"assistant","content":[{"type":"text","text":"partial a"},{"type":"thinking"},{"type":"text","text":"partial b"},{"type":"image"}]}}));
+            let mut cache = drain(&display);
+            let mut completed = [false; 2];
+            for index in indices {
+                completed[index / 2] = true;
+                let final_text = if index == 0 { "final a" } else { "final b" };
+                display.observe(&json!({"type":"message_update","assistantMessageEvent":{"type":"text_end","contentIndex":index,"content":final_text}}));
+                assert!(!display.poll(&mut cache, &mut FRAME_BYTES.clone()));
+                assert_eq!(cache.rows.front().unwrap().role, "user");
+                assert_eq!(
+                    cache
+                        .rows
+                        .iter()
+                        .filter(|row| row.role == "assistant")
+                        .map(|row| (row.content_index, row.text.as_ref()))
+                        .collect::<Vec<_>>(),
+                    vec![
+                        (0, if completed[0] { "final a" } else { "partial a" }),
+                        (1, "[thinking content]"),
+                        (2, if completed[1] { "final b" } else { "partial b" }),
+                        (3, "[image content]"),
+                    ]
+                );
+            }
+        }
     }
 }
