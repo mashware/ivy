@@ -1,6 +1,19 @@
-# Ivy 0.1.0-alpha.22
+# Ivy 0.1.0-alpha.23
 
 ## New in this alpha
+
+- On Linux, enable Gentle in Preferences to start a task or console session in your selected project. Read streamed conversations beside your consoles, send follow-ups, stop an assignment while retaining its conversation, and see the client's reported helpers and tasks.
+- Review Gentle work across projects without losing your current review. Questions and reviewed comments return to their owning session. Completed reply blocks replace partial text as soon as the client finishes them.
+- Linux launch finds a supported Gentle user installation in `~/.local/bin` even when the desktop PATH omits it. The installed client keeps control of authentication and still needs its own runtime.
+- Compare AI usage across six dashboard views, with calendar, provider and model breakdowns. History collection is opt-in; Codex history has its own permission. Queries remain available near the million-event ceiling.
+- Show subscription allowance windows and estimated API-list-rate costs in the title bar. Read allowances through explicitly enabled client sign-ins, retain unknown values, and distinguish estimates from subscription charges.
+- Choose which AI usage items appear in the bar and whether percentages show used or remaining. Saved display preferences do not grant access to account data.
+- Navigate neighboring consoles and the Board with separately configurable directional shortcuts.
+- File preview selections survive scrolling, annotated screenshots ask before joining an existing draft, and the Claude title icon and activity spinner stay aligned.
+
+Gentle acceptance in this alpha targets Linux; integration on macOS and Windows remains undecided. Gentle desktop evidence uses isolated local models and does not establish a fresh provider sign-in. Native Mac/Windows product checks remain limited to the evidence documented for each feature. Downloads remain unsigned and experimental.
+
+## Previously in 0.1.0-alpha.22
 
 - Select text beyond the visible part of a code document: holding the pointer above or below the view scrolls it without losing the selection's starting point. Scrollbars remain visible, and the Open menu has clearer spacing and a visible Wrap lines checkbox.
 - The Board gives project sections more room, keeps controls aligned and reveals tasks on demand.
@@ -184,12 +197,12 @@ Desktop appearance, operating-system clipboard copying and the reported code-too
 
 ## Choose a download
 
-- Ubuntu 24.04 / 26.04 x86_64: `ivy_0.1.0-alpha.22_amd64.deb`.
-- Arch Linux x86_64: `ivy-terminal-0.1.0alpha22-1-x86_64.pkg.tar.zst`.
-- macOS 15+ Apple Silicon: `Ivy-0.1.0-alpha.22-macos-arm64.dmg`.
-- macOS 15+ Intel: `Ivy-0.1.0-alpha.22-macos-x86_64.dmg`.
-- Windows 11 x64: `Ivy-0.1.0-alpha.22-windows-x86_64-setup.exe`.
+- Ubuntu 24.04 / 26.04 x86_64: `ivy_0.1.0-alpha.23_amd64.deb`.
+- Arch Linux x86_64: `ivy-terminal-0.1.0alpha23-1-x86_64.pkg.tar.zst`.
+- macOS 15+ Apple Silicon: `Ivy-0.1.0-alpha.23-macos-arm64.dmg`.
+- macOS 15+ Intel: `Ivy-0.1.0-alpha.23-macos-x86_64.dmg`.
+- Windows 11 x64: `Ivy-0.1.0-alpha.23-windows-x86_64-setup.exe`.
 
 Download `release-manifest.json` and `SHA256SUMS` with the chosen package and verify its SHA-256
-before installing. See the [installation instructions](https://github.com/mashware/ivy/blob/v0.1.0-alpha.22/docs/10-installation.md)
+before installing. See the [installation instructions](https://github.com/mashware/ivy/blob/v0.1.0-alpha.23/docs/10-installation.md)
 for verification, installation, upgrade and removal commands. No Rust toolchain is needed.
