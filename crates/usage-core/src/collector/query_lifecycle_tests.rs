@@ -96,8 +96,25 @@ fn other_process_clear_waits_for_reader_and_fences_old_history() {
     drop(service);
 
     let control = Control::new(cache.clone());
+    // Wait for the previous writer before inspecting its SQLite files.
+    let deadline = Instant::now() + Duration::from_secs(15);
+    let owner = loop {
+        match control.owner() {
+            Ok(owner) => break owner,
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                assert!(Instant::now() < deadline, "previous collector did not stop");
+                thread::sleep(Duration::from_millis(10));
+            }
+            Err(error) => panic!("previous collector owner: {error:?}"),
+        }
+    };
     let reader = control.reader(false).unwrap();
-    let database = control.database(false).unwrap();
+    crate::confined::private_directory(&cache.join("ledger"), false)
+        .expect("closed collector leaves a private ledger directory");
+    let database = control
+        .database(false)
+        .expect("closed collector leaves admitted database files");
+    drop(owner);
     let mut child = ChildGuard(
         Command::new(std::env::current_exe().unwrap())
             .args([
