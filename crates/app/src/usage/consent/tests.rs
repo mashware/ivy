@@ -138,3 +138,42 @@ fn hidden_provider_demand_pauses_new_reads_but_explicit_demand_resumes() {
     view.oauth.codex.wait_for_reply();
     assert_eq!(count.load(Ordering::Relaxed), 1);
 }
+
+#[test]
+fn compact_application_frames_keep_configured_source_cadence() {
+    use crate::tests::{area_of, one_frame_in, window_of_tabs};
+    use std::time::{Duration, Instant};
+    for width in [1200.0, 400.0] {
+        let mut window = window_of_tabs([["sleep 30", "sleep 30"]]);
+        window.chrome.enable();
+        window.headers = window.headers.integrated(true);
+        let ctx = egui::Context::default();
+        crate::fonts::install_bundled(&ctx);
+        let count = stub(&mut window.usage);
+        let area = area_of(width);
+        one_frame_in(&mut window, &ctx, area, vec![]);
+        configure(
+            &mut window.usage,
+            Usage {
+                codex_sign_in: true,
+                ..Default::default()
+            },
+        );
+        one_frame_in(&mut window, &ctx, area, vec![]);
+        window.usage.oauth.codex.wait_for_reply();
+        assert_eq!(count.load(Ordering::Relaxed), 1, "width {width}");
+        assert_eq!(crate::chrome::strip(&window, area).compact(), width < 600.0);
+        window
+            .usage
+            .oauth
+            .codex
+            .set_finished_for_test(Instant::now() - Duration::from_secs(600));
+        one_frame_in(&mut window, &ctx, area, vec![]);
+        window.usage.oauth.codex.wait_for_reply();
+        assert_eq!(
+            count.load(Ordering::Relaxed),
+            2,
+            "next read at width {width}"
+        );
+    }
+}

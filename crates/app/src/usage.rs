@@ -644,6 +644,9 @@ fn show(
 }
 
 #[cfg(test)]
+pub(crate) use consent::{revoke_sign_in, source_admission, source_fixture};
+
+#[cfg(test)]
 mod tests {
     use super::{paint::token_label, *};
     use usage_core::Totals;
@@ -763,6 +766,3 @@ mod tests {
         );
     }
 }
-
-#[cfg(test)]
-pub(crate) use consent::{revoke_sign_in, source_admission, source_fixture};
