@@ -27,6 +27,22 @@ def main():
     parser.add_argument('--target-dir', type=Path, help='optional existing/shared Cargo build directory')
     parser.add_argument('--sample', help='one diagnostic case, e.g. cold:day:365:1; not a complete acceptance matrix')
     args = parser.parse_args()
+    if args.sample and args.seed:
+        parser.error('--sample and --seed cannot be combined')
+    if args.sample:
+        parts = args.sample.split(':')
+        try:
+            if len(parts) != 4:
+                raise ValueError('expected cache:operation:days:repeat')
+            expected = {(parts[0], parts[1], int(parts[2]), int(parts[3]))}
+        except ValueError as error:
+            parser.error(str(error))
+    else:
+        expected = {(cache, operation, days, repeat)
+                    for cache in ('cold', 'warm')
+                    for operation, days in (('day', 7), ('day', 30), ('day', 90), ('day', 365),
+                                            ('hour', 365), ('titlebar', 30), ('combined', 365))
+                    for repeat in (1, 2, 3)}
     if not args.fixture.is_absolute():
         parser.error('--fixture must be absolute')
     if not args.seed and platform.system() != 'Linux':
@@ -49,8 +65,6 @@ def main():
     environment['IVY_USAGE_QUERY_FIXTURE'] = str(args.fixture)
     environment.pop('IVY_USAGE_QUERY_SAMPLE', None)
     if args.sample:
-        if args.seed:
-            parser.error('--sample and --seed cannot be combined')
         environment['IVY_USAGE_QUERY_SAMPLE'] = args.sample
     fingerprint = hashlib.sha256()
     for relative in ['ledger.rs', 'collector/summary.rs', 'pricing.rs']:
@@ -71,6 +85,7 @@ def main():
                                    env=environment, stdout=subprocess.PIPE, text=True)
         assert process.stdout is not None
         samples = 0
+        cases = set()
         for line in process.stdout:
             if line.startswith('USAGE_QUERY_'):
                 tag, body = line.split(' ', 1)
@@ -78,17 +93,20 @@ def main():
                 record({'type': tag.removeprefix('USAGE_QUERY_').lower(), **item})
                 if tag == 'USAGE_QUERY_SAMPLE':
                     samples += 1
+                    cases.add((item.get('cache'), item.get('operation'),
+                               item.get('days'), item.get('repeat')))
                     print(f"{item['cache']} {item['operation']} {item['days']}d #{item['repeat']}: "
                           f"{item['elapsed_ms']:.2f}ms, {item['peak_rss_kib']}KiB", flush=True)
             else:
                 print(line, end='', file=sys.stderr)
         result = process.wait()
-        record({'type': 'verdict', 'passed': result == 0, 'samples': samples, 'exit_code': result})
-        if result:
-            raise SystemExit(result)
-        expected_samples = 1 if args.sample else 42
-        if not args.seed and samples != expected_samples:
-            raise RuntimeError(f'incomplete matrix: {samples}/{expected_samples} samples')
+        complete = args.seed or (samples == len(expected) and cases == expected)
+        record({'type': 'verdict', 'passed': result == 0 and complete, 'samples': samples,
+                'complete': complete, 'exit_code': result})
+        if not complete:
+            print(f'incomplete or mismatched matrix: {samples}/{len(expected)} samples', file=sys.stderr)
+        if result or not complete:
+            raise SystemExit(result or 1)
     finally:
         if evidence:
             evidence.close()
