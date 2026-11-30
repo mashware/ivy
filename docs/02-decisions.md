@@ -12617,8 +12617,15 @@ failed trials stay with the evidence; increasing the budget does not replace the
 correction or its independent time and memory guards.
 The complete twenty-second trial also failed two cold seven-day samples: one exhausted the
 deadline and another took 15.62 seconds. Other cold calculations took 2.55–3.72 seconds and
-warm yearly calculations 0.43–0.47 seconds. The cold performance criterion remains open;
+warm yearly calculations 0.43–0.47 seconds. That local trial did not establish cold acceptance;
 observed background writes and file-page waits do not establish the historical failures' cause.
+An independent Ubuntu CI runner then completed all forty-two prescribed cases on a synthetic store
+of one million canonical events and two million observations: at most 4.389 seconds and 15.8 MiB
+peak process RSS. Yearly Day calculation took 4.040–4.070 seconds with cold OS pages and
+0.869–0.878 seconds warm. All token totals and cache residency checks passed; source and executable
+identities were verified. This establishes the calibrated Linux fixture's acceptance, not a bound
+on arbitrary storage contention or every staged-version/undated-row distribution. The earlier
+failed and invalid trials remain part of the evidence (CI run `46445010744`, PR #311).
 The ceiling measurement records actual timing, memory and cache conditions; a cold OS cache
 does not claim a cold storage device, and Linux results are not native macOS or Windows evidence.
 

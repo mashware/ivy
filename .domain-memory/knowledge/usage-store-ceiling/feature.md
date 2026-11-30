@@ -75,6 +75,13 @@ deadline bound those reads. Comparison and title-bar reads may run sequentially 
 nominally holding the lifecycle guard for forty seconds; IO and unread replies can extend that.
 Retain Clear and cancellation witnesses and every failed or invalid trial.
 
+An independent Ubuntu runner subsequently passed all 42 prescribed cases (CI run 46445010744,
+PR #311): maximum 4.389 s and 16,160 KiB peak RSS. Yearly Day completed in 4.040–4.070 s with
+cold OS pages and 0.869–0.878 s warm. All totals, cache residency, compiled input and executable
+identities were verified. This closes acceptance for the calibrated Linux fixture; it does not
+establish every physical-version/NULL distribution, native platform timing or immunity to
+arbitrary storage contention. The earlier failed and invalid trials remain valid evidence.
+
 ## Where it lives
 
 crates/usage-core/src/ledger.rs (MAX_PAGES, MAX_EVENTS, QUERY_TIME); crates/usage-core/src/ledger_tests.rs; crates/usage-core/examples/measure_usage.rs; collector/summary.rs (full callbacks); scripts/measure-usage-queries.py (normalized synthetic guard and evidence).
