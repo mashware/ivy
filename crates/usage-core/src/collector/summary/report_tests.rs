@@ -12,7 +12,7 @@ impl Fixture {
         let path =
             std::env::temp_dir().join(format!("ivy-282-report-{:016x}", u64::from_le_bytes(nonce)));
         std::fs::create_dir(&path).unwrap();
-        Self(path)
+        Self(path.canonicalize().unwrap())
     }
 }
 impl Drop for Fixture {
