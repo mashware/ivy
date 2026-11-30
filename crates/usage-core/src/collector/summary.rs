@@ -14,6 +14,25 @@ struct Accumulator {
 }
 
 impl Accumulator {
+    fn merge(&mut self, other: Self) {
+        let left = &mut self.totals;
+        let right = other.totals;
+        left.uncached_input += right.uncached_input;
+        left.cache_read += right.cache_read;
+        left.cache_write += right.cache_write;
+        left.output += right.output;
+        left.reasoning_output += right.reasoning_output;
+        left.tokens += right.tokens;
+        left.reasoning_output_known |= right.reasoning_output_known;
+        left.tokens_known |= right.tokens_known;
+        left.uncached_input_known |= right.uncached_input_known;
+        left.cache_read_known |= right.cache_read_known;
+        left.cache_write_known |= right.cache_write_known;
+        left.output_known |= right.output_known;
+        left.partial |= right.partial;
+        self.estimates.merge(other.estimates);
+    }
+
     fn add(&mut self, item: &Contribution, catalog: &Catalog) {
         let counts = &item.counts;
         self.totals.partial |= !counts.is_complete() || item.resolution == Resolution::Conflicted;
@@ -55,53 +74,55 @@ impl Accumulator {
 
 #[derive(Default)]
 struct Models {
-    current: Option<(Option<String>, Accumulator)>,
     provider: Provider,
-    visible: Vec<Model>,
+    visible: BTreeMap<Option<String>, Accumulator>,
     remainder: Accumulator,
     has_remainder: bool,
 }
 
 impl Models {
     fn add(&mut self, item: Contribution, catalog: &Catalog) {
-        if self
-            .current
-            .as_ref()
-            .is_some_and(|(label, _)| *label != item.model)
-        {
-            self.flush();
+        if let Some(total) = self.visible.get_mut(&item.model) {
+            total.add(&item, catalog);
+            return;
         }
-        if self.visible.len() >= 50 {
+        if self.visible.len() == 50 {
             self.has_remainder = true;
-            self.remainder.add(&item, catalog);
-        } else {
-            self.current
-                .get_or_insert_with(|| (item.model.clone(), Accumulator::default()))
-                .1
-                .add(&item, catalog);
+            if self
+                .visible
+                .last_key_value()
+                .is_some_and(|(last, _)| item.model > *last)
+            {
+                self.remainder.add(&item, catalog);
+                return;
+            }
+            if let Some((_, total)) = self.visible.pop_last() {
+                self.remainder.merge(total);
+            }
         }
+        let mut total = Accumulator::default();
+        total.add(&item, catalog);
+        self.visible.insert(item.model, total);
     }
 
-    fn flush(&mut self) {
-        if let Some((label, totals)) = self.current.take() {
-            self.visible.push(Model {
+    fn finish(self) -> Vec<Model> {
+        let mut visible: Vec<_> = self
+            .visible
+            .into_iter()
+            .map(|(label, total)| Model {
                 provider: self.provider,
                 label: label.unwrap_or_else(|| "Unknown model".into()),
-                totals: totals.finish(),
-            });
-        }
-    }
-
-    fn finish(mut self) -> Vec<Model> {
-        self.flush();
+                totals: total.finish(),
+            })
+            .collect();
         if self.has_remainder {
-            self.visible.push(Model {
+            visible.push(Model {
                 provider: self.provider,
                 label: "Other models".into(),
                 totals: self.remainder.finish(),
             });
         }
-        self.visible
+        visible
     }
 }
 
@@ -130,60 +151,45 @@ pub(super) fn read(
         |item: &Contribution| request.provider.is_none_or(|p| p == item.provider);
     let mut overall = Accumulator::default();
     let mut has_events = false;
-    let coverage = ledger.visit(
-        range.start_ms,
-        range.end_ms,
-        cancel,
-        |item| {
-            if !matches_provider(&item)
-                || request
-                    .model
-                    .as_ref()
-                    .is_some_and(|m| item.model.as_deref().unwrap_or("Unknown model") != m)
-            {
-                return Ok(());
+    let coverage = ledger.visit(range.start_ms, range.end_ms, cancel, |item| {
+        if !matches_provider(&item)
+            || request
+                .model
+                .as_ref()
+                .is_some_and(|m| item.model.as_deref().unwrap_or("Unknown model") != m)
+        {
+            return Ok(());
+        }
+        has_events = true;
+        if let Some(at) = DateTime::<Utc>::from_timestamp_millis(item.at_ms) {
+            let local = at.with_timezone(&Local).fixed_offset();
+            if request.granularity == Granularity::Day {
+                days.entry(bucket_key(local, Granularity::Day).0)
+                    .or_default()
+                    .add(&item, catalog);
+            } else {
+                let key = bucket_key(local, request.granularity);
+                buckets
+                    .entry(key)
+                    .or_insert_with(|| {
+                        let label = match request.granularity {
+                            Granularity::Hour => local.format("%Y-%m-%d %H:00 %:z").to_string(),
+                            Granularity::Month => local.format("%Y-%m").to_string(),
+                            Granularity::Day => unreachable!("days use the calendar trend"),
+                        };
+                        (label, Accumulator::default())
+                    })
+                    .1
+                    .add(&item, catalog);
             }
-            has_events = true;
-            if let Some(at) = DateTime::<Utc>::from_timestamp_millis(item.at_ms) {
-                let local = at.with_timezone(&Local).fixed_offset();
-                if request.granularity == Granularity::Day {
-                    days.entry(bucket_key(local, Granularity::Day).0)
-                        .or_default()
-                        .add(&item, catalog);
-                } else {
-                    let key = bucket_key(local, request.granularity);
-                    buckets
-                        .entry(key)
-                        .or_insert_with(|| {
-                            let label = match request.granularity {
-                                Granularity::Hour => local.format("%Y-%m-%d %H:00 %:z").to_string(),
-                                Granularity::Month => local.format("%Y-%m").to_string(),
-                                Granularity::Day => unreachable!("days use the calendar trend"),
-                            };
-                            (label, Accumulator::default())
-                        })
-                        .1
-                        .add(&item, catalog);
-                }
-            }
-            overall.add(&item, catalog);
-            Ok(())
-        },
-        |item| {
-            if matches_provider(&item)
-                && request
-                    .model
-                    .as_ref()
-                    .is_none_or(|model| item.model.as_deref().unwrap_or("Unknown model") == model)
-            {
-                match item.provider {
-                    Provider::Claude => claude_models.add(item, catalog),
-                    Provider::Codex => codex_models.add(item, catalog),
-                }
-            }
-            Ok(())
-        },
-    )?;
+        }
+        overall.add(&item, catalog);
+        match item.provider {
+            Provider::Claude => claude_models.add(item, catalog),
+            Provider::Codex => codex_models.add(item, catalog),
+        }
+        Ok(())
+    })?;
     let totals = overall.finish();
     let (source_flags, undated) =
         request
@@ -245,7 +251,7 @@ pub(super) fn read_totals(
     let mut today = Accumulator::default();
     let mut last_30_days = Accumulator::default();
     let mut has_events = false;
-    let coverage = ledger.visit_optional_models(
+    let coverage = ledger.visit(
         range.last_30_days.start_ms,
         range.last_30_days.end_ms,
         cancel,
@@ -257,7 +263,6 @@ pub(super) fn read_totals(
             last_30_days.add(&item, catalog);
             Ok(())
         },
-        None::<fn(Contribution) -> crate::ledger::Result<()>>,
     )?;
     let today = today.finish();
     let last_30_days = last_30_days.finish();
@@ -300,6 +305,10 @@ fn bucket_key(
         Granularity::Month => (date.with_day(1).expect("valid month"), 0, 0),
     }
 }
+
+#[cfg(test)]
+#[path = "summary_model_tests.rs"]
+mod model_tests;
 
 #[cfg(test)]
 mod tests {
