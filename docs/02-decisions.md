@@ -12718,6 +12718,20 @@ Direct account access is unnecessary for local history.
 
 **Discarded.** Automatic executable discovery at startup would turn an installed command into an implicit preference. An always-visible empty task section would reserve workspace space before a producer had anything to publish. Making Ivy's own authentication a prerequisite would break D4.
 
+**Linux discovery amendment (30 November 2026).** At explicit launch, check an absolute
+`HOME/.local/bin` after the existing absolute desktop `PATH` entries and official bundle.
+A supported Gentle Shell 5.1.0 npm user installation ran in Ivy's interactive shell while
+both native launch actions rejected it: shell startup added that directory after Ivy had
+inherited its desktop environment. Preserve the existing candidate priority, executable
+checks, selected project and client-owned authentication. Discovery still requires enablement
+and an explicit launch; it does not run at startup. The npm launcher still requires Node in
+its inherited environment. macOS and Windows keep their existing lookup behavior.
+
+Discarded executing shell startup files to learn paths, rewriting the child environment,
+and searching arbitrary custom prefixes: those expand execution and installation policy
+beyond the reproduced directory omission. A successful version check is not proof of native
+RPC readiness; acceptance also exercises a real client task with isolated configuration.
+
 ## D132 — Keyboard focus follows visible neighbors and Board owns its directions
 
 Directional shortcuts move focus within the active tab. At a split with several neighbors,

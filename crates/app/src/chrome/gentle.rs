@@ -10,7 +10,18 @@ pub(super) fn resolve() -> term_core::Result<PathBuf> {
         .map(PathBuf::from)
         .into_iter()
         .filter(|home| home.is_absolute())
-        .map(|home| home.join(".gentle-shell/bin"))
+        .flat_map(|home| {
+            let bundle = home.join(".gentle-shell/bin");
+            // D131: the Linux desktop can omit a supported user npm installation.
+            #[cfg(target_os = "linux")]
+            {
+                vec![bundle, home.join(".local/bin")]
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                vec![bundle]
+            }
+        })
         .collect::<Vec<_>>();
     #[cfg(windows)]
     let roots = [
