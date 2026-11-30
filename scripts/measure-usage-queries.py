@@ -6,6 +6,7 @@ Seed only an exclusively owned NEW directory with --seed. Retain it for later co
   python3 /path/to/ivy/scripts/measure-usage-queries.py --fixture /owned/new-cache --output /owned/results.jsonl
 Measurements require Linux persistent storage; tmpfs does not establish storage IO cost.
 The fixture contains invented normalized events, not imported user history. Nothing is deleted.
+Benchmark builds use a checkout/content-specific directory beneath the selected target directory.
 """
 import argparse
 import datetime
@@ -19,12 +20,23 @@ import sys
 import time
 
 
+def build_identity(root):
+    digest = hashlib.sha256(str(root).encode() + b'\0')
+    paths = [root / name for name in ('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml')]
+    crate = root / 'crates/usage-core'
+    paths += [crate / 'Cargo.toml', *sorted(crate.rglob('*.rs'))]
+    for path in paths:
+        digest.update(str(path.relative_to(root)).encode() + b'\0')
+        digest.update(path.read_bytes() + b'\0')
+    return digest.hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fixture', type=Path, required=True)
     parser.add_argument('--seed', action='store_true', help='create and populate a new synthetic fixture')
     parser.add_argument('--output', type=Path, help='new JSONL evidence file; refuses overwrite')
-    parser.add_argument('--target-dir', type=Path, help='optional existing/shared Cargo build directory')
+    parser.add_argument('--target-dir', type=Path, help='parent for isolated benchmark builds; existing artifacts are preserved')
     parser.add_argument('--sample', help='one diagnostic case, e.g. cold:day:365:1; not a complete acceptance matrix')
     args = parser.parse_args()
     if args.sample and args.seed:
@@ -48,10 +60,10 @@ def main():
     if not args.seed and platform.system() != 'Linux':
         parser.error('OS-cache/RSS measurement is Linux-only; native platform evidence is separate')
     root = Path(__file__).resolve().parent.parent
+    identity = build_identity(root)
+    target = (args.target_dir or root / 'target').resolve() / 'usage-query-guard' / identity
     command = ['cargo', 'test', '--manifest-path', str(root / 'Cargo.toml'), '-p', 'usage-core',
-               '--release', '--offline', '--no-run', '--message-format=json']
-    if args.target_dir:
-        command += ['--target-dir', str(args.target_dir.resolve())]
+               '--release', '--offline', '--no-run', '--message-format=json', '--target-dir', str(target)]
     build = subprocess.run(command, stdout=subprocess.PIPE, text=True, check=True)
     binaries = []
     for line in build.stdout.splitlines():
@@ -78,6 +90,8 @@ def main():
         record({'type': 'environment', 'utc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
                 'platform': platform.platform(), 'timezone': time.tzname,
                 'fixture': str(args.fixture), 'source_sha256': fingerprint.hexdigest(),
+                'build_input_sha256': identity, 'build_directory': str(target),
+                'executable_sha256': hashlib.sha256(Path(binaries[0]).read_bytes()).hexdigest(),
                 'cache_definition': 'fresh process/private pager per sample; mincore-verified owned-file OS-cold or fully OS-warm; device caches not reset',
                 'headroom_limit_ms': 15000, 'peak_rss_limit_kib': 65536,
                 'diagnostic_case': args.sample, 'acceptance_matrix': not args.seed and args.sample is None})

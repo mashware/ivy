@@ -3,8 +3,10 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
+import shutil
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -18,13 +20,14 @@ class EvidenceVerdictTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('usage_query_launcher', SCRIPT)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        artifact = json.dumps({'executable': '/unused/test-runner',
-                               'target': {'name': 'usage_core'}})
         lines = ['USAGE_QUERY_SAMPLE ' + json.dumps({**dict(zip(
             ('cache', 'operation', 'days', 'repeat'), case)),
             'elapsed_ms': 1, 'peak_rss_kib': 1024}) + '\n' for case in cases]
         child = SimpleNamespace(stdout=io.StringIO(''.join(lines)), wait=lambda: 0)
         with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / 'unused-test-runner'
+            binary.write_bytes(b'fixture executable identity')
+            artifact = json.dumps({'executable': str(binary), 'target': {'name': 'usage_core'}})
             output = Path(directory) / 'evidence.jsonl'
             arguments = [str(SCRIPT), '--fixture', str(Path(directory) / 'synthetic'),
                          '--output', str(output)]
@@ -42,6 +45,29 @@ class EvidenceVerdictTests(unittest.TestCase):
                     failed = True
             records = [json.loads(line) for line in output.read_text().splitlines()]
         return failed, records[-1]
+
+    def test_build_identity_changes_with_source_even_when_mtime_is_preserved(self):
+        spec = importlib.util.spec_from_file_location('usage_query_launcher', SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'baseline'
+            crate = root / 'crates/usage-core'
+            crate.mkdir(parents=True)
+            for name in ('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml'):
+                (root / name).write_text('fixture')
+            (crate / 'Cargo.toml').write_text('fixture')
+            source = crate / 'lib.rs'
+            source.write_text('pub const VALUE: u8 = 1;')
+            original = module.build_identity(root)
+            stamp = source.stat()
+            source.write_text('pub const VALUE: u8 = 2;')
+            os.utime(source, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+            changed = module.build_identity(root)
+            self.assertNotEqual(original, changed)
+            other = Path(directory) / 'corrected'
+            shutil.copytree(root, other)
+            self.assertNotEqual(changed, module.build_identity(other))
 
     @staticmethod
     def matrix():
