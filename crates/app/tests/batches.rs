@@ -1575,6 +1575,10 @@ fn dashboard_guards_require_each_painted_effect_and_capture() {
             !accepts(&valid.replace(&format!("{field}=1"), &format!("renamed_{field}:1"))),
             "missing {field}"
         );
+        assert!(
+            !accepts(&valid.replace(&format!("{field}=1"), &format!("renamed_{field}=1"))),
+            "prefixed {field}"
+        );
     }
     assert!(!accepts(&valid.replace("chart_rects=300", "chart_rects=0")));
     assert!(!accepts(

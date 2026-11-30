@@ -296,8 +296,13 @@ check_usage_report() {
     fi
     if [ "${USAGE:-}" = dashboard ]; then
         [ "$mode" = dashboard ] && [ "$paint" -gt 0 ] || invalidate "dashboard painter did not work"
+        painted=$(sed -n 's/^usage dashboard painted: //p' "$REPORT")
         for field in overview_tokens overview_cost models daily hourly allowances sources chart_rects scrolled; do
-            value=$(sed -n "s/^usage dashboard painted: .*${field}=\([0-9]*\).*/\1/p" "$REPORT")
+            value=", $painted"
+            case "$value" in
+                *", $field="*) value=${value##*", $field="}; value=${value%%,*} ;;
+                *) value= ;;
+            esac
             case "$value" in ""|*[!0-9]*) invalidate "dashboard lacks painted $field capture" ;; esac
             [ "$value" -gt 0 ] || invalidate "dashboard did not paint $field"
         done
@@ -592,7 +597,7 @@ if [ "${MEASURE_AS_CONSOLE:-}" != "1" ] && [ "${1:-}" = compare ]; then
             -e 's/^settings chrome: */settings chrome /p' \
             -e 's/^settings UI: */settings /p' \
             -e 's/^settings mode: */settings mode /p' \
-            -e 's/^usage measurement: dashboard, tokens=.*/usage measurement: dashboard/' \
+            -e 's/^usage measurement: dashboard, tokens=.*/usage measurement dashboard/p' \
             -e 's/^usage measurement: */usage measurement /p' \
             -e 's/^usage dashboard fixture: */usage dashboard fixture /p' \
             -e 's/^board mode: */board mode /p' \

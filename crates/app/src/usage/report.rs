@@ -88,6 +88,17 @@ impl Timing {
 }
 
 impl View {
+    #[cfg(all(test, unix))]
+    pub(crate) fn reference_dashboard_report() -> String {
+        let view = Self {
+            measured: Some(Measurement::Dashboard),
+            ..Self::default()
+        };
+        let mut report = Vec::new();
+        view.publish(&mut report).expect("memory report");
+        String::from_utf8(report).expect("the report is text")
+    }
+
     pub(crate) fn close_frame(&mut self) {
         let timing = &mut self.timing;
         for (index, pending) in timing.pending.iter_mut().enumerate() {

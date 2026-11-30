@@ -2083,6 +2083,10 @@ mod tests {
 
         vec![
             (
+                "explicit usage dashboard measurement",
+                crate::usage::View::reference_dashboard_report(),
+            ),
+            (
                 "explicit project identity probe",
                 crate::project_view::State::reference_report(),
             ),
