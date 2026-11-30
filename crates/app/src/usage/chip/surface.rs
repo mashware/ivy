@@ -92,8 +92,8 @@ impl Chip {
         self.tab = None;
     }
 
-    /// Rebuilds the items from this frame's readings, and the slot only when the enabled set or
-    /// the scale changed: the slot follows what the chip may say, never what it says now.
+    /// Reserve the slot against bounded templates (D134/D137), including display preferences.
+    /// Live percentages must not move neighboring tabs.
     pub(super) fn update(&mut self, ctx: &egui::Context, claude: Source, codex: Source, now: i64) {
         self.items = preferences::selected(
             &claude,

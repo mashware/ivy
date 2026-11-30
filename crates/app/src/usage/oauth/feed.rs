@@ -301,8 +301,7 @@ impl Default for Feeds {
 }
 
 impl Feeds {
-    /// Takes finished reads and starts the due ones. Every enabled provider is on the chip until
-    /// its items can be chosen (#283, PR 3), so being enabled is being shown.
+    /// Keep provider-only fixtures independent of title-bar presentation choices.
     #[cfg(test)]
     pub(in super::super) fn begin_pass(&mut self, ctx: &egui::Context, now: Instant) {
         self.begin_pass_shown(ctx, now, [true, true]);

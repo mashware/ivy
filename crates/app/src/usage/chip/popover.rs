@@ -1,8 +1,9 @@
-//! The summary that opens under the chip: with two agents on the chip, a tab each with a small bar
-//! of the window the chip shows first for it; a header with when it was read; each window with
-//! its use, reset and pace; and a way into AI usage. It floats like a menu but is not modal, by decision (#283): it takes no keys, claims
-//! the pointer over its own rectangle only and does not dim the consoles, since only modal
-//! surfaces may. `summary_tests.rs` holds it to that.
+//! D134 chose a non-modal summary so a glance at account allowances does not stop console input.
+//! D137 keeps the source tabs independent of the title-bar item choices and retains an open
+//! summary when its bar items are hidden. Unknown values, reset and pace keep their source
+//! meanings; choosing remaining percentages changes the labels rather than those calculations.
+//! The pointer belongs to this surface only over its rectangle; keyboard ownership stays with
+//! the console. `summary_tests.rs` carries the interaction witnesses.
 
 use super::summary::{Body, Panel, Row, describe};
 use super::surface::{dot, ink};
@@ -58,8 +59,8 @@ fn body_height(panel: &Panel) -> f32 {
     2.0 * SECTION + inner
 }
 
-/// Paints the summary under `chip` while it is open; returns whether «Open AI usage» was chosen.
-/// Without a chip this frame — a compact bar, or nothing enabled — it closes.
+/// D137 retains the last anchor when item choices hide the chip, so an open summary stays usable.
+/// The returned action is the existing transition to the full AI usage view.
 pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>) -> bool {
     let state = &mut window.usage.chip;
     state.summary = None;
@@ -75,7 +76,7 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
         state.tab = None;
         return false;
     };
-    // Only the agents the chip renders get a tab, and it opens on the first of them.
+    // Keep source selection independent of presentation choices (D137).
     let agents = shown(&claude, &codex);
     let cost_only = agents.is_empty();
     if cost_only && !state.cost.enabled {
@@ -88,8 +89,7 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
         .filter(|tab| agents.contains(tab))
         .unwrap_or(first);
     let tabbed = agents.len() > 1;
-    // Claude has no reads to turn on; when it is not on the chip the footer says where it comes
-    // from instead of a tab with nothing in it.
+    // Retain reporting-launch guidance for a disabled Claude source (D135).
     let claude_hint = !cost_only && matches!(claude, Source::Off);
     let cost = state.cost.clone();
     let reset_scroll = !state.was_open;

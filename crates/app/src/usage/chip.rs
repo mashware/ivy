@@ -242,8 +242,8 @@ fn spans(agent: Agent, source: &Source) -> Vec<(String, i64)> {
     }
 }
 
-/// The agents the chip renders, in its order. With two, the summary has a tab for each and opens
-/// on the first; with one, it has no tabs.
+/// D137 keeps enabled source tabs independent of the items selected for the title bar.
+/// Provider order is shared with the chip model to avoid changing the initial summary selection.
 pub(super) fn shown(claude: &Source, codex: &Source) -> Vec<Agent> {
     [(Agent::Claude, claude), (Agent::Codex, codex)]
         .into_iter()

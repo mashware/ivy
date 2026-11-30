@@ -16,6 +16,7 @@ pub(crate) use consent::{
 };
 mod cost;
 mod oauth;
+pub(crate) use oauth::codex_sign_in_description;
 mod paint;
 mod report;
 #[cfg(all(test, unix))]

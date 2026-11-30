@@ -136,11 +136,12 @@ fn grants(editor: &mut Editor, ui: &mut egui::Ui) {
     ui.separator();
     ui.strong("Codex allowance sources");
     ui.weak("These independent permissions persist after restart. Save applies them; Cancel discards changes. Selecting bar items or collecting local history grants neither permission.");
+    let sign_in_disclosure = crate::usage::codex_sign_in_description();
     for (key, label, disclosure, sign_in) in [
         (
             "usage.codex.sign_in",
             "Enable Codex sign-in allowance",
-            "Reads the existing Codex sign-in credential to request your allowance from OpenAI. Does not sign you in or change credentials.",
+            sign_in_disclosure.as_str(),
             true,
         ),
         (

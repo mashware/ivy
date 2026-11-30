@@ -28,6 +28,18 @@ pub(super) use feed::Feeds;
 
 /// Both endpoints are fixed: a configurable base URL would be a way to send the token elsewhere.
 const CODEX_URL: &str = "https://chatgpt.com/backend-api/wham/usage";
+
+pub(crate) fn codex_sign_in_description() -> String {
+    let file = match configured_path(Agent::Codex) {
+        Ok(Some(path)) => path.display().to_string(),
+        Ok(None) => "an unavailable sign-in location".into(),
+        Err(_) => "an invalid configured sign-in location".into(),
+    };
+    format!(
+        "Reads {file} without changing it and sends its sign-in token only to chatgpt.com to ask for this account's allowance. The token is never renewed or saved by Ivy."
+    )
+}
+
 const CLAUDE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
 /// Without a Retry-After, a refused-for-load request waits a whole cadence.
 const BACK_OFF: u64 = 5 * 60;
