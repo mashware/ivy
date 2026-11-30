@@ -296,3 +296,115 @@ fn max_cross_has_shared_metadata_and_sparse_rows_only() {
     assert_eq!(models.len(), 1);
     assert!(overflow.is_empty());
 }
+
+// Direct reducer cardinality exceeds importer allowlists to exercise eviction boundaries.
+#[test]
+fn unordered_eviction_keeps_final_dated_identities_and_all_provenance() {
+    let catalog: Catalog = serde_json::from_str(r#"{"version":"test","source":"test","models":{"z-priced":{"input":1000000000000,"cache_read":0,"cache_write_5m":0,"cache_write_1h":0,"output":0}}}"#).unwrap();
+    for order in 0..3 {
+        let (mut models, mut days, mut overflow) = (Vec::new(), Vec::new(), Vec::new());
+        let mut expected_days = Vec::new();
+        for provider in [Provider::Claude, Provider::Codex] {
+            let mut rows: Vec<_> = (0..55)
+                .map(|i| {
+                    contribution(
+                        provider,
+                        Some(&format!("a-model-{i:02}")),
+                        i % 2,
+                        i64::from(i + 1),
+                    )
+                })
+                .collect();
+            for label in [None, Some("Unknown model"), Some("Other models")] {
+                rows.push(contribution(provider, label, 0, 2));
+                rows.push(contribution(provider, label, 1, 3));
+            }
+            for _ in 0..25 {
+                let mut row = contribution(provider, Some("z-priced"), 0, 1);
+                row.counts.uncached_input = Some(i64::MAX);
+                rows.push(row);
+            }
+            let mut incomplete = contribution(provider, Some("z-conflicted"), 1, 7);
+            incomplete.counts.output = None;
+            incomplete.resolution = Resolution::Conflicted;
+            rows.push(incomplete);
+            match order {
+                1 => rows.reverse(),
+                2 => rows.rotate_left(37),
+                _ => {}
+            }
+            let admitted: std::collections::BTreeSet<_> = rows
+                .iter()
+                .map(|row| row.model.clone())
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .take(50)
+                .collect();
+            let offset = models.len() as u16;
+            let mut expected = BTreeMap::<(NaiveDate, u16), Accumulator>::new();
+            let mut groups = Models::new(provider);
+            for row in rows {
+                let index = admitted
+                    .iter()
+                    .position(|key| *key == row.model)
+                    .unwrap_or(50) as u16;
+                let date = DateTime::<Utc>::from_timestamp_millis(row.at_ms)
+                    .unwrap()
+                    .with_timezone(&Local)
+                    .date_naive();
+                expected
+                    .entry((date, offset + index))
+                    .or_default()
+                    .add(&row, &catalog);
+                groups.add(row, &catalog, Granularity::Day);
+                assert!(groups.len() <= 50);
+            }
+            groups.finish(&mut models, &mut days, &mut overflow);
+            for (index, key) in admitted.iter().enumerate() {
+                let model = &models[usize::from(offset) + index];
+                assert_eq!(model.provider, provider);
+                assert_eq!(
+                    model.group,
+                    if key.is_some() {
+                        GroupKind::Named
+                    } else {
+                        GroupKind::Unknown
+                    }
+                );
+                assert_eq!(model.label, key.as_deref().unwrap_or("Unknown model"));
+            }
+            expected_days.extend(expected.into_iter().map(|((date, group_index), total)| {
+                crate::collector::DayModel {
+                    date,
+                    group_index,
+                    totals: total.finish(),
+                }
+            }));
+        }
+        days.sort_by_key(|row| (row.date, row.group_index));
+        expected_days.sort_by_key(|row| (row.date, row.group_index));
+        assert_eq!(days, expected_days, "visit order {order}");
+        assert_eq!(overflow, [Provider::Claude, Provider::Codex]);
+        for index in [50, 101] {
+            assert_eq!(models[index].group, GroupKind::Other);
+            let crosses: Vec<_> = days
+                .iter()
+                .filter(|row| usize::from(row.group_index) == index)
+                .collect();
+            assert_eq!(crosses.len(), 2);
+            assert_eq!(
+                crosses.iter().map(|row| row.totals.tokens).sum::<u128>(),
+                models[index].totals.tokens
+            );
+            let overflow_day = &crosses[0].totals;
+            let partial_day = &crosses[1].totals;
+            assert!(partial_day.partial && partial_day.estimate_causes.missing_counts);
+            assert!(partial_day.estimate_causes.missing_rate);
+            assert_eq!(
+                overflow_day.estimate_causes.arithmetic_overflow,
+                index == 50
+            );
+            assert!(overflow_day.estimate.is_none());
+        }
+    }
+}

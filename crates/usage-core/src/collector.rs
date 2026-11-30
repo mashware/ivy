@@ -3,6 +3,14 @@
 mod scan;
 mod summary;
 
+#[cfg(test)]
+mod query_fixture;
+#[cfg(test)]
+mod query_lifecycle_tests;
+// Per-file OS-cache eviction and residency checks are Linux-specific.
+#[cfg(all(test, target_os = "linux"))]
+mod query_ceiling;
+
 use crate::Provider;
 use crate::confined::{self, Binding, Discovery, Root};
 use crate::control::{Consent, Control};

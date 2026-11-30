@@ -1,0 +1,56 @@
+name: Usage query ceiling
+
+on:
+  pull_request:
+    paths:
+      - 'crates/usage-core/**'
+      - 'scripts/measure-usage-queries.py'
+      - 'scripts/tests/test_measure_usage_queries.py'
+      - '.github/workflows/usage-query-ceiling.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: usage-query-ceiling-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic-ceiling:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Test evidence completeness
+        run: python3 scripts/tests/test_measure_usage_queries.py
+      - name: Build the production reader and synthetic fixture support
+        run: cargo test --locked -p usage-core --release --no-run
+      - name: Record runner and fixture filesystem
+        run: |
+          uname -a > "$RUNNER_TEMP/usage-query-runner.txt"
+          git rev-parse HEAD >> "$RUNNER_TEMP/usage-query-runner.txt"
+          df -T "$RUNNER_TEMP" >> "$RUNNER_TEMP/usage-query-runner.txt"
+          cat /proc/loadavg >> "$RUNNER_TEMP/usage-query-runner.txt"
+      - name: Seed one million invented events and two million observations
+        run: >-
+          python3 scripts/measure-usage-queries.py
+          --fixture "$(realpath "$RUNNER_TEMP")/usage-query-fixture"
+          --target-dir "$GITHUB_WORKSPACE/target"
+          --seed --output "$RUNNER_TEMP/usage-query-seed.jsonl"
+      - name: Measure all 42 cold and warm production calculations
+        run: >-
+          python3 scripts/measure-usage-queries.py
+          --fixture "$(realpath "$RUNNER_TEMP")/usage-query-fixture"
+          --target-dir "$GITHUB_WORKSPACE/target"
+          --output "$RUNNER_TEMP/usage-query-results.jsonl"
+      - name: Keep measurement evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: usage-query-ceiling-evidence
+          path: |
+            ${{ runner.temp }}/usage-query-runner.txt
+            ${{ runner.temp }}/usage-query-seed.jsonl
+            ${{ runner.temp }}/usage-query-results.jsonl
+          if-no-files-found: warn

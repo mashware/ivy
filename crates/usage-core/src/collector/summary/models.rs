@@ -5,13 +5,38 @@ use crate::collector::{DayModel, GroupKind, Model};
 use std::collections::BTreeMap;
 
 #[derive(Default)]
+struct Group {
+    total: Accumulator,
+    days: BTreeMap<NaiveDate, Accumulator>,
+}
+
+impl Group {
+    fn add(&mut self, item: &Contribution, catalog: &Catalog, granularity: Granularity) {
+        self.total.add(item, catalog);
+        if granularity == Granularity::Day
+            && let Some(at) = DateTime::<Utc>::from_timestamp_millis(item.at_ms)
+        {
+            self.days
+                .entry(at.with_timezone(&Local).date_naive())
+                .or_default()
+                .add(item, catalog);
+        }
+    }
+
+    fn merge(&mut self, other: Self) {
+        self.total.merge(other.total);
+        for (date, total) in other.days {
+            self.days.entry(date).or_default().merge(total);
+        }
+    }
+}
+
+#[derive(Default)]
 pub(super) struct Models {
-    current: Option<(Option<String>, Accumulator)>,
     provider: Provider,
-    visible: Vec<Model>,
-    remainder: Accumulator,
+    visible: BTreeMap<Option<String>, Group>,
+    remainder: Group,
     has_remainder: bool,
-    days: BTreeMap<(NaiveDate, u16), Accumulator>,
 }
 
 impl Models {
@@ -21,75 +46,72 @@ impl Models {
             ..Self::default()
         }
     }
-    pub(super) fn add(&mut self, item: Contribution, catalog: &Catalog, granularity: Granularity) {
-        if self
-            .current
-            .as_ref()
-            .is_some_and(|(label, _)| *label != item.model)
-        {
-            self.flush();
-        }
-        let index = self.visible.len().min(50) as u16;
-        if granularity == Granularity::Day
-            && let Some(at) = DateTime::<Utc>::from_timestamp_millis(item.at_ms)
-        {
-            self.days
-                .entry((at.with_timezone(&Local).date_naive(), index))
-                .or_default()
-                .add(&item, catalog);
-        }
-        if self.visible.len() >= 50 {
-            self.has_remainder = true;
-            self.remainder.add(&item, catalog);
-        } else {
-            self.current
-                .get_or_insert_with(|| (item.model.clone(), Accumulator::default()))
-                .1
-                .add(&item, catalog);
-        }
-    }
 
-    fn flush(&mut self) {
-        if let Some((label, totals)) = self.current.take() {
-            self.visible.push(Model {
-                provider: self.provider,
-                group: if label.is_some() {
-                    GroupKind::Named
-                } else {
-                    GroupKind::Unknown
-                },
-                label: label.unwrap_or_else(|| "Unknown model".into()),
-                totals: totals.finish(),
-            });
+    pub(super) fn add(&mut self, item: Contribution, catalog: &Catalog, granularity: Granularity) {
+        if let Some(group) = self.visible.get_mut(&item.model) {
+            group.add(&item, catalog, granularity);
+            return;
         }
+        if self.visible.len() == 50 {
+            self.has_remainder = true;
+            if self
+                .visible
+                .last_key_value()
+                .is_some_and(|(last, _)| item.model > *last)
+            {
+                self.remainder.add(&item, catalog, granularity);
+                return;
+            }
+            if let Some((_, group)) = self.visible.pop_last() {
+                self.remainder.merge(group);
+            }
+        }
+        let mut group = Group::default();
+        group.add(&item, catalog, granularity);
+        self.visible.insert(item.model, group);
     }
 
     pub(super) fn finish(
-        mut self,
+        self,
         models: &mut Vec<Model>,
         days: &mut Vec<DayModel>,
         overflow: &mut Vec<Provider>,
     ) {
-        self.flush();
+        let mut groups: Vec<_> = self
+            .visible
+            .into_iter()
+            .map(|(label, group)| {
+                let kind = if label.is_some() {
+                    GroupKind::Named
+                } else {
+                    GroupKind::Unknown
+                };
+                (label.unwrap_or_else(|| "Unknown model".into()), kind, group)
+            })
+            .collect();
         if self.has_remainder {
             overflow.push(self.provider);
-            self.visible.push(Model {
-                provider: self.provider,
-                group: GroupKind::Other,
-                label: "Other models".into(),
-                totals: self.remainder.finish(),
-            });
+            groups.push(("Other models".into(), GroupKind::Other, self.remainder));
         }
-        let offset = models.len() as u16;
-        models.extend(self.visible);
-        days.extend(
-            self.days
-                .into_iter()
-                .map(|((date, index), totals)| DayModel {
-                    date,
-                    group_index: offset + index,
-                    totals: totals.finish(),
-                }),
-        );
+        // D138: assign identities only after unordered admission and eviction have settled.
+        for (label, kind, group) in groups {
+            let group_index = models.len() as u16;
+            models.push(Model {
+                provider: self.provider,
+                group: kind,
+                label,
+                totals: group.total.finish(),
+            });
+            days.extend(group.days.into_iter().map(|(date, total)| DayModel {
+                date,
+                group_index,
+                totals: total.finish(),
+            }));
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn len(&self) -> usize {
+        self.visible.len()
     }
 }
