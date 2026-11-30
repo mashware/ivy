@@ -1,40 +1,40 @@
 ---
 id: asp_a-cited-number-is-copied-from-the-docblock-next-door_h3zmkt
 slug: a-cited-number-is-copied-from-the-docblock-next-door
-name: >-
-  A number cited in a comment is copied from the docblock next door, never from
-  the record it names: one wrong figure reached thirteen places in five files
+name: 'A number cited in a comment is copied from the docblock next door, never from the record it
+  names: one wrong figure reached thirteen places in five files'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-06T12:42:12.338Z'
-updated_at: '2026-09-06T12:42:12.338Z'
-last_verified: '2026-09-06T12:42:12.338Z'
+updated_at: '2026-11-30T10:24:25.350Z'
+last_verified: '2026-11-30T10:24:25.350Z'
 file_paths:
-  - crates/app/src/fonts.rs
-  - crates/app/src/lib.rs
-  - crates/app/src/measure.rs
-  - crates/app/src/settings.rs
-  - scripts/measure-frame.sh
-  - docs/02-decisions.md
+- crates/app/src/fonts.rs
+- crates/app/src/lib.rs
+- crates/app/src/measure.rs
+- crates/app/src/settings.rs
+- scripts/measure-frame.sh
+- docs/02-decisions.md
 symbols:
-  - ensure_the_collection
-  - use_the_family
+- ensure_the_collection
+- use_the_family
 content_hashes:
-  crates/app/src/fonts.rs: 'sha256:e64e2947f2bc20575da8a4a16877b532af56a559637f28262753778f7df63c98'
-  crates/app/src/lib.rs: 'sha256:b7ed6e7ac1a1934a329301543ff11d9378fcf086b1e9d2d646abcbee1e6507d6'
-  crates/app/src/measure.rs: 'sha256:b1880ad9f4993a2551dc9c33cff803f5bfafa3400490943a915b284ad1935861'
-  crates/app/src/settings.rs: 'sha256:ec91bf9d6dff6a0da719ea1943a774d0b78a862e8a00a50292a677857318b8e1'
-  scripts/measure-frame.sh: 'sha256:0d3e8ba30e5e7e7750fde4fd84725803c5a98cf5879f8dde30b20974618caef0'
-  docs/02-decisions.md: 'sha256:7cacc3ed2d651a60a94b720172661e7827062b623ffab79104d7654feee799b7'
+  crates/app/src/fonts.rs: sha256:a859e2edc831e360a6ccf4718d59872788b6a42d83b2a313e9af8044e6597dea
+  crates/app/src/lib.rs: sha256:71f680d1eb63bce74513252e59d4cbb370074d074fab378619d8242ab298cb68
+  crates/app/src/measure.rs: sha256:ce3c6db9288e407e93e019d6e20a0150fe1d987bb614abe12cf7cfd1ce9aee47
+  crates/app/src/settings.rs: sha256:80ec1c2a9202f1f01c4a49ec003fefda648e80f9a07f4f5d9116aa1973f22ae9
+  scripts/measure-frame.sh: sha256:51f706007aea8fc98bf48f601610eb06ac771e23afebd1f42bb94e6747202b72
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
 tags:
-  - measurement
-  - comments
-  - D24
-  - guards
+- measurement
+- comments
+- D24
+- guards
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

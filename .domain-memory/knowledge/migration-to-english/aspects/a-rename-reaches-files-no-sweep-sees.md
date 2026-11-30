@@ -1,34 +1,35 @@
 ---
 id: asp_a-rename-reaches-files-no-sweep-sees_f0dt05
 slug: a-rename-reaches-files-no-sweep-sees
-name: >-
-  Renaming a document is not finished when the tracked tree is clean: the
-  untracked CLAUDE.md, FLOW.md and staging files cite it too, and no guard sees
-  them
+name: 'Renaming a document is not finished when the tracked tree is clean: the untracked CLAUDE.md,
+  FLOW.md and staging files cite it too, and no guard sees them'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-28T22:46:14.442Z'
-updated_at: '2026-09-28T22:46:14.442Z'
-last_verified: '2026-09-28T22:46:14.442Z'
+updated_at: '2026-11-30T10:29:56.782Z'
+last_verified: '2026-11-30T10:29:56.782Z'
 file_paths:
-  - crates/app/tests/prose.rs
-  - crates/app/tests/common/mod.rs
-  - docs/02-decisions.md
+- crates/app/tests/prose.rs
+- crates/app/tests/common/mod.rs
+- docs/02-decisions.md
 symbols:
-  - every_document_has_a_row_and_an_english_name
-  - names_in_spanish
-  - markdown_below
+- every_document_has_a_row_and_an_english_name
+- names_in_spanish
+- markdown_below
 content_hashes:
-  crates/app/tests/prose.rs: 'sha256:3ce39d39bbf9d44e6542d61c9a9caf682dc064f5dc965f79c7b711d98407f68c'
+  crates/app/tests/prose.rs: sha256:f6d71906980914c0837f1f445ccee4a33fdb9d29ef9044764b56dd4a50c8c974
+  crates/app/tests/common/mod.rs: sha256:9202642bfc45d99255093802808b5d270217a21367c7fa32f02b2180b7c2842e
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
 tags:
-  - d27
-  - rename
-  - untracked
-  - guard-blind-spot
+- d27
+- rename
+- untracked
+- guard-blind-spot
 feature_id: feat_migration-to-english_xnx8mc
 ---
+
 
 ## What it does
 

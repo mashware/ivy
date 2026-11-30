@@ -1,37 +1,36 @@
 ---
 id: asp_terminal-title-pane-names_d0v7md
 slug: terminal-title-pane-names
-name: >-
-  Follow explicit terminal titles without treating them as canonical session
-  identity
+name: Follow explicit terminal titles without treating them as canonical session identity
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-08T18:56:12.993Z'
-updated_at: '2026-11-08T18:56:12.993Z'
-last_verified: '2026-11-08T18:56:12.993Z'
+updated_at: '2026-11-30T10:30:01.578Z'
+last_verified: '2026-11-30T10:30:01.578Z'
 file_paths:
-  - crates/term-core/src/screen.rs
-  - crates/term-core/src/screen/title.rs
-  - crates/app/src/pane_view.rs
-  - docs/02-decisions.md
-  - docs/08-configuration.md
+- crates/term-core/src/screen.rs
+- crates/term-core/src/screen/title.rs
+- crates/app/src/pane_view.rs
+- docs/02-decisions.md
+- docs/08-configuration.md
 symbols:
-  - 'Screen::terminal_title'
-  - 'pane_view::display_label'
+- Screen::terminal_title
+- pane_view::display_label
 content_hashes:
-  crates/term-core/src/screen.rs: 'sha256:4c3448d86f920fed011b8bf70967493a48437869bfa11df8249520c753c11236'
-  crates/term-core/src/screen/title.rs: 'sha256:70ae33512342ed95bb8cc6bc68b1b3cca86b4bed21839731b6d214e51e56e085'
-  crates/app/src/pane_view.rs: 'sha256:7e4634f41064e4f81d4ead98ff350a5a19d4b80eacb554b80c3352a449aac1cf'
-  docs/02-decisions.md: 'sha256:f763764fbf47658b7e46de1125f7d73b942e2959520609df645d3c1a5afbc821'
-  docs/08-configuration.md: 'sha256:67c688ada14ab3bf8b9463f97c4850553ecc40676d188e65a7f419ef24b06fd3'
+  crates/term-core/src/screen.rs: sha256:032b70298a589df6ed03785adb07d1001fc61eb81e81ec864e91d1af0e7bddb4
+  crates/term-core/src/screen/title.rs: sha256:928becf4e7b0c72b9ed816621dc785d45335763b2d5931d2fbd967a517190a9d
+  crates/app/src/pane_view.rs: sha256:a2f5c5083eb5df3359f4a780da6204e9688ad6a57a438505f2a7f0955b114d8a
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/08-configuration.md: sha256:61900da362447f8230de233e5901ccd5672d3a20d1c1e3530328f1f5cac21e1a
 tags:
-  - terminal-title
-  - pane-names
-  - session-identity
+- terminal-title
+- pane-names
+- session-identity
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

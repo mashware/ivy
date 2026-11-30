@@ -7,8 +7,8 @@ status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-28T17:39:54.134Z'
-updated_at: '2026-11-28T23:06:21.830Z'
-last_verified: '2026-11-28T23:06:21.830Z'
+updated_at: '2026-11-30T10:31:43.053Z'
+last_verified: '2026-11-30T10:31:43.053Z'
 file_paths:
 - crates/panel-control/tests/ivy_codex_launch.rs
 - crates/panel-control/src/bin/ivy-codex.rs
@@ -31,6 +31,7 @@ tags:
 - signals
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

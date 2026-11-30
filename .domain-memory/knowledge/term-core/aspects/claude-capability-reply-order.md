@@ -1,38 +1,37 @@
 ---
 id: asp_claude-capability-reply-order_ehytv1
 slug: claude-capability-reply-order
-name: >-
-  Claude ends native capability negotiation on its second device-attributes
-  reply
+name: Claude ends native capability negotiation on its second device-attributes reply
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-26T14:25:24.608Z'
-updated_at: '2026-11-26T14:25:24.608Z'
-last_verified: '2026-11-26T14:25:24.608Z'
+updated_at: '2026-11-30T10:31:31.660Z'
+last_verified: '2026-11-30T10:31:31.660Z'
 file_paths:
-  - crates/term-core/src/screen.rs
-  - crates/term-core/src/screen/metadata.rs
-  - crates/term-core/src/screen/title.rs
-  - crates/app/src/pty_output.rs
-  - crates/app/src/tests/agent_signals/native_transport.rs
-  - crates/app/src/launch/tests.rs
+- crates/term-core/src/screen.rs
+- crates/term-core/src/screen/metadata.rs
+- crates/term-core/src/screen/title.rs
+- crates/app/src/pty_output.rs
+- crates/app/src/tests/agent_signals/native_transport.rs
+- crates/app/src/launch/tests.rs
 symbols: []
 content_hashes:
-  crates/term-core/src/screen.rs: 'sha256:032b70298a589df6ed03785adb07d1001fc61eb81e81ec864e91d1af0e7bddb4'
-  crates/term-core/src/screen/metadata.rs: 'sha256:a238d7ddb72f703fbf7cc187ac08e4d4b8f93ddb9f97a2ef0929ad53418ba9ac'
-  crates/term-core/src/screen/title.rs: 'sha256:928becf4e7b0c72b9ed816621dc785d45335763b2d5931d2fbd967a517190a9d'
-  crates/app/src/pty_output.rs: 'sha256:c3b9c97dca89b8d144b1611f5fb570ea3a1630f644c15af0534a20e7a5b1c717'
-  crates/app/src/tests/agent_signals/native_transport.rs: 'sha256:819deb785e74ef964dd02d3bb30846b8f363577ecc9b39739b9c53f967ed5691'
-  crates/app/src/launch/tests.rs: 'sha256:05aae4cc968607ed724c809d98b8a60ec60c62ec1a3f612781e4bf16fc168ae9'
+  crates/term-core/src/screen.rs: sha256:032b70298a589df6ed03785adb07d1001fc61eb81e81ec864e91d1af0e7bddb4
+  crates/term-core/src/screen/metadata.rs: sha256:a238d7ddb72f703fbf7cc187ac08e4d4b8f93ddb9f97a2ef0929ad53418ba9ac
+  crates/term-core/src/screen/title.rs: sha256:928becf4e7b0c72b9ed816621dc785d45335763b2d5931d2fbd967a517190a9d
+  crates/app/src/pty_output.rs: sha256:c3b9c97dca89b8d144b1611f5fb570ea3a1630f644c15af0534a20e7a5b1c717
+  crates/app/src/tests/agent_signals/native_transport.rs: sha256:819deb785e74ef964dd02d3bb30846b8f363577ecc9b39739b9c53f967ed5691
+  crates/app/src/launch/tests.rs: sha256:0f1ff5767d8b79fa405b00e1f85ce3ee8182da93715f6ed34e2e2a5460791f56
 tags:
-  - claude
-  - pty
-  - osc
-  - terminal-replies
+- claude
+- pty
+- osc
+- terminal-replies
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

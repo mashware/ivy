@@ -1,40 +1,40 @@
 ---
 id: asp_a-click-resolves-against-what-was-painted_x6pyc7
 slug: a-click-resolves-against-what-was-painted
-name: >-
-  A click that opens something resolves against the snapshot the last paint
-  used, never the live grid or the current panel document
+name: A click that opens something resolves against the snapshot the last paint used, never the live
+  grid or the current panel document
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-22T19:51:41.208Z'
-updated_at: '2026-09-26T21:29:18.591Z'
-last_verified: '2026-09-26T21:29:18.591Z'
+updated_at: '2026-11-30T10:29:20.257Z'
+last_verified: '2026-11-30T10:29:20.257Z'
 file_paths:
-  - crates/app/src/links/console.rs
-  - crates/app/src/pointer/links.rs
-  - crates/app/src/panel/links.rs
-  - crates/term-core/src/view.rs
-  - docs/02-decisions.md
+- crates/app/src/links/console.rs
+- crates/app/src/pointer/links.rs
+- crates/app/src/panel/links.rs
+- crates/term-core/src/view.rs
+- docs/02-decisions.md
 symbols:
-  - PaintedConsole
-  - LinkGesture
-  - PaintedLink
-  - 'View::link_at'
+- PaintedConsole
+- LinkGesture
+- PaintedLink
+- View::link_at
 content_hashes:
-  crates/app/src/links/console.rs: 'sha256:4f1b8ddb99c68deb0df51cb964403462d48c3e7ae797e531f9047c4d55e12a90'
-  crates/app/src/pointer/links.rs: 'sha256:7e8a2830de64475ec210f446f7b372e783b46bafd435c61c78b179fd5ac9db1e'
-  crates/app/src/panel/links.rs: 'sha256:9148b2f640bd2526f7691cb854e643281f7cfafe608700c1d4bd8f4310f26863'
-  crates/term-core/src/view.rs: 'sha256:555d89ad879f7983354d1a0d6868ca13d479c31e1adb21e1dcd08481f7a83d7a'
-  docs/02-decisions.md: 'sha256:7e5600d1c11b0e40126e8873b82fe6f878a2035602c771fcf8a0b3b3f20514b4'
+  crates/app/src/links/console.rs: sha256:51c861fc5153b239d68594c8376f29f0e01f512c88d7918c9731f8157c7dc993
+  crates/app/src/pointer/links.rs: sha256:a1bf80815feb2dc72181e2de8c4d4d725329581c22e615a50494b2b70b77e489
+  crates/app/src/panel/links.rs: sha256:b6693e04c6d44d80b875c2d5cd7a12323d20f08d35159f180a37cf144086d03c
+  crates/term-core/src/view.rs: sha256:a2854155c623ebd36e6e58b4616527e5a90a270bb39f4303eeb2615257efbdeb
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
 tags:
-  - links
-  - pointer
-  - D51
-  - egui
+- links
+- pointer
+- D51
+- egui
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

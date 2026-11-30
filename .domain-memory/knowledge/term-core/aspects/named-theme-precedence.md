@@ -1,29 +1,28 @@
 ---
 id: asp_named-theme-precedence_tc34ed
 slug: named-theme-precedence
-name: >-
-  A named theme is the base; explicit colors keep their priority in any line
-  order
+name: A named theme is the base; explicit colors keep their priority in any line order
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-28T10:27:50.497Z'
-updated_at: '2026-11-15T19:14:38.264Z'
-last_verified: '2026-11-15T19:14:38.264Z'
+updated_at: '2026-11-30T10:29:40.620Z'
+last_verified: '2026-11-30T10:29:40.620Z'
 file_paths:
-  - crates/app/src/theme.rs
-  - crates/app/src/settings.rs
+- crates/app/src/theme.rs
+- crates/app/src/settings.rs
 symbols: []
 content_hashes:
-  crates/app/src/theme.rs: 'sha256:ac839d79a999f104e16c41147c83070eebb8db531a49325d51ae00dfe94d51d8'
-  crates/app/src/settings.rs: 'sha256:850f221a17b6a2731950bde335fe43b0d8b68b0739a533031434bda0ea0a08bb'
+  crates/app/src/theme.rs: sha256:39e6ae914266221f367448570acaae01359b7fc0c931e4184a904dc74422b2fe
+  crates/app/src/settings.rs: sha256:80ec1c2a9202f1f01c4a49ec003fefda648e80f9a07f4f5d9116aa1973f22ae9
 tags:
-  - theme
-  - D59
-  - D94
+- theme
+- D59
+- D94
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

@@ -7,8 +7,8 @@ status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-28T23:05:06.858Z'
-updated_at: '2026-11-28T23:05:06.858Z'
-last_verified: '2026-11-28T23:05:06.858Z'
+updated_at: '2026-11-30T10:32:55.171Z'
+last_verified: '2026-11-30T10:32:55.171Z'
 file_paths:
 - crates/app/src/usage/oauth/feed.rs
 symbols:
@@ -16,7 +16,7 @@ symbols:
 - Pending
 - revoked_physical_read_drains_before_reenable_can_start_another
 content_hashes:
-  crates/app/src/usage/oauth/feed.rs: sha256:7aaeaad23036ec523af527a3a706e81c94a211b3a7185fa67750a3d5d52663b3
+  crates/app/src/usage/oauth/feed.rs: sha256:28c27822a30654c528eb8e7e6aa9bd567bfe87a54a6163d9b57cad45f2775763
 tags:
 - concurrency
 - single-flight
@@ -24,6 +24,7 @@ tags:
 - testing
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

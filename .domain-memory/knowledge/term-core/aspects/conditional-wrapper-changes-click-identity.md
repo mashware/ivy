@@ -7,20 +7,23 @@ status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-28T22:02:14.205Z'
-updated_at: '2026-11-28T22:02:14.205Z'
-last_verified: '2026-11-28T22:02:14.205Z'
+updated_at: '2026-11-30T10:32:43.127Z'
+last_verified: '2026-11-30T10:32:43.127Z'
 file_paths:
-  - crates/app/src/viewer/review.rs
-  - crates/app/src/chrome/gentle_task/conversation_view/tests.rs
-symbols: []
+- crates/app/src/viewer/review.rs
+symbols:
+- right_column
+- comment_click_survives_column_height_crossing_resize_threshold
 content_hashes:
-  crates/app/src/viewer/review.rs: 'sha256:b7decb2c913db0963f2290a7b8cf75abd78dd7f9844a2c2e0a63ab872c64bfdf'
+  crates/app/src/viewer/review.rs: sha256:40e50d9af6167a4fb522cbfd5768d44cd9a350a93dafad73fb47428d4a2ad7e3
 tags:
-  - testing
-  - review
+- testing
+- review
 feature_id: feat_term-core_nx0g1r
 ---
- ## What it does
+
+
+## What it does
 
 A conditional ScrollArea changes widget ancestry during a press/release when
 responsive height crosses its threshold. Stable outer and row IDs alone did not
@@ -30,5 +33,4 @@ regression killed the original conditional wrapper.
 
 ## Where it lives
 
-crates/app/src/viewer/review.rs,
-crates/app/src/chrome/gentle_task/conversation_view/tests.rs
+`crates/app/src/viewer/review.rs` (`right_column`; `comment_click_survives_column_height_crossing_resize_threshold`).

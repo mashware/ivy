@@ -1,33 +1,35 @@
 ---
 id: asp_rejected-optional-scope-properties-can-leave-stub-units_dazajx
 slug: rejected-optional-scope-properties-can-leave-stub-units
-name: >-
-  Rejected optional systemd properties can leave a stub: basic isolation needs a
-  distinct retry name
+name: 'Rejected optional systemd properties can leave a stub: basic isolation needs a distinct retry
+  name'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-19T00:15:55.724Z'
-updated_at: '2026-11-19T00:15:55.724Z'
-last_verified: '2026-11-19T00:15:55.724Z'
+updated_at: '2026-11-30T10:31:04.982Z'
+last_verified: '2026-11-30T10:31:04.982Z'
 file_paths:
-  - crates/term-core/src/scope.rs
-  - crates/term-core/src/scope/protocol_tests.rs
-  - docs/02-decisions.md
+- crates/term-core/src/scope.rs
+- crates/term-core/src/scope/protocol_tests.rs
+- docs/02-decisions.md
 symbols:
-  - place_connected
-  - unsupported_oom_property
+- place_connected
+- unsupported_oom_property
 content_hashes:
-  docs/02-decisions.md: 'sha256:26e0f37182cb3eb25578f22cdfa6006c6946c11b3453ec592de5729c143f198d'
+  crates/term-core/src/scope.rs: sha256:a2a78a2219225fcc4354dd2902b77f76c185ca15ebfe9e6ee87026f9e5ba80ff
+  crates/term-core/src/scope/protocol_tests.rs: sha256:b29dd003bca77b08f501ca5803188c4773fb8d1f86d873b582955b7e6c68effe
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
 tags:
-  - linux
-  - systemd
-  - console-isolation
-  - compatibility
-  - testing
+- linux
+- systemd
+- console-isolation
+- compatibility
+- testing
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

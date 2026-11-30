@@ -1,40 +1,39 @@
 ---
 id: asp_what-is-stuck-to-a-cell-takes-no-column-but-is-text_w5ycas
 slug: what-is-stuck-to-a-cell-takes-no-column-but-is-text
-name: >-
-  The engine keeps the zero-width characters stuck to each cell, and this crate
-  was throwing them away: that is why the symbol and its emoji version arrived
-  identical
+name: 'The engine keeps the zero-width characters stuck to each cell, and this crate was throwing
+  them away: that is why the symbol and its emoji version arrived identical'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-08-25T13:58:32.624Z'
-updated_at: '2026-08-25T13:58:32.624Z'
-last_verified: '2026-08-25T13:58:32.624Z'
+updated_at: '2026-11-30T10:24:19.257Z'
+last_verified: '2026-11-30T10:24:19.257Z'
 file_paths:
-  - crates/term-core/src/view.rs
-  - crates/term-core/src/screen.rs
-  - docs/02-decisions.md
+- crates/term-core/src/view.rs
+- crates/term-core/src/screen.rs
+- docs/02-decisions.md
 symbols:
-  - CombiningSpan
-  - ViewCell
-  - 'View::combining_of'
-  - cell_from
-  - to_text
+- CombiningSpan
+- ViewCell
+- View::combining_of
+- cell_from
+- to_text
 content_hashes:
-  crates/term-core/src/view.rs: 'sha256:8bb69d1e65b99d0bc3c8a4c29da0701affe1d675cbb02b5b782636ae76a99cc9'
-  crates/term-core/src/screen.rs: 'sha256:6af1919efa54066bdf18665edd3cf6316c9ff4c01f3cfbd0b9a94a029dd24ef9'
-  docs/02-decisions.md: 'sha256:0de8ae72f3ac308cb5cc9ba4d96b4b7d71443f38da0b0ca87bafa69318fc44ce'
+  crates/term-core/src/view.rs: sha256:a2854155c623ebd36e6e58b4616527e5a90a270bb39f4303eeb2615257efbdeb
+  crates/term-core/src/screen.rs: sha256:032b70298a589df6ed03785adb07d1001fc61eb81e81ec864e91d1af0e7bddb4
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
 tags:
-  - term-core
-  - unicode
-  - emoji
-  - F2.9
-  - D8
-  - D22
+- term-core
+- unicode
+- emoji
+- F2.9
+- D8
+- D22
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 
@@ -56,7 +55,7 @@ feature_id: feat_term-core_nx0g1r
 
 ### A trade-off that has to be known
 
-**Comparing two `ViewCell` only means something within the SAME view.** The span says **where** the characters are stored, not which they are: two cells showing the same thing in two different views may come out different. Today nobody compares them; the day it is needed, what one wants to compare is the character and whatever `View::combining_of` returns.
+**Comparing two `ViewCell` only means something within the SAME view.** The span says **where** the characters are stored, not which they are: two cells showing the same thing in two different views may come out different. Comparing spans from different views alone does not compare their contents; compare the character and the characters returned by each view's `combining_of`.
 
 ## Where it lives
 

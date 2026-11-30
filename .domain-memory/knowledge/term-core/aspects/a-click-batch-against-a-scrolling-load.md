@@ -1,45 +1,44 @@
 ---
 id: asp_a-click-batch-against-a-scrolling-load_db3wfm
 slug: a-click-batch-against-a-scrolling-load
-name: >-
-  A bench gesture that clicks something the load keeps rewriting misses unless
-  the target sits outside the scroll region and the injector uses the latest
-  painting only
+name: A bench gesture that clicks something the load keeps rewriting misses unless the target sits
+  outside the scroll region and the injector uses the latest painting only
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-22T19:51:41.577Z'
-updated_at: '2026-11-07T21:05:59.155Z'
-last_verified: '2026-11-07T21:05:59.155Z'
+updated_at: '2026-11-30T10:29:27.014Z'
+last_verified: '2026-11-30T10:29:27.014Z'
 file_paths:
-  - scripts/measure-frame.sh
-  - crates/app/src/injected/links.rs
-  - crates/app/src/links/console.rs
-  - crates/app/tests/batches.rs
-  - crates/host-load/src/lib.rs
-  - crates/app/src/settings/editor/script.rs
-  - docs/02-decisions.md
+- scripts/measure-frame.sh
+- crates/app/src/injected/links.rs
+- crates/app/src/links/console.rs
+- crates/app/tests/batches.rs
+- crates/host-load/src/lib.rs
+- crates/app/src/settings/editor/script.rs
+- docs/02-decisions.md
 symbols:
-  - ForTheBench
-  - 'InjectedDrags::links_were_painted'
+- ForTheBench
+- InjectedDrags::links_were_painted
 content_hashes:
-  scripts/measure-frame.sh: 'sha256:045ddf68ef22071e604578015988572f8f9580abc21713abcebfd5064e76ffeb'
-  crates/app/src/injected/links.rs: 'sha256:3f5cbd8674fdd30b55d82eb8622434e1f451d26222fb4557a68448d3288c51be'
-  crates/app/src/links/console.rs: 'sha256:6a05543f47a874397988814fc79df4e8061c0b3279ae720ae6f516cadb609251'
-  crates/app/tests/batches.rs: 'sha256:2c937d3be9c8cc05ff0693f82ba46702e79292df8f6ede04bf514f840385dcd5'
-  crates/host-load/src/lib.rs: 'sha256:03d8066b569ac30919c7a2b1abe5a34e1a750c367183a251f7dfab4e0a603c5a'
-  crates/app/src/settings/editor/script.rs: 'sha256:903f13d79e1161b9d59cdc3bf4e9cc672e10b8bed64dcbca77970dbafd840829'
-  docs/02-decisions.md: 'sha256:a3202b61ac7b1185d28bd3c2b83ca16fd72337fe23e9489f7c490ba578b24845'
+  scripts/measure-frame.sh: sha256:51f706007aea8fc98bf48f601610eb06ac771e23afebd1f42bb94e6747202b72
+  crates/app/src/injected/links.rs: sha256:3f5cbd8674fdd30b55d82eb8622434e1f451d26222fb4557a68448d3288c51be
+  crates/app/src/links/console.rs: sha256:51c861fc5153b239d68594c8376f29f0e01f512c88d7918c9731f8157c7dc993
+  crates/app/tests/batches.rs: sha256:79ce1aad3832176e80970e2bc65ebdcf5e6df98ecd28b8c531a335c947026db9
+  crates/host-load/src/lib.rs: sha256:b555e9e0f795161a9a3e4335a69437491012d05ad1b3f070071d4b5c3249825c
+  crates/app/src/settings/editor/script.rs: sha256:903f13d79e1161b9d59cdc3bf4e9cc672e10b8bed64dcbca77970dbafd840829
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
 tags:
-  - bench
-  - measurement
-  - D13
-  - batch-W
-  - F2.15
-  - D63
+- bench
+- measurement
+- D13
+- batch-W
+- F2.15
+- D63
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

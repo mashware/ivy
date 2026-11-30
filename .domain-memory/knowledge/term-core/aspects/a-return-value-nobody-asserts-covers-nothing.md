@@ -1,36 +1,36 @@
 ---
 id: asp_a-return-value-nobody-asserts-covers-nothing_ws9gm8
 slug: a-return-value-nobody-asserts-covers-nothing
-name: >-
-  A fifth test disguise: the test calls the function for its return value and
-  asserts only its side effects — when a function grows an answer, the tests
-  that already call it stop covering it
+name: 'A fifth test disguise: the test calls the function for its return value and asserts only its
+  side effects — when a function grows an answer, the tests that already call it stop covering it'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-09T21:53:43.709Z'
-updated_at: '2026-09-09T21:53:43.709Z'
-last_verified: '2026-09-09T21:53:43.709Z'
+updated_at: '2026-11-30T10:26:26.831Z'
+last_verified: '2026-11-30T10:26:26.831Z'
 file_paths:
-  - crates/app/src/painter.rs
-  - crates/app/src/alarms.rs
-  - crates/app/src/lib.rs
-  - crates/app/src/settings.rs
+- crates/app/src/painter.rs
+- crates/app/src/alarms.rs
+- crates/app/src/lib.rs
+- crates/app/src/settings.rs
 symbols:
-  - paint_cursor
-  - BlinkState
-  - CursorInk
+- paint_cursor
+- BlinkState
+- CursorInk
 content_hashes:
-  crates/app/src/painter.rs: 'sha256:8ffdf3a61b18c3a0a9c7c55f78d2b7591595b8c60b3b4259875a66477f3a697d'
-  crates/app/src/lib.rs: 'sha256:e8bd846a3440e53be756ff25a7fc65376922d1ef1119dff8d912594f58492213'
-  crates/app/src/settings.rs: 'sha256:4094267b69277606646a9cfd8696332fa80ffdc67b1b23f5414a628ca6011d3a'
+  crates/app/src/painter.rs: sha256:6db8ad6f7a10aa13366ebdb4f8c33471d51b9702591b4199a0a187b3eaf847d6
+  crates/app/src/alarms.rs: sha256:564f3ed9b5562a10d95ba27eeaa2f8a15cbd3290b8cfcccfdce637fcdcf6a610
+  crates/app/src/lib.rs: sha256:71f680d1eb63bce74513252e59d4cbb370074d074fab378619d8242ab298cb68
+  crates/app/src/settings.rs: sha256:80ec1c2a9202f1f01c4a49ec003fefda648e80f9a07f4f5d9116aa1973f22ae9
 tags:
-  - D30
-  - testing
-  - mutation
+- D30
+- testing
+- mutation
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

@@ -1,31 +1,32 @@
 ---
 id: asp_comment-walkers-read-code-literals_bb7cew
 slug: comment-walkers-read-code-literals
-name: >-
-  The comment-walker guards scan text, not Rust: a block-comment opener in a
-  string, a quote byte literal or a backticked name in a comment breaks them
+name: 'The comment-walker guards scan text, not Rust: a block-comment opener in a string, a quote
+  byte literal or a backticked name in a comment breaks them'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-20T17:25:08.224Z'
-updated_at: '2026-11-20T17:25:08.224Z'
-last_verified: '2026-11-20T17:25:08.224Z'
+updated_at: '2026-11-30T10:31:22.240Z'
+last_verified: '2026-11-30T10:31:22.240Z'
 file_paths:
-  - crates/app/tests/prose.rs
-  - crates/app/tests/glossary.rs
-  - crates/app/src/viewer/highlight.rs
+- crates/app/tests/prose.rs
+- crates/app/tests/glossary.rs
+- crates/app/src/viewer/highlight.rs
 symbols:
-  - NOT_OURS
+- NOT_OURS
 content_hashes:
-  crates/app/tests/prose.rs: 'sha256:0028dba27063c64b691b8b24a2f5374ae5c7a96860ce86695c38fc0935a96206'
-  crates/app/tests/glossary.rs: 'sha256:012663d65f0754924ee333ded4568d5c81ce6d00f4009b747b64486b8c934820'
+  crates/app/tests/prose.rs: sha256:f6d71906980914c0837f1f445ccee4a33fdb9d29ef9044764b56dd4a50c8c974
+  crates/app/tests/glossary.rs: sha256:a8a8a1e052bd6c7f45d3a58a858821e5dc70961ca1f5a6a93a1954db5d2d7215
+  crates/app/src/viewer/highlight.rs: sha256:6a3dcad8980c12239cb8d942cf494376f989c03f067f64b10e9270967ca02f14
 tags:
-  - guards
-  - tests
-  - comments
+- guards
+- tests
+- comments
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 
