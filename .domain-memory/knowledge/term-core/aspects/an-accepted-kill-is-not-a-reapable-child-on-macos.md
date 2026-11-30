@@ -1,15 +1,15 @@
 ---
 id: asp_an-accepted-kill-is-not-a-reapable-child-on-macos_4c9sqx
 slug: an-accepted-kill-is-not-a-reapable-child-on-macos
-name: On macOS a kill the system accepts does not make the console's child reapable — every closing
-  wait needs a bound after SIGKILL too (D56 amended)
+name: On macOS a kill the system accepts does not make the console's child reapable
+  — every closing wait needs a bound after SIGKILL too (D56 amended)
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-19T14:50:29.130Z'
-updated_at: '2026-11-30T10:31:14.092Z'
-last_verified: '2026-11-30T10:31:14.092Z'
+updated_at: '2026-11-30T20:09:06.832Z'
+last_verified: '2026-11-30T20:09:06.832Z'
 file_paths:
 - crates/term-core/src/lib.rs
 - docs/02-decisions.md
@@ -21,7 +21,7 @@ symbols:
 - REAP_GIVE_UP
 content_hashes:
   crates/term-core/src/lib.rs: sha256:dbd160432f44090337ba526de9efcad47b332b0513d36cf28d8af62acf192bd9
-  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/02-decisions.md: sha256:ada5da125e9390dbbd0beac7958ac3fbe0691a2ade3ed5580b1b84a4d53de7ca
 tags:
 - macos
 - closing

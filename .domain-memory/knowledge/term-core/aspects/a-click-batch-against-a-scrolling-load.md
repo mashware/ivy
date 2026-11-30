@@ -1,15 +1,16 @@
 ---
 id: asp_a-click-batch-against-a-scrolling-load_db3wfm
 slug: a-click-batch-against-a-scrolling-load
-name: A bench gesture that clicks something the load keeps rewriting misses unless the target sits
-  outside the scroll region and the injector uses the latest painting only
+name: A bench gesture that clicks something the load keeps rewriting misses unless
+  the target sits outside the scroll region and the injector uses the latest painting
+  only
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-22T19:51:41.577Z'
-updated_at: '2026-11-30T10:29:27.014Z'
-last_verified: '2026-11-30T10:29:27.014Z'
+updated_at: '2026-11-30T20:08:12.302Z'
+last_verified: '2026-11-30T20:08:12.302Z'
 file_paths:
 - scripts/measure-frame.sh
 - crates/app/src/injected/links.rs
@@ -28,7 +29,7 @@ content_hashes:
   crates/app/tests/batches.rs: sha256:79ce1aad3832176e80970e2bc65ebdcf5e6df98ecd28b8c531a335c947026db9
   crates/host-load/src/lib.rs: sha256:b555e9e0f795161a9a3e4335a69437491012d05ad1b3f070071d4b5c3249825c
   crates/app/src/settings/editor/script.rs: sha256:903f13d79e1161b9d59cdc3bf4e9cc672e10b8bed64dcbca77970dbafd840829
-  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/02-decisions.md: sha256:ada5da125e9390dbbd0beac7958ac3fbe0691a2ade3ed5580b1b84a4d53de7ca
 tags:
 - bench
 - measurement

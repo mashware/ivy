@@ -1,15 +1,15 @@
 ---
 id: asp_a-dated-correction-is-a-claim-too_b43wkb
 slug: a-dated-correction-is-a-claim-too
-name: A dated correction in the decisions record is a claim about the present too — and three of one
-  review's blockers were the corrections themselves
+name: A dated correction in the decisions record is a claim about the present too
+  — and three of one review's blockers were the corrections themselves
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-28T16:49:54.503Z'
-updated_at: '2026-11-30T10:29:43.828Z'
-last_verified: '2026-11-30T10:29:43.828Z'
+updated_at: '2026-11-30T20:08:17.033Z'
+last_verified: '2026-11-30T20:08:17.033Z'
 file_paths:
 - docs/02-decisions.md
 - crates/app/tests/glossary.rs
@@ -17,7 +17,7 @@ file_paths:
 symbols:
 - NOT_OURS
 content_hashes:
-  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/02-decisions.md: sha256:ada5da125e9390dbbd0beac7958ac3fbe0691a2ade3ed5580b1b84a4d53de7ca
   crates/app/tests/glossary.rs: sha256:a8a8a1e052bd6c7f45d3a58a858821e5dc70961ca1f5a6a93a1954db5d2d7215
   crates/app/tests/decisions.rs: sha256:484f25c7995ae7b87f18ef0c0636a0f4ebe3fe70b094bc846d1e08029a706c1f
 tags:

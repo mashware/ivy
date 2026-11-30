@@ -1,15 +1,15 @@
 ---
 id: asp_what-is-stuck-to-a-cell-takes-no-column-but-is-text_w5ycas
 slug: what-is-stuck-to-a-cell-takes-no-column-but-is-text
-name: 'The engine keeps the zero-width characters stuck to each cell, and this crate was throwing
-  them away: that is why the symbol and its emoji version arrived identical'
+name: 'The engine keeps the zero-width characters stuck to each cell, and this crate
+  was throwing them away: that is why the symbol and its emoji version arrived identical'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-08-25T13:58:32.624Z'
-updated_at: '2026-11-30T10:24:19.257Z'
-last_verified: '2026-11-30T10:24:19.257Z'
+updated_at: '2026-11-30T20:07:08.021Z'
+last_verified: '2026-11-30T20:07:08.021Z'
 file_paths:
 - crates/term-core/src/view.rs
 - crates/term-core/src/screen.rs
@@ -23,7 +23,7 @@ symbols:
 content_hashes:
   crates/term-core/src/view.rs: sha256:a2854155c623ebd36e6e58b4616527e5a90a270bb39f4303eeb2615257efbdeb
   crates/term-core/src/screen.rs: sha256:032b70298a589df6ed03785adb07d1001fc61eb81e81ec864e91d1af0e7bddb4
-  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/02-decisions.md: sha256:ada5da125e9390dbbd0beac7958ac3fbe0691a2ade3ed5580b1b84a4d53de7ca
 tags:
 - term-core
 - unicode

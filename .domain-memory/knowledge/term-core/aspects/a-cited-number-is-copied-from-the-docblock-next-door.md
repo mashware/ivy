@@ -1,15 +1,15 @@
 ---
 id: asp_a-cited-number-is-copied-from-the-docblock-next-door_h3zmkt
 slug: a-cited-number-is-copied-from-the-docblock-next-door
-name: 'A number cited in a comment is copied from the docblock next door, never from the record it
-  names: one wrong figure reached thirteen places in five files'
+name: 'A number cited in a comment is copied from the docblock next door, never from
+  the record it names: one wrong figure reached thirteen places in five files'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-06T12:42:12.338Z'
-updated_at: '2026-11-30T10:24:25.350Z'
-last_verified: '2026-11-30T10:24:25.350Z'
+updated_at: '2026-11-30T20:07:14.496Z'
+last_verified: '2026-11-30T20:07:14.496Z'
 file_paths:
 - crates/app/src/fonts.rs
 - crates/app/src/lib.rs
@@ -26,7 +26,7 @@ content_hashes:
   crates/app/src/measure.rs: sha256:ce3c6db9288e407e93e019d6e20a0150fe1d987bb614abe12cf7cfd1ce9aee47
   crates/app/src/settings.rs: sha256:80ec1c2a9202f1f01c4a49ec003fefda648e80f9a07f4f5d9116aa1973f22ae9
   scripts/measure-frame.sh: sha256:51f706007aea8fc98bf48f601610eb06ac771e23afebd1f42bb94e6747202b72
-  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
+  docs/02-decisions.md: sha256:ada5da125e9390dbbd0beac7958ac3fbe0691a2ade3ed5580b1b84a4d53de7ca
 tags:
 - measurement
 - comments

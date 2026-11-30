@@ -7,8 +7,8 @@ status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-09T21:54:15.630Z'
-updated_at: '2026-11-30T10:26:32.992Z'
-last_verified: '2026-11-30T10:26:32.992Z'
+updated_at: '2026-11-30T20:07:56.122Z'
+last_verified: '2026-11-30T20:07:56.122Z'
 file_paths:
 - crates/app/src/settings.rs
 - docs/08-configuration.md
@@ -17,7 +17,7 @@ symbols:
 - the_document_publishes_keys_the_application_accepts
 content_hashes:
   crates/app/src/settings.rs: sha256:80ec1c2a9202f1f01c4a49ec003fefda648e80f9a07f4f5d9116aa1973f22ae9
-  docs/08-configuration.md: sha256:61900da362447f8230de233e5901ccd5672d3a20d1c1e3530328f1f5cac21e1a
+  docs/08-configuration.md: sha256:3bf59748a0846cbd40e589881529480d88e6ebdf9cac99c09d8488468b096c3b
 tags:
 - settings
 - guards
