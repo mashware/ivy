@@ -1524,3 +1524,98 @@ fn usage_batches_require_their_scope_and_a_synthetic_import() {
     assert!(invalidates_on("[ -z \"${USAGE:-}\" ]"));
     assert!(MEASURE.contains(r#"[ "$usage_tokens" = 160 ] ||"#));
 }
+
+#[cfg(unix)]
+#[test]
+fn dashboard_guards_require_each_painted_effect_and_capture() {
+    let function = MEASURE
+        .split("check_usage_report() {")
+        .nth(1)
+        .unwrap()
+        .split("# Graphical settings report validation")
+        .next()
+        .unwrap();
+    let shell = format!(
+        "set -eu\ncheck_usage_report() {{{function}\ninvalidate() {{ exit 7; }}\ncheck_usage_report\n"
+    );
+    let dir = std::env::temp_dir().join(format!("ivy282-dashboard-guards-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("report");
+    let valid = "usage measurement: dashboard, tokens=5956800\nUsage snapshot: frames=10, total=1ms\nUsage paint: frames=10, total=1ms\nUsage chip: frames=0, total=0ns\nallowance fixture windows: 2\nusage dashboard painted: overview_tokens=1, overview_cost=1, models=1, daily=1, hourly=1, allowances=1, sources=1, chart_rects=300, scrolled=1\nusage dashboard fixture: days=365, groups=102, crosses=37230, hourly=168, synthetic=in-memory\n";
+    let accepts = |report: &str| {
+        std::fs::write(&path, report).unwrap();
+        std::process::Command::new("sh")
+            .arg("-c")
+            .arg(&shell)
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("REPORT", &path)
+            .env("USAGE", "dashboard")
+            .output()
+            .unwrap()
+            .status
+            .success()
+    };
+    assert!(accepts(valid));
+    for field in [
+        "overview_tokens",
+        "overview_cost",
+        "models",
+        "daily",
+        "hourly",
+        "allowances",
+        "sources",
+        "scrolled",
+    ] {
+        assert!(
+            !accepts(&valid.replace(&format!("{field}=1"), &format!("{field}=0"))),
+            "zero {field}"
+        );
+        assert!(
+            !accepts(&valid.replace(&format!("{field}=1"), &format!("renamed_{field}:1"))),
+            "missing {field}"
+        );
+    }
+    assert!(!accepts(&valid.replace("chart_rects=300", "chart_rects=0")));
+    assert!(!accepts(
+        &valid.replace("chart_rects=300", "changed_chart:300")
+    ));
+    assert!(!accepts(&valid.replace("crosses=37230", "crosses=1")));
+    assert!(!accepts(
+        &valid.replace("Usage paint: frames=10, total=1ms\n", "")
+    ));
+    assert!(!accepts(&valid.replace(
+        "allowance fixture windows: 2",
+        "allowance fixture windows: 0"
+    )));
+    let allowances = valid.replace("dashboard, tokens=5956800", "allowances, tokens=160");
+    for (report, expected) in [
+        (allowances.clone(), true),
+        (
+            allowances.replace("allowances, tokens", "open, tokens"),
+            false,
+        ),
+        (
+            allowances.replace("Usage snapshot: frames=10", "Usage snapshot: frames=0"),
+            false,
+        ),
+    ] {
+        std::fs::write(&path, report).unwrap();
+        let result = std::process::Command::new("sh")
+            .arg("-c")
+            .arg(&shell)
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("REPORT", &path)
+            .env("USAGE", "allowances")
+            .output()
+            .unwrap();
+        assert_eq!(result.status.success(), expected);
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+windows_unix_omission!(
+    dashboard_guards_require_each_painted_effect_and_capture,
+    "unix-only: invokes sh to run POSIX report validation functions"
+);

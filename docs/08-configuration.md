@@ -1040,7 +1040,7 @@ keeps its flat roadmap order. No new configuration keys are introduced.
 
 ## Claude subscription allowance snapshots
 
-Open **AI usage**, then select **Enable allowance reporting**. Choose a launch
+Open **AI usage → Sources**, then select **Enable for this unmanaged Claude profile**. Choose a launch
 directory and preview the Claude Code statusline before launching it in an
 Ivy tab. Allowance consent applies to the current Ivy window and starts off
 in each new window. Local history has its own consent and uses its own data.
@@ -1067,3 +1067,18 @@ an unmanaged Claude profile. The **Setting sources** section in Claude
 Code's `/status` shows any server-managed policy. A locally managed Claude
 installation or an unresolved project statusline leaves setup unavailable.
 Managed Claude policy keeps its native precedence. [Claude Code statusline](https://code.claude.com/docs/en/statusline)
+
+
+## AI usage dashboard
+
+Open **AI usage** from the application menu, or from the title-bar usage summary. The window offers **Overview**, **Models**, **Daily**, **Hourly**, **Allowances** and **Sources**. Close or Escape returns keyboard input to the console.
+
+For historical views, select **All providers**, **Claude Code** or **Codex**, and 7, 30, 90 or 365 local calendar days. An optional exact model name applies to the shared historical scope. The header names the selected provider, dates and model, with each provider's collection time separately. Hourly always uses the last seven local dates; returning to a daily view restores its previous date range. Repeated local hours retain their UTC offset.
+
+Overview shows the API-rate cost estimate, authoritative known token total, active dated days and busiest day by tokens. Its daily chart stacks observed model contributions and switches between tokens and estimated cost. Models lists token components and orders complete observed model estimates first; partial, unknown and combined remainder groups remain explicitly unranked. Daily lists newest dates first and names a token-leading model only when the available detail proves one.
+
+An estimate is not a subscription charge. Missing rates, missing counters and arithmetic failures remain explicit; a partial known estimate is a lower bound. Missing values are unavailable rather than measured zero. Limited model detail, incomplete coverage and today's ongoing date remain labelled. The dashboard does not infer when missing historical files would have contributed.
+
+Allowances shows the current source selected for each provider, with its own observation time, remaining share, reset and pace. Historical filters do not turn it into allowance history. An expired, stale, failed or unsupported reading keeps its status. Manage collection folders, independent sign-in and official-client grants, refreshes and reporting setup in **Sources**. Opening or filtering a view grants no permission. **Stop collection for all providers** retains imported history; **Clear all collected usage...** requires confirmation and clears all providers regardless of the displayed filters.
+
+At narrow widths the headline cards reflow and tables scroll horizontally; the page body scrolls below the fixed header and navigation. Dashboard filters do not change the title bar's fixed today/30-day summary. No new configuration keys are added.

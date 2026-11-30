@@ -276,6 +276,11 @@ pub(crate) fn begin_pass(window: &mut Window, ui: &mut egui::Ui) {
         view.allowances.poll(started);
         window.timed_separately += view.timing.record(0, started.elapsed());
     }
+    if matches!(view.measured, Some(Measurement::Dashboard)) {
+        let started = Instant::now();
+        report::prepare_pass(view, &ctx);
+        window.timed_separately += view.timing.record(0, started.elapsed());
+    }
     if !view.measuring {
         let started = Instant::now();
         let now = chrono::Utc::now().timestamp();
@@ -379,19 +384,25 @@ fn show(
             close = crate::settings::editor::view::dialog::header(ui, "AI usage");
             dashboard::header(view, ui);
             let height = ui.available_height().max(40.0);
-            egui::ScrollArea::vertical()
+            let mut scroll = egui::ScrollArea::vertical()
                 .id_salt(("usage-scroll", view.dashboard.page))
-                .max_height(height)
-                .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 8.0;
-                    dashboard::body(
-                        view,
-                        ui,
-                        theme,
-                        #[cfg(target_os = "linux")]
-                        launch,
-                    );
-                });
+                .max_height(height);
+            if let Some(offset) = report::scroll_offset(view, ctx) {
+                scroll = scroll.vertical_scroll_offset(offset);
+            }
+            let scroll_output = scroll.show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 8.0;
+                let first_shape = report::shape_start(view, ui);
+                dashboard::body(
+                    view,
+                    ui,
+                    theme,
+                    #[cfg(target_os = "linux")]
+                    launch,
+                );
+                report::observe(view, ui, first_shape);
+            });
+            report::observe_scroll(view, scroll_output.state.offset.y);
         });
     if close || ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
         #[cfg(target_os = "linux")]

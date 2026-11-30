@@ -657,3 +657,87 @@ fn pending_source_setup_completes_while_another_page_is_active() {
         "{painted:?}"
     );
 }
+
+#[test]
+fn no_store_status_finishes_the_cleared_filtered_view_without_reusing_old_figures() {
+    let size = egui::vec2(1100.0, 740.0);
+    for page in [Page::Overview, Page::Models, Page::Daily, Page::Hourly] {
+        let mut view = fixture();
+        view.dashboard.page = page;
+        view.provider = Some(Provider::Claude);
+        view.applied_model = Some("model-alpha".into());
+        view.hide_result = true;
+        view.snapshot = Some(Snapshot::default());
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, size);
+        find(&painted, "Collection is off.");
+        find(
+            &painted,
+            "No stored usage. Manage local history in Sources.",
+        );
+        assert!(painted.iter().all(|t| {
+            t.value != "Updating selected scope..."
+                && t.value != "Waiting for selected history..."
+                && t.value != "240 tokens"
+                && t.value != "Daily usage"
+        }));
+    }
+}
+
+#[test]
+fn populated_overview_cards_keep_modal_width_inside_the_viewport() {
+    fn check(shape: &egui::Shape, screen: egui::Rect) {
+        match shape {
+            egui::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    check(shape, screen);
+                }
+            }
+            egui::Shape::Rect(r)
+                if r.rect.width() > screen.width() * 0.8
+                    && r.rect.height() > screen.height() * 0.8 =>
+            {
+                assert!(
+                    r.rect.left() >= -0.5 && r.rect.right() <= screen.right() + 0.5,
+                    "{:?}",
+                    r.rect
+                );
+            }
+            _ => {}
+        }
+    }
+    for size in [egui::vec2(1100.0, 740.0), egui::vec2(800.0, 480.0)] {
+        let mut view = fixture();
+        let t = &mut view.snapshot.as_mut().unwrap().totals;
+        t.estimate.as_mut().unwrap().partial = true;
+        t.estimate_causes.missing_rate = true;
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+        for pass in 0..4 {
+            #[cfg(target_os = "linux")]
+            let mut launch = None;
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |ui| {
+                    super::super::show(
+                        &mut view,
+                        ui.ctx(),
+                        &Theme::default(),
+                        #[cfg(target_os = "linux")]
+                        &mut launch,
+                    );
+                },
+            );
+            output.textures_delta.clear();
+            if pass >= 2 {
+                find(&texts(&output.shapes), "240 tokens");
+                for shape in &output.shapes {
+                    check(&shape.shape, screen);
+                }
+            }
+        }
+    }
+}

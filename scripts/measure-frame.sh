@@ -211,7 +211,10 @@
 # are synthetic fixture injections, not native console metadata.
 # Settings variants: settings-closed, settings-open and settings-fonts reuse C’s load.
 # Their global row has identical geometry; historical C keeps the row vetoed.
-# Usage variants run the same isolated synthetic import with AI usage closed or visible.
+# Usage controls import the same 160-token fixture. usage-dashboard paints in-memory
+# 365-day/102-group detail across all six pages, both chart metrics and scroll offsets.
+# Fixture replacement/preparation is declared as Usage snapshot; painters as Usage paint.
+# It measures neither collection nor provider operations.
 # EVERY BATCH IS RUN TWICE and the mean of the two is published, which is what the annex does. It is
 # not for precision: two runs that do not look alike give away a contaminated one, and a single run
 # cannot be audited. What this script does NOT reproduce is the wake-up figure the annex cites: that
@@ -291,8 +294,21 @@ check_usage_report() {
         [ "$mode" = open ] && [ "$snapshots" -gt 0 ] && [ "$paint" -gt 0 ] ||
             invalidate "usage-open did not measure the visible view"
     fi
+    if [ "${USAGE:-}" = dashboard ]; then
+        [ "$mode" = dashboard ] && [ "$paint" -gt 0 ] || invalidate "dashboard painter did not work"
+        for field in overview_tokens overview_cost models daily hourly allowances sources chart_rects scrolled; do
+            value=$(sed -n "s/^usage dashboard painted: .*${field}=\([0-9]*\).*/\1/p" "$REPORT")
+            case "$value" in ""|*[!0-9]*) invalidate "dashboard lacks painted $field capture" ;; esac
+            [ "$value" -gt 0 ] || invalidate "dashboard did not paint $field"
+        done
+        grep -q "^usage dashboard fixture: days=365, groups=102, crosses=37230, hourly=168, synthetic=in-memory$" "$REPORT" || invalidate "dashboard detail fixture missing"
+    fi
     if [ "${USAGE:-}" = allowances ]; then
-        [ "$mode" = allowances ] && [ "$snapshots" -gt 0 ] && [ "$paint" -gt 0 ] &&
+        [ "$mode" = allowances ] && [ "$snapshots" -gt 0 ] ||
+            invalidate "usage-allowances did not measure its requested mode and snapshot"
+    fi
+    if [ "${USAGE:-}" = allowances ] || [ "${USAGE:-}" = dashboard ]; then
+        [ "$paint" -gt 0 ] &&
             [ "$allowance_windows" = 2 ] ||
             invalidate "usage-allowances did not paint both synthetic windows"
     else
@@ -305,7 +321,7 @@ check_usage_report() {
     if [ -z "${USAGE:-}" ]; then
         [ "$mode:$snapshots:$paint" = none:0:0 ] ||
             invalidate "usage work leaked into an unrelated batch"
-    else
+    elif [ "${USAGE:-}" != dashboard ]; then
         [ "$usage_tokens" = 160 ] ||
             invalidate "usage measurement did not import the approved synthetic fixture"
     fi
@@ -576,7 +592,9 @@ if [ "${MEASURE_AS_CONSOLE:-}" != "1" ] && [ "${1:-}" = compare ]; then
             -e 's/^settings chrome: */settings chrome /p' \
             -e 's/^settings UI: */settings /p' \
             -e 's/^settings mode: */settings mode /p' \
+            -e 's/^usage measurement: dashboard, tokens=.*/usage measurement: dashboard/' \
             -e 's/^usage measurement: */usage measurement /p' \
+            -e 's/^usage dashboard fixture: */usage dashboard fixture /p' \
             -e 's/^board mode: */board mode /p' \
             -e 's/^tabs: */tabs /p' \
             -e 's/^  pane [0-9]*: */pane /p' \
@@ -688,7 +706,7 @@ if [ "${MEASURE_AS_CONSOLE:-}" = "1" ]; then
 fi
 
 # ── Batch mode ──────────────────────────────────────────────────────────────────
-BATCH=${1:?the batch is missing: A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z or dock-v2-4-closed/open}
+BATCH=${1:?the batch is missing: A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z or dock-v2-4-closed/open, usage-closed/open/allowances/dashboard}
 case "$BATCH" in
     board-rich-*|board-4-*|board-16-*)
         echo "$BATCH is a frozen overlay-era Board regime; use dock-v2-4-closed/open for current dock measurements" >&2
@@ -737,7 +755,7 @@ case "$BATCH" in
     projects) TABS=1; PANES=2x2; DUMPING=4; DRAGS=0; GESTURE=console; HEADER=1; INTEGRATED_CHROME=1; CHROME_EXPECTED_VISIBLE=4 ;;
     chrome|chrome-zoom) TABS=2; PANES=2x1; DUMPING=4; DRAGS=0; GESTURE=console; HEADER=1; INTEGRATED_CHROME=${BATCH#chrome}; INTEGRATED_CHROME=${INTEGRATED_CHROME#-}; INTEGRATED_CHROME=${INTEGRATED_CHROME:-1} ;;
     settings-apply) TABS=2; PANES=2x1; DUMPING=2; DRAGS=0; GESTURE=console; SETTINGS=apply ;;
-    usage-closed|usage-open|usage-allowances) TABS=1; PANES=2x1; DUMPING=2; DRAGS=0; GESTURE=console; INTEGRATED_CHROME=1; USAGE=${BATCH#usage-} ;;
+    usage-closed|usage-open|usage-allowances|usage-dashboard) TABS=1; PANES=2x1; DUMPING=2; DRAGS=0; GESTURE=console; INTEGRATED_CHROME=1; USAGE=${BATCH#usage-} ;;
     settings-closed|settings-open|settings-fonts) TABS=1; PANES=2x1; DUMPING=2; DRAGS=0; GESTURE=console; SETTINGS=${BATCH#settings-} ;;
     A|B|C|D) TABS=1; PANES=2x1; DUMPING=2; DRAGS=0; GESTURE=console ;;
     E)       TABS=1; PANES=2x1; DUMPING=2; DRAGS=100000; GESTURE=search; SEARCH=1 ;; # two, and SEARCHING the left console's scrollback while both dump: its control is C, LEFT against LEFT, because the two consoles of one run already differ with no gesture (D61)
@@ -763,7 +781,7 @@ case "$BATCH" in
     Y)       TABS=1; PANES=2x1; DUMPING=2; DRAGS=0; GESTURE=console; CONTROL=1; LARGE=1; PATCHES=1 ;; # X, and patching it with U's ops: its control is X
     Z)       TABS=1; PANES=2x1; DUMPING=2; DRAGS=0; GESTURE=console; PANEL_EMOJI=1 ;;  # two, and the only one whose PANELS carry emoji: the consoles dump ASCII, so its control is C
     W)       TABS=1; PANES=2x1; DUMPING=2; DRAGS=100000; GESTURE=link; LINKS=1 ;; # two, and OPENING links of all three sources with the desktop hand-off suppressed: its nearest is C, but its consoles also rewrite two link rows and its panel paints a link label, so W − C is not the gesture alone
-    *) echo "unknown batch «$BATCH»: use A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y or Z" >&2; exit 2 ;;
+    *) echo "unknown batch «$BATCH»: use A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z or usage-closed/open/allowances/dashboard" >&2; exit 2 ;;
 esac
 # **Why the dragging batch asks for a hundred thousand gestures**: the number is deliberately above
 # what fits, because what is needed is for the gesture to last **from start to finish**. A batch that
@@ -1303,7 +1321,7 @@ fi
 case "$BATCH" in
     A) : ;;                       # no panel: nobody publishes anything
     B) seed quiet & ;;
-    projects|ligatures-on|ligatures-off|dock-v2-4-closed|dock-v2-4-open|board-rich-closed|board-rich-open|board-4-closed|board-4-open|board-16-closed|board-16-open|chrome|chrome-zoom|settings-apply|settings-closed|settings-open|settings-fonts|usage-closed|usage-open|usage-allowances|colr|C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z) seed talkative & ;;
+    projects|ligatures-on|ligatures-off|dock-v2-4-closed|dock-v2-4-open|board-rich-closed|board-rich-open|board-4-closed|board-4-open|board-16-closed|board-16-open|chrome|chrome-zoom|settings-apply|settings-closed|settings-open|settings-fonts|usage-closed|usage-open|usage-allowances|usage-dashboard|colr|C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z) seed talkative & ;;
 esac
 
 echo "batch $BATCH · $TABS tab(s) of $PANES · $DUMPING of $DIRECTORIES consoles dumping $MIB MiB · window $WINDOW_SIZE · do not touch the machine until it closes" >&2

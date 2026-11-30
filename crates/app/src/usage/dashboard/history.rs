@@ -188,13 +188,16 @@ pub(super) fn overview(ui: &mut egui::Ui, s: &Snapshot) {
         ("Busiest day by tokens", busiest),
     ];
     let columns = if ui.available_width() >= 850.0 { 4 } else { 2 };
-    let card_width = ((ui.available_width() - 16.0 * columns as f32) / columns as f32).max(110.0);
+    let frame = egui::Frame::group(ui.style());
+    let card_width = ((ui.available_width() - 12.0 * (columns - 1) as f32) / columns as f32
+        - frame.total_margin().sum().x)
+        .max(110.0);
     egui::Grid::new("usage-kpis")
         .num_columns(columns)
         .spacing([12.0, 12.0])
         .show(ui, |ui| {
             for (i, (label, value)) in cards.iter().enumerate() {
-                egui::Frame::group(ui.style()).show(ui, |ui| {
+                frame.show(ui, |ui| {
                     ui.set_width(card_width);
                     ui.vertical(|ui| {
                         ui.small(*label);

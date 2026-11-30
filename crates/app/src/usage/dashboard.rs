@@ -33,6 +33,16 @@ pub(super) struct State {
     metric: chart::Metric,
     prepared: history::Prepared,
 }
+pub(super) fn measured_cost(state: &State) -> bool {
+    state.metric == chart::Metric::Cost
+}
+pub(super) fn measure_metric(state: &mut State, cost: bool) {
+    state.metric = if cost {
+        chart::Metric::Cost
+    } else {
+        chart::Metric::Tokens
+    };
+}
 impl View {
     pub(super) fn effective_period(&self) -> Period {
         if self.granularity == Granularity::Hour {
@@ -207,6 +217,12 @@ pub(super) fn body(
             }
             if snapshot_has_partial_codex(view.snapshot.as_ref()) {
                 ui.small("Codex coverage can be incomplete. Compressed rollouts and unverified fork history are skipped.");
+            }
+            if view.snapshot.as_ref().is_some_and(|s| {
+                s.range.is_none() && !s.has_history && s.status == Status::Disabled
+            }) {
+                ui.label("No stored usage. Manage local history in Sources.");
+                return;
             }
             if view.hide_result {
                 ui.label("Updating selected scope...");
