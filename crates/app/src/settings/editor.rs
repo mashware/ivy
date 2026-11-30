@@ -12,8 +12,15 @@ mod timing;
 pub(crate) mod view;
 use timing::Timing;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct UsageEnableIntent {
+    pub sign_in: bool,
+    pub client: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct Editor {
+    pub(crate) usage_enable_intent: UsageEnableIntent,
     enabled: bool,
     entry_rect: Option<egui::Rect>,
     font_rect: Option<egui::Rect>,
@@ -53,6 +60,10 @@ impl Editor {
         self.open_from_chrome();
         self.section = 2;
     }
+    pub(crate) fn open_usage_from_chrome(&mut self) {
+        self.open_from_chrome();
+        self.section = 5;
+    }
     pub fn resolved(entry: super::Entry, mode: Option<&str>) -> Self {
         let measuring = matches!(entry, super::Entry::Measuring);
         Self {
@@ -77,6 +88,7 @@ impl Editor {
 
     fn open(&mut self, path: Option<PathBuf>) {
         let started = Instant::now();
+        self.usage_enable_intent = Default::default();
         self.message.clear();
         self.preview = Default::default();
         self.picker_open = false;

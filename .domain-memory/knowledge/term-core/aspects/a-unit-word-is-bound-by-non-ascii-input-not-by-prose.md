@@ -1,36 +1,35 @@
 ---
 id: asp_a-unit-word-is-bound-by-non-ascii-input-not-by-prose_evaxr8
 slug: a-unit-word-is-bound-by-non-ascii-input-not-by-prose
-name: >-
-  A byte count called «characters» is invisible to every prose guard; only a
-  test with non-ASCII input binds the unit, and every held-paste fixture was
-  ASCII
+name: A byte count called «characters» is invisible to every prose guard; only a test with non-ASCII
+  input binds the unit, and every held-paste fixture was ASCII
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-28T19:29:58.705Z'
-updated_at: '2026-09-28T19:29:58.705Z'
-last_verified: '2026-09-28T19:29:58.705Z'
+updated_at: '2026-11-30T10:29:46.654Z'
+last_verified: '2026-11-30T10:29:46.654Z'
 file_paths:
-  - crates/app/src/keyboard.rs
-  - crates/app/tests/prose.rs
-  - crates/app/src/panel.rs
+- crates/app/src/keyboard.rs
+- crates/app/tests/prose.rs
+- crates/app/src/panel.rs
 symbols:
-  - the_longest_line
-  - 'HeldPaste::sentence'
-  - sanitize
+- the_longest_line
+- HeldPaste::sentence
+- sanitize
 content_hashes:
-  crates/app/src/keyboard.rs: 'sha256:705ffab7bb4b6c5c5c0e8cbcf1ba93021b4f54c21baa691bcb0858b7b0dee681'
-  crates/app/tests/prose.rs: 'sha256:3ce39d39bbf9d44e6542d61c9a9caf682dc064f5dc965f79c7b711d98407f68c'
-  crates/app/src/panel.rs: 'sha256:f495bf7dc35ff9c87608b823ccfdcc53446b6a03ad80f35f2729ae7951844dfa'
+  crates/app/src/keyboard.rs: sha256:2be24bba7f8a0da42ccb769579e2dbc267239b7b5abba4f67765c82651d3e233
+  crates/app/tests/prose.rs: sha256:f6d71906980914c0837f1f445ccee4a33fdb9d29ef9044764b56dd4a50c8c974
+  crates/app/src/panel.rs: sha256:8cc1f853bd308cd4f35e7d40e887c44ddbce67a8aabb4a1070da8421099ff0ef
 tags:
-  - test-disguise
-  - guards
-  - units
-  - measurement
+- test-disguise
+- guards
+- units
+- measurement
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

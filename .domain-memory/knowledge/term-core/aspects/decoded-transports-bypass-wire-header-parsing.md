@@ -7,8 +7,8 @@ status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-28T23:05:09.017Z'
-updated_at: '2026-11-28T23:05:09.017Z'
-last_verified: '2026-11-28T23:05:09.017Z'
+updated_at: '2026-11-30T10:33:00.857Z'
+last_verified: '2026-11-30T10:33:00.857Z'
 file_paths:
 - crates/app/src/usage/oauth/http.rs
 - crates/app/src/usage/oauth/tests.rs
@@ -19,14 +19,15 @@ symbols:
 - retry_after_is_not_shortened_or_overflowed_by_fast_open_refresh
 content_hashes:
   crates/app/src/usage/oauth/http.rs: sha256:863581d50db1ba8e292c00e903675efeae5fc7156911958550f7e2d89af88923
-  crates/app/src/usage/oauth/tests.rs: sha256:569ce55e9e30b7868c2e1a482d074795a12f193d4715c5161daffe65eea1b536
-  crates/app/src/usage/oauth/feed.rs: sha256:7aaeaad23036ec523af527a3a706e81c94a211b3a7185fa67750a3d5d52663b3
+  crates/app/src/usage/oauth/tests.rs: sha256:def9a7d170c4dd7bb231aa3d0b7d56d88ca547d016dcea219abead3208a26d99
+  crates/app/src/usage/oauth/feed.rs: sha256:28c27822a30654c528eb8e7e6aa9bd567bfe87a54a6163d9b57cad45f2775763
 tags:
 - http
 - retry-after
 - test-disguise
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

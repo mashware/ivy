@@ -1,36 +1,36 @@
 ---
 id: asp_a-counting-guard-must-read-past-the-test-cut_ktg434
 slug: a-counting-guard-must-read-past-the-test-cut
-name: >-
-  `production_lines` stops at the first `mod tests`, so a guard that counts
-  callers of a private item can be walked straight past — twice, measured
+name: '`production_lines` stops at the first `mod tests`, so a guard that counts callers of a private
+  item can be walked straight past — twice, measured'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-11T20:22:43.578Z'
-updated_at: '2026-09-11T20:22:43.578Z'
-last_verified: '2026-09-11T20:22:43.578Z'
+updated_at: '2026-11-30T10:26:48.701Z'
+last_verified: '2026-11-30T10:26:48.701Z'
 file_paths:
-  - crates/app/tests/shape.rs
-  - crates/app/src/keyboard.rs
-  - crates/app/src/pty_output.rs
+- crates/app/tests/shape.rs
+- crates/app/src/keyboard.rs
+- crates/app/src/pty_output.rs
 symbols:
-  - production_lines
-  - outside_the_test_modules
-  - a_gate_that_is_private_on_purpose_still_has_its_counted_callers
-  - paste
+- production_lines
+- outside_the_test_modules
+- a_gate_that_is_private_on_purpose_still_has_its_counted_callers
+- paste
 content_hashes:
-  crates/app/tests/shape.rs: 'sha256:dafb615269cba5e6910c01d4fe77981f158c73a3cec9b2e736bd3728e0f7de99'
-  crates/app/src/keyboard.rs: 'sha256:674ef9ba2cadfedfe82afb9a68b85b927a7365571191ca99b6863ddc634c1af3'
-  crates/app/src/pty_output.rs: 'sha256:e86ddf6c839cd5597c18e2a1a61ee4128cae5d001d589c146bead8f237cf3f2d'
+  crates/app/tests/shape.rs: sha256:623c1068240174e77cae098123a10d5e67155b73e67765c03dbd5580b9597765
+  crates/app/src/keyboard.rs: sha256:2be24bba7f8a0da42ccb769579e2dbc267239b7b5abba4f67765c82651d3e233
+  crates/app/src/pty_output.rs: sha256:c3b9c97dca89b8d144b1611f5fb570ea3a1630f644c15af0534a20e7a5b1c717
 tags:
-  - guards
-  - d28
-  - d30
-  - mutation
+- guards
+- d28
+- d30
+- mutation
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

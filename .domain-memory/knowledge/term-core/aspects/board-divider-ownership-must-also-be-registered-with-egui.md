@@ -7,22 +7,23 @@ status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-25T10:44:21.965Z'
-updated_at: '2026-11-25T10:44:21.965Z'
-last_verified: '2026-11-25T10:44:21.965Z'
+updated_at: '2026-11-30T10:31:24.939Z'
+last_verified: '2026-11-30T10:31:24.939Z'
 file_paths:
-  - crates/app/src/board/milestones/columns.rs
-  - crates/app/src/board/milestones/tests.rs
+- crates/app/src/board/milestones/columns.rs
+- crates/app/src/board/milestones/tests.rs
 symbols: []
 content_hashes:
-  crates/app/src/board/milestones/columns.rs: 'sha256:a97bbd06bc2b6aefea38ca0159828ec5bbc4b5e989f4ad4d0d3ab23fa7f8e1f7'
-  crates/app/src/board/milestones/tests.rs: 'sha256:c1937b25a2cbcc1b251c13d10c961a0d50db865d46b777da521d0344dec65cf3'
+  crates/app/src/board/milestones/columns.rs: sha256:285dc7f505aa98286749726e64d152b7bdc42e54493b5088780a245ba3d2c6c5
+  crates/app/src/board/milestones/tests.rs: sha256:3499cd93ec39b16d51d9f31cee3f2350c64d02d8b332997cdbf86915e72c9711
 tags:
-  - egui
-  - board
-  - pointer
-  - touch
+- egui
+- board
+- pointer
+- touch
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

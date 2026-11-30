@@ -1,45 +1,45 @@
 ---
 id: asp_splitting-in-parallel-fails-between-files_tekr4a
 slug: splitting-in-parallel-fails-between-files
-name: >-
-  Splitting a translation across parallel agents does not fail inside a file:
-  it fails BETWEEN files, and the glossary guard cannot see it
+name: 'Splitting a translation across parallel agents does not fail inside a file: it fails BETWEEN
+  files, and the glossary guard cannot see it'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-03T16:07:08.972Z'
-updated_at: '2026-09-03T16:07:08.972Z'
-last_verified: '2026-09-03T16:07:08.972Z'
+updated_at: '2026-11-30T10:24:01.498Z'
+last_verified: '2026-11-30T10:24:01.498Z'
 file_paths:
-  - crates/app/src/panel.rs
-  - crates/app/src/measure.rs
-  - crates/app/src/session.rs
-  - crates/app/tests/glossary.rs
-  - crates/app/tests/prose.rs
-  - docs/02-decisions.md
+- crates/app/src/panel.rs
+- crates/app/src/measure.rs
+- crates/app/src/session.rs
+- crates/app/tests/glossary.rs
+- crates/app/tests/prose.rs
+- docs/02-decisions.md
 symbols:
-  - set_aside
-  - PanelTiling
-  - Tiling
-  - 'Action::SplitRight'
-  - GLOSSARY_CLEAN_FILES
+- set_aside
+- PanelTiling
+- Tiling
+- Action::SplitRight
+- GLOSSARY_CLEAN_FILES
 content_hashes:
-  crates/app/src/panel.rs: 'sha256:0cd7f08563db761ba4ba5eaa9a622b5f190737996094a503ebb2f0914785c966'
-  crates/app/src/measure.rs: 'sha256:b1880ad9f4993a2551dc9c33cff803f5bfafa3400490943a915b284ad1935861'
-  crates/app/src/session.rs: 'sha256:b7824b96a3e438e7695ed87ccecbe9d65ed9dd16258b5e74ba3c39c8008f09e3'
-  crates/app/tests/glossary.rs: 'sha256:bb3266feceb40eb1c3c4847deb16921f3432c141ca48f81cb8d8ab367e00fa32'
-  crates/app/tests/prose.rs: 'sha256:b3b194d61079eaeef5626f13b7b1d59f308fe619c376a967181913fc0c47b441'
-  docs/02-decisions.md: 'sha256:4eb23bb4f11a5f60d8d236644be773469b8f5a617d1657294e0b9d39d4c9872a'
+  crates/app/src/panel.rs: sha256:8cc1f853bd308cd4f35e7d40e887c44ddbce67a8aabb4a1070da8421099ff0ef
+  crates/app/src/measure.rs: sha256:ce3c6db9288e407e93e019d6e20a0150fe1d987bb614abe12cf7cfd1ce9aee47
+  crates/app/src/session.rs: sha256:834c10e0547ad4c8f00cc3d08cdf4fc08da8cd747e8b84e38c0e675bbccc339a
+  crates/app/tests/glossary.rs: sha256:a8a8a1e052bd6c7f45d3a58a858821e5dc70961ca1f5a6a93a1954db5d2d7215
+  crates/app/tests/prose.rs: sha256:f6d71906980914c0837f1f445ccee4a33fdb9d29ef9044764b56dd4a50c8c974
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
 tags:
-  - d27
-  - f2.12
-  - translation
-  - glossary
-  - guards
-  - fan-out
+- d27
+- f2.12
+- translation
+- glossary
+- guards
+- fan-out
 feature_id: feat_migration-to-english_xnx8mc
 ---
+
 
 ## What it does
 
@@ -79,8 +79,10 @@ What a translation delivery **claims about itself** is verified by counting, not
 
 **The glossary that decides**: `docs/02-decisions.md`, annex of D27 — `:3620` and `:3633` («the thing is a `Pane`, and the gesture is `split`», with Ghostty cited as the terminal that uses `split` for the thing, that is, the option the decision weighed and discarded), `:3657` and `:3667` (`Reparto`→`Tiling`), `:3716` (`Division`→`Pane`), `:3687` (the batch letters are not translated). Line numbers as of 28 September 2026.
 
-**The places that give themselves away**: `crates/app/src/panel.rs:42`, `:53`, `:85`.
+**Historical places that gave themselves away in September 2026**: `crates/app/src/panel.rs:42`, `:53`, `:85`.
 
 **The guards and their scope**: `crates/app/tests/glossary.rs` (identifiers; its header declares prose out of scope) and `crates/app/tests/prose.rs` (the prose, since #12).
 
-**The two islands that were not declared**: `crates/app/src/keyboard.rs:1255-1258`, the retired Spanish action names that a guard claims the terminal **rejects**; and `crates/app/src/settings.rs:1668-1670`, fixtures of the comment parser.
+**The two historical islands that were not declared**: `crates/app/src/keyboard.rs:1255-1258`, the retired Spanish action names that a guard claims the terminal **rejects**; and `crates/app/src/settings.rs:1668-1670`, fixtures of the comment parser.
+
+The examples and source line numbers above describe the September 2026 review. Consult D27 in `docs/02-decisions.md` and the current `crates/app/tests/glossary.rs` and `crates/app/tests/prose.rs` for the maintained rules and guards.

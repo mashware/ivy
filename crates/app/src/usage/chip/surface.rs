@@ -2,7 +2,7 @@
 //! by decision (#283): a glance at the allowances must not stop anybody typing, and only modal
 //! surfaces may dim the consoles.
 
-use super::{Agent, Item, Part, Source, Tone, items, templates, width};
+use super::{Agent, Item, Part, Source, Tone, preferences};
 use crate::{
     Window,
     theme::{Roles, Theme},
@@ -46,7 +46,16 @@ pub(crate) struct Chip {
     slot: f32,
     /// The live chip's width, which the box hugs inside the slot.
     live: f32,
-    measured_for: Option<(bool, bool, bool, u32)>,
+    measured_for: Option<(
+        bool,
+        bool,
+        bool,
+        u32,
+        crate::settings::BarItems,
+        crate::settings::PercentMode,
+    )>,
+    pub(super) preferences: crate::settings::Usage,
+    pub(super) anchor: Option<Rect>,
     pub(super) popover: bool,
     /// Whether the summary was open on the last pass, to tell when it opens.
     pub(super) was_open: bool,
@@ -59,6 +68,16 @@ pub(crate) struct Chip {
 }
 
 impl Chip {
+    pub(crate) fn is_open(&self) -> bool {
+        self.popover
+    }
+    fn cost_visible(&self) -> bool {
+        self.cost.enabled
+            && self
+                .preferences
+                .bar_items
+                .contains(crate::settings::BarItem::CostToday)
+    }
     pub(crate) fn slot(&self) -> f32 {
         self.slot
     }
@@ -73,35 +92,46 @@ impl Chip {
         self.tab = None;
     }
 
-    /// Rebuilds the items from this frame's readings, and the slot only when the enabled set or
-    /// the scale changed: the slot follows what the chip may say, never what it says now.
+    /// Reserve the slot against bounded templates (D134/D137), including display preferences.
+    /// Live percentages must not move neighboring tabs.
     pub(super) fn update(&mut self, ctx: &egui::Context, claude: Source, codex: Source, now: i64) {
-        self.items = items(&claude, &codex, now, &chrono::Local);
+        self.items = preferences::selected(
+            &claude,
+            &codex,
+            now,
+            &chrono::Local,
+            self.preferences,
+            false,
+        );
         let key = (
             claude.enabled(),
             codex.enabled(),
-            self.cost.enabled,
+            self.cost_visible(),
             ctx.pixels_per_point().to_bits(),
+            self.preferences.bar_items,
+            self.preferences.percent,
         );
         if self.measured_for != Some(key) {
-            let templates = templates(&claude, &codex);
-            self.slot = width(&templates, &mut |text| measure(ctx, text));
-            if self.cost.enabled {
+            let templates =
+                preferences::selected(&claude, &codex, now, &chrono::Local, self.preferences, true);
+            self.slot =
+                preferences::width(&templates, self.preferences, &mut |text| measure(ctx, text));
+            if self.cost_visible() {
                 self.slot += cost_width(ctx, !templates.is_empty(), super::cost::TEMPLATE);
             }
             self.measured_for = Some(key);
         }
-        self.live = width(&self.items, &mut |text| measure(ctx, text));
-        if self.cost.enabled {
+        self.live = preferences::width(&self.items, self.preferences, &mut |text| {
+            measure(ctx, text)
+        });
+        if self.cost_visible() {
             self.live += cost_width(
                 ctx,
                 !self.items.is_empty(),
                 &super::cost::label(&self.cost).0,
             );
         }
-        if self.items.is_empty() && !self.cost.enabled {
-            self.close_summary();
-        } else if let Some(at) = super::next_change(&[&claude, &codex], now) {
+        if let Some(at) = super::next_change(&[&claude, &codex], now) {
             // A window at rest paints nothing, so the stale flip and a reset need their own frame.
             let wait = u64::try_from(at - now).unwrap_or_default();
             ctx.request_repaint_after(std::time::Duration::from_secs(wait));
@@ -138,6 +168,9 @@ fn measure(ctx: &egui::Context, text: &str) -> f32 {
 
 /// Paints the chip on its slot; a click opens the summary under it, or closes it.
 pub(crate) fn paint(window: &mut Window, ui: &egui::Ui, slot: Rect) {
+    if slot.is_positive() {
+        window.usage.chip.anchor = Some(slot);
+    }
     if paint_chip(window, ui, slot) {
         let state = &mut window.usage.chip;
         state.popover = !state.popover;
@@ -151,7 +184,7 @@ pub(crate) fn paint(window: &mut Window, ui: &egui::Ui, slot: Rect) {
 fn paint_chip(window: &Window, ui: &egui::Ui, slot: Rect) -> bool {
     let state = &window.usage.chip;
     let rect = state.hugged(slot);
-    if state.items.is_empty() && !state.cost.enabled || !rect.is_positive() {
+    if state.items.is_empty() && !state.cost_visible() || !rect.is_positive() {
         return false;
     }
     let roles = crate::ui::style::roles(ui.ctx(), &window.theme);
@@ -192,7 +225,12 @@ fn paint_chip(window: &Window, ui: &egui::Ui, slot: Rect) -> bool {
             text(&mut x, super::SEPARATOR, roles.line2);
             x += super::ITEM_GAP;
         }
-        if index == 0 || state.items[index - 1].agent != item.agent {
+        if state
+            .preferences
+            .bar_items
+            .contains(crate::settings::BarItem::AgentDot)
+            && preferences::has_dot(&state.items, index)
+        {
             painter.circle_filled(
                 egui::pos2(x + super::DOT / 2.0, y),
                 super::DOT / 2.0,
@@ -211,7 +249,7 @@ fn paint_chip(window: &Window, ui: &egui::Ui, slot: Rect) -> bool {
             text(&mut x, piece, color);
         }
     }
-    if state.cost.enabled {
+    if state.cost_visible() {
         if !state.items.is_empty() {
             x += super::ITEM_GAP;
             text(&mut x, super::SEPARATOR, roles.line2);

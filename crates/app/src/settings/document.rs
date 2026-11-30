@@ -46,6 +46,10 @@ fn canonical(key: &str) -> Option<String> {
         return None;
     }
     [
+        "usage.bar.items",
+        "usage.bar.percent",
+        "usage.codex.sign_in",
+        "usage.codex.client",
         "startup.restore",
         "board.arrangement",
         "gentle.enabled",
@@ -73,6 +77,10 @@ fn canonical(key: &str) -> Option<String> {
 impl Document {
     pub fn new(source: String) -> Self {
         let mut keys: Vec<String> = [
+            "usage.bar.items",
+            "usage.bar.percent",
+            "usage.codex.sign_in",
+            "usage.codex.client",
             "startup.restore",
             "board.arrangement",
             "gentle.enabled",

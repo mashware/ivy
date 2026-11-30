@@ -1,43 +1,42 @@
 ---
 id: asp_the-formatter-decides-what-the-ratchet-counts_p5cykt
 slug: the-formatter-decides-what-the-ratchet-counts
-name: >-
-  The formatter decides whether one more argument costs the ratchet: sixty
-  characters of arguments, not a hundred columns of line
+name: Rustfmt layout can spend the production-line ratchet
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-10T22:23:57.903Z'
-updated_at: '2026-09-10T22:23:57.903Z'
-last_verified: '2026-09-10T22:23:57.903Z'
+updated_at: '2026-11-30T10:26:38.253Z'
+last_verified: '2026-11-30T10:26:38.253Z'
 file_paths:
-  - crates/app/src/lib.rs
-  - crates/app/src/pty_output.rs
-  - crates/app/tests/shape.rs
+- crates/app/src/lib.rs
+- crates/app/src/pty_output.rs
+- crates/app/tests/shape.rs
 symbols:
-  - Silences
-  - pick_up
-  - PUMP_BUDGET
+- Silences
+- pick_up
+- PUMP_BUDGET
 content_hashes:
-  crates/app/src/lib.rs: 'sha256:171c1421de9c4a6d0646eb0c98664b64626350b32415c7e52c7c788d0838ed09'
-  crates/app/src/pty_output.rs: 'sha256:e86ddf6c839cd5597c18e2a1a61ee4128cae5d001d589c146bead8f237cf3f2d'
-  crates/app/tests/shape.rs: 'sha256:dafb615269cba5e6910c01d4fe77981f158c73a3cec9b2e736bd3728e0f7de99'
+  crates/app/src/lib.rs: sha256:71f680d1eb63bce74513252e59d4cbb370074d074fab378619d8242ab298cb68
+  crates/app/src/pty_output.rs: sha256:c3b9c97dca89b8d144b1611f5fb570ea3a1630f644c15af0534a20e7a5b1c717
+  crates/app/tests/shape.rs: sha256:623c1068240174e77cae098123a10d5e67155b73e67765c03dbd5580b9597765
 tags:
-  - d28
-  - ratchet
-  - rustfmt
-  - measured
+- d28
+- ratchet
+- rustfmt
+- measured
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 
 **Whether one more argument costs `crates/app/src/lib.rs` production lines is decided by rustfmt, not by the code.** Measured while adding a fourth argument to `PtyOutput::pick_up`: the arguments' text went from 51 to 71 characters and the formatter split them **one per line**, taking the call from 3 lines to 6 — the file to 1 364 against the 1 362 D28's ratchet records, and the guard fired.
 
-The threshold is rustfmt's `fn_call_width`, **60 characters by default** (60% of `max_width` 100) — not the 100-column line limit everybody reasons about. A call whose arguments fit in 60 stays on one line however long the receiver chain is; one character over and every argument gets its own line, plus the closing paren. So **the ratchet is spent in fours, not in ones**.
+In the measured call, crossing rustfmt's default `fn_call_width` split the call and cost three production lines. Surrounding width and nesting also affect formatting; neither argument width alone nor this example guarantees a single-line or one-argument-per-line result.
 
-> A delivery that has to widen a call reached from `lib.rs` should count the arguments' characters **before** designing the signature. Under 60 is free; over 60 costs three or four lines in the file that may not grow.
+> Format the actual call and measure the ratchet before relying on its line cost. The measured 60-character threshold is a constraint of that example, not a free-line guarantee.
 
 **Binding the new value to a local does not help**: it buys the single-line call and pays a line for the binding. Measured: 3 lines before, 3 after — no growth, but no room either, and two names where there was none.
 

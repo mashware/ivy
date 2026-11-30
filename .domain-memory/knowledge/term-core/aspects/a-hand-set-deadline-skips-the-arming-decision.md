@@ -1,15 +1,15 @@
 ---
 id: asp_a-hand-set-deadline-skips-the-arming-decision_48vm42
 slug: a-hand-set-deadline-skips-the-arming-decision
-name: 'The saving tests expire the deadline by hand, which walks past the arming decision:
-  a rule that lives in arming is invisible to them'
+name: 'The saving tests expire the deadline by hand, which walks past the arming decision: a rule
+  that lives in arming is invisible to them'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-25T11:15:29.643Z'
-updated_at: '2026-11-28T23:05:54.901Z'
-last_verified: '2026-11-28T23:05:54.901Z'
+updated_at: '2026-11-30T10:29:32.204Z'
+last_verified: '2026-11-30T10:29:32.204Z'
 file_paths:
 - crates/app/src/lib.rs
 - crates/app/src/session.rs
@@ -27,9 +27,9 @@ symbols:
 content_hashes:
   crates/app/src/lib.rs: sha256:71f680d1eb63bce74513252e59d4cbb370074d074fab378619d8242ab298cb68
   crates/app/src/session.rs: sha256:834c10e0547ad4c8f00cc3d08cdf4fc08da8cd747e8b84e38c0e675bbccc339a
-  crates/app/src/usage/oauth/feed.rs: sha256:7aaeaad23036ec523af527a3a706e81c94a211b3a7185fa67750a3d5d52663b3
-  crates/app/src/usage/oauth/tests.rs: sha256:569ce55e9e30b7868c2e1a482d074795a12f193d4715c5161daffe65eea1b536
-  crates/app/src/usage.rs: sha256:9e274af0aff8648a8cd71989bd61e2632bdff5178318bd11755d11d9f620289c
+  crates/app/src/usage/oauth/feed.rs: sha256:28c27822a30654c528eb8e7e6aa9bd567bfe87a54a6163d9b57cad45f2775763
+  crates/app/src/usage/oauth/tests.rs: sha256:def9a7d170c4dd7bb231aa3d0b7d56d88ca547d016dcea219abead3208a26d99
+  crates/app/src/usage.rs: sha256:0406ac33b0f9d27563515a24991e5060033f045c15a9bc545e22a2078f3a06de
 tags:
 - tests
 - test-disguise
@@ -37,6 +37,7 @@ tags:
 - d16
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

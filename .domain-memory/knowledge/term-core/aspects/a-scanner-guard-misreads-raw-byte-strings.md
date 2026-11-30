@@ -1,32 +1,33 @@
 ---
 id: asp_a-scanner-guard-misreads-raw-byte-strings_wegp43
 slug: a-scanner-guard-misreads-raw-byte-strings
-name: >-
-  A hand-written Rust scanner in a guard misreads `br#"…"#`, and the fixture
-  that proves the fix binds only with an ODD number of inner quotes
+name: A hand-written Rust scanner in a guard misreads `br#"…"#`, and the fixture that proves the fix
+  binds only with an ODD number of inner quotes
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-25T20:11:50.444Z'
-updated_at: '2026-09-25T20:11:50.444Z'
-last_verified: '2026-09-25T20:11:50.444Z'
+updated_at: '2026-11-30T10:29:37.095Z'
+last_verified: '2026-11-30T10:29:37.095Z'
 file_paths:
-  - crates/app/tests/waits.rs
-  - crates/app/tests/glossary.rs
+- crates/app/tests/waits.rs
+- crates/app/tests/glossary.rs
 symbols:
-  - opens_a_raw_string
-  - layers
-  - judge
+- opens_a_raw_string
+- layers
+- judge
 content_hashes:
-  crates/app/tests/glossary.rs: 'sha256:b14923f243f488348770036e11496b093be8b8678bdfef85228c15874702c1ca'
+  crates/app/tests/waits.rs: sha256:3dbca8b078d04d176fffa6c9c2ce7b5e2c966b1b4299c752c65670795f77efc0
+  crates/app/tests/glossary.rs: sha256:a8a8a1e052bd6c7f45d3a58a858821e5dc70961ca1f5a6a93a1954db5d2d7215
 tags:
-  - testing
-  - guards
-  - mutation
-  - scanner
+- testing
+- guards
+- mutation
+- scanner
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

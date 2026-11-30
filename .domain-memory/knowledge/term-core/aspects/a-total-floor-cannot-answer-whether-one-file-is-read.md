@@ -1,34 +1,32 @@
 ---
 id: asp_a-total-floor-cannot-answer-whether-one-file-is-read_z4b4cv
 slug: a-total-floor-cannot-answer-whether-one-file-is-read
-name: >-
-  A guard that walks a list of files needs two floors: the total one cannot
-  catch the failure it was written for, because its slack is wider than most
-  single files
+name: 'A guard that walks a list of files needs two floors: the total one cannot catch the failure
+  it was written for, because its slack is wider than most single files'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-11T20:22:54.158Z'
-updated_at: '2026-09-11T20:22:54.158Z'
-last_verified: '2026-09-11T20:22:54.158Z'
+updated_at: '2026-11-30T10:26:54.239Z'
+last_verified: '2026-11-30T10:26:54.239Z'
 file_paths:
-  - crates/app/src/settings.rs
-  - crates/app/tests/prose.rs
+- crates/app/src/settings.rs
+- crates/app/tests/prose.rs
 symbols:
-  - COMMENT_LINES_AT_LEAST
-  - COMMENT_LINES_PER_FILE_AT_LEAST
-  - SOURCES
+- COMMENT_LINES_AT_LEAST
+- SOURCES
 content_hashes:
-  crates/app/src/settings.rs: 'sha256:b4bcf5132ae7c60dc9cccb4fedae1c93d77362d46527808e07d10c98d53a1040'
-  crates/app/tests/prose.rs: 'sha256:6a3dff196aac01ef74b59d6dc3d077e0ddd4c211cae097434f47b9b3a542f533'
+  crates/app/src/settings.rs: sha256:80ec1c2a9202f1f01c4a49ec003fefda648e80f9a07f4f5d9116aa1973f22ae9
+  crates/app/tests/prose.rs: sha256:f6d71906980914c0837f1f445ccee4a33fdb9d29ef9044764b56dd4a50c8c974
 tags:
-  - guards
-  - floors
-  - d27
-  - d28
+- guards
+- floors
+- d27
+- d28
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 
@@ -44,4 +42,4 @@ feature_id: feat_term-core_nx0g1r
 
 ## Where it lives
 
-`crates/app/src/settings.rs`, inside its `mod tests`: the `SOURCES` array, the total `sentences.len() >= N` and the per-file loop beside it. Its sibling with both floors is `crates/app/tests/prose.rs` (`COMMENT_LINES_AT_LEAST`, `COMMENT_LINES_PER_FILE_AT_LEAST`).
+The sentence walk and its per-file loop are in `crates/app/src/settings.rs`'s tests; three explicitly named modules must yield zero sentences. Its sibling in `crates/app/tests/prose.rs` stores per-file floors in `SOURCES` and a total backstop in `COMMENT_LINES_AT_LEAST`.

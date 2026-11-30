@@ -1,35 +1,34 @@
 ---
 id: asp_native-client-desktop-path_gzk5fy
 slug: native-client-desktop-path
-name: >-
-  Native client discovery must account for desktop and shell environment
-  differences
+name: Native client discovery must account for desktop and shell environment differences
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-19T12:42:23.485Z'
-updated_at: '2026-11-19T12:42:23.485Z'
-last_verified: '2026-11-19T12:42:23.485Z'
+updated_at: '2026-11-30T10:31:10.926Z'
+last_verified: '2026-11-30T10:31:10.926Z'
 file_paths:
-  - crates/app/src/client_attestation/programs.rs
-  - crates/app/src/panel/overlay/tests.rs
-  - docs/02-decisions.md
+- crates/app/src/client_attestation/programs.rs
+- crates/app/src/panel/overlay/tests.rs
+- docs/02-decisions.md
 symbols:
-  - discover
-  - resolve_launch
-  - native_claude_outside_desktop_path_admits_hook_and_clears_wait
+- discover
+- resolve_launch
+- native_claude_outside_desktop_path_admits_hook_and_clears_wait
 content_hashes:
-  crates/app/src/client_attestation/programs.rs: 'sha256:457ed91fa2b5b6af8d8e8d8eb0935fe5e2a811fb9a89498ab9d514704fe84fd8'
-  crates/app/src/panel/overlay/tests.rs: 'sha256:975d9f80249b528b1f46a2586a1d7ba9061a72ebf0913a8d6034a4a6b733a2b5'
-  docs/02-decisions.md: 'sha256:1a742c3f1efe68e3e62abebe4dd2c375942cc48826f986a0cb28a602e7d1147a'
+  crates/app/src/client_attestation/programs.rs: sha256:3d252d496ceab39261b3e3675488fd1bf715ab3f717996cf92c1a1800f3024d1
+  crates/app/src/panel/overlay/tests.rs: sha256:4ba44f8e8dc3defaba1d808c54ba0dbacb50b0bbe873a4b3005ee9d967d80e6d
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
 tags:
-  - native-clients
-  - hook-publication
-  - environment
-  - regression-testing
+- native-clients
+- hook-publication
+- environment
+- regression-testing
 feature_id: feat_panel-contract_8y2gc0
 ---
+
 
 ## What it does
 

@@ -1,15 +1,15 @@
 ---
 id: asp_testing-what-a-modal-shows-first_77205n
 slug: testing-what-a-modal-shows-first
-name: 'Testing what an egui Modal shows without scrolling: two passes, and the window
-  size the person had'
+name: 'Testing what an egui Modal shows without scrolling: two passes, and the window size the person
+  had'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-27T15:47:15.883Z'
-updated_at: '2026-11-29T20:27:11.114Z'
-last_verified: '2026-11-29T20:27:11.114Z'
+updated_at: '2026-11-30T10:31:37.026Z'
+last_verified: '2026-11-30T10:31:37.026Z'
 file_paths:
 - crates/app/src/usage.rs
 - crates/app/src/usage/oauth/display_tests.rs
@@ -19,9 +19,9 @@ symbols:
 - figures_are_laid_out_above_the_configuration
 - full_modal_selects_oauth_figures_instead_of_an_inactive_native_or_platform_message
 content_hashes:
-  crates/app/src/usage.rs: sha256:b65cd4e078d135a8d12b0660c206891c32c4b472985d3e8eab5261acfebc63d8
+  crates/app/src/usage.rs: sha256:0406ac33b0f9d27563515a24991e5060033f045c15a9bc545e22a2078f3a06de
   crates/app/src/usage/oauth/display_tests.rs: sha256:53292b8ae1863ac04a16edd742a07838f6362e07a1a6025f5e25856877769fe9
-  crates/app/src/usage/chip/popover.rs: sha256:5812365de3a5a559da124fa58e7cf727dd837292901acf1d56ec0d5c4e6d80aa
+  crates/app/src/usage/chip/popover.rs: sha256:1751efe259a5521a818a40ffe138ac545acf05316026470408d38c1ca29f5d64
   crates/app/src/usage/chip/cost/tests.rs: sha256:06e2d719ef222034f9f6d7a02a1cd3df9b449f97612a8e49ce25f767a4bac543
 tags:
 - egui
@@ -29,6 +29,7 @@ tags:
 - mutation
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

@@ -1,36 +1,36 @@
 ---
 id: asp_windows-omission-reasons-rot-when-the-port-lands_66wd22
 slug: windows-omission-reasons-rot-when-the-port-lands
-name: >-
-  A Windows unix-only omission reason is a claim nothing re-checks: when a port
-  lands, the omissions naming it keep lying
+name: 'A Windows unix-only omission reason is a claim nothing re-checks: when a port lands, the omissions
+  naming it keep lying'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-27T13:50:21.875Z'
-updated_at: '2026-11-27T13:50:21.875Z'
-last_verified: '2026-11-27T13:50:21.875Z'
+updated_at: '2026-11-30T10:31:34.118Z'
+last_verified: '2026-11-30T10:31:34.118Z'
 file_paths:
-  - scripts/windows-test-omissions.json
-  - scripts/windows-test-report.py
-  - crates/panel-control/src/codex_relay.rs
-  - crates/panel-control/src/session/tests.rs
+- scripts/windows-test-omissions.json
+- scripts/windows-test-report.py
+- crates/panel-control/src/codex_relay.rs
+- crates/panel-control/src/session/tests.rs
 symbols:
-  - windows_unix_omission
-  - 'codex_relay::supported'
-  - validate_cwd
+- windows_unix_omission
+- codex_relay::supported
+- validate_cwd
 content_hashes:
-  scripts/windows-test-omissions.json: 'sha256:71d725fedb376221cda97e025cfcfc0f51092ee00792008a31ef51350adaa9f4'
-  scripts/windows-test-report.py: 'sha256:fdf10b369903662da9ea4234663603238fd857dbe22c3366852f66cf44a68057'
-  crates/panel-control/src/codex_relay.rs: 'sha256:211080a6b0cb3afe880e7d58a3c5cb556c583cedc653c271c32bf3cfc3d0fb0c'
-  crates/panel-control/src/session/tests.rs: 'sha256:08e046bcb0511a41462363d46ba4a680bc7b2b0f2533e4972ac646256da85f1c'
+  scripts/windows-test-omissions.json: sha256:930902b2fa88439af26dd04cc8ebf5627dcd3e53c7085131cf0f77256d97eba1
+  scripts/windows-test-report.py: sha256:fdf10b369903662da9ea4234663603238fd857dbe22c3366852f66cf44a68057
+  crates/panel-control/src/codex_relay.rs: sha256:bd81400bb3e57bba469f93966c0f9eff7a556c84f3c437a8e72729dc4c67e6b3
+  crates/panel-control/src/session/tests.rs: sha256:fcbcae7404e3babce1ff626b5de1f9ed767da214b458f2285f42d8733f5e825f
 tags:
-  - windows
-  - tests
-  - omissions
+- windows
+- tests
+- omissions
 feature_id: feat_distribution_kb0x1w
 ---
+
 
 ## What it does
 

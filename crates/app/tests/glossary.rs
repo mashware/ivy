@@ -60,6 +60,13 @@ const FINISHED_CRATES: &[&str] = &["panel-contract", "host-load", "term-core", "
 /// A crate whose every file ends up here is **not** thereby ready for [`FINISHED_CRATES`]: that list
 /// is the stronger claim, and this one cannot add up to it.
 const GLOSSARY_CLEAN_FILES: &[&str] = &[
+    "app/src/settings/usage.rs",
+    "app/src/settings/editor/view/usage.rs",
+    "app/src/settings/editor/view/usage/tests.rs",
+    "app/src/usage/consent.rs",
+    "app/src/usage/consent/tests.rs",
+    "app/src/usage/chip/preferences.rs",
+    "app/src/usage/chip/preferences/tests.rs",
     "app/src/board/native.rs",
     "app/src/chrome/gentle_task/projection.rs",
     "app/src/chrome/gentle_task/review.rs",
@@ -750,6 +757,13 @@ const CITATIONS_CHECKED: &[(&str, &str)] = &[
     ("app/src/settings/editor/view/dialog.rs", "app"),
     ("app/src/settings/editor/view/tests/usability.rs", "app"),
     ("app/src/settings/editor/view/typography.rs", "app"),
+    ("app/src/settings/usage.rs", "app"),
+    ("app/src/settings/editor/view/usage.rs", "app"),
+    ("app/src/settings/editor/view/usage/tests.rs", "app"),
+    ("app/src/usage/consent.rs", "app"),
+    ("app/src/usage/consent/tests.rs", "app"),
+    ("app/src/usage/chip/preferences.rs", "app"),
+    ("app/src/usage/chip/preferences/tests.rs", "app"),
     ("app/src/settings/editor/view/tests/layout.rs", "app"),
     ("app/src/settings/editor/probe.rs", "app"),
     ("app/src/fonts/selection.rs", "app"),

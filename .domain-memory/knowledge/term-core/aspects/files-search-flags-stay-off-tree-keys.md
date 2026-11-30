@@ -1,35 +1,35 @@
 ---
 id: asp_files-search-flags-stay-off-tree-keys_2hf95d
 slug: files-search-flags-stay-off-tree-keys
-name: >-
-  Every field of the Files Request is a cache key: a new search option must be
-  cleared on the tree's keys, or flipping it reloads the whole tree
+name: 'Every field of the Files Request is a cache key: a new search option must be cleared on the
+  tree''s keys, or flipping it reloads the whole tree'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-20T16:09:03.335Z'
-updated_at: '2026-11-20T16:09:03.335Z'
-last_verified: '2026-11-20T16:09:03.335Z'
+updated_at: '2026-11-30T10:31:17.342Z'
+last_verified: '2026-11-30T10:31:17.342Z'
 file_paths:
-  - crates/app/src/explorer/view.rs
-  - crates/app/src/explorer.rs
-  - crates/app/src/explorer/load.rs
+- crates/app/src/explorer/view.rs
+- crates/app/src/explorer.rs
+- crates/app/src/explorer/load.rs
 symbols:
-  - Request
-  - 'Explorer::request'
-  - root_loaded
+- Request
+- Explorer::request
+- root_loaded
 content_hashes:
-  crates/app/src/explorer/view.rs: 'sha256:b1c6df02b30c285dfb076415b50f27a484c78c573f2772d039bb751411c90595'
-  crates/app/src/explorer.rs: 'sha256:547c35343305d9f200a6451fc93c98b8d015ba103e8ee4f4b9fd9187eb95beb1'
-  crates/app/src/explorer/load.rs: 'sha256:be49888c8211abcbd91f9ca3306c2404fb45a519c6d166f0f1b23574ab408152'
+  crates/app/src/explorer/view.rs: sha256:4da3c7a6a643f339f18c1ea28a1d4c973aedd448c4c4e3fd1fe3f9436b48fc2f
+  crates/app/src/explorer.rs: sha256:3d7c5567420ad450e7e7f29f1b2bcdec399e8040925da00760954629c2c98c5a
+  crates/app/src/explorer/load.rs: sha256:be3b70d83633d7fca5eca1cca5565345077895f447ce566fd323f26ae9422371
 tags:
-  - files
-  - explorer
-  - cache
-  - test-disguise
+- files
+- explorer
+- cache
+- test-disguise
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

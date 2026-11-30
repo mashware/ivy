@@ -935,79 +935,112 @@ fn click_consent(feeds: &mut Feeds, ctx: &egui::Context, provider: usize) {
 fn visible_consent_controls_are_independent_forget_on_disable_and_restart_off() {
     use std::sync::{Arc, atomic::AtomicUsize};
     let ctx = egui::Context::default();
-    let mut view = crate::usage::View::default();
+    let mut window = crate::tests::window_of_tabs([["sleep 30", "sleep 30"]]);
+    struct PermissionFile(std::path::PathBuf);
+    impl Drop for PermissionFile {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+    let file = PermissionFile(std::env::temp_dir().join(format!(
+            "ivy-302-consent-control-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        )));
+    std::fs::write(&file.0, "# retain\n").unwrap();
+    crate::usage::consent::save_path_for_test(&mut window.usage, file.0.clone());
     let claude_calls = Arc::new(AtomicUsize::new(0));
     let codex_calls = Arc::new(AtomicUsize::new(0));
     let calls = Arc::clone(&claude_calls);
-    view.oauth.claude.stub_without_consent(move |_| {
+    window.usage.oauth.claude.stub_without_consent(move |_| {
         calls.fetch_add(1, Ordering::SeqCst);
         Outcome::from_test_result(Ok(Some(parse_claude(CLAUDE_BODY, NOW).unwrap())))
     });
     let calls = Arc::clone(&codex_calls);
-    view.oauth.codex.stub_without_consent(move |_| {
+    window.usage.oauth.codex.stub_without_consent(move |_| {
         calls.fetch_add(1, Ordering::SeqCst);
         Outcome::from_test_result(Ok(Some(parse_codex(CODEX_BODY, NOW).unwrap())))
     });
     let now = Instant::now();
-    view.oauth.begin_pass(&ctx, now);
-    assert_eq!(view.oauth.claude.source(NOW), None);
-    assert_eq!(view.oauth.codex.source(NOW), None);
+    window.usage.oauth.begin_pass(&ctx, now);
+    assert_eq!(window.usage.oauth.claude.source(NOW), None);
+    assert_eq!(window.usage.oauth.codex.source(NOW), None);
     assert_eq!(claude_calls.load(Ordering::SeqCst), 0);
     assert_eq!(codex_calls.load(Ordering::SeqCst), 0);
 
-    click_consent(&mut view.oauth, &ctx, 0);
-    view.oauth.begin_pass(&ctx, now);
-    view.oauth.claude.complete_worker_at_for_test(now);
+    click_consent(&mut window.usage.oauth, &ctx, 0);
+    window.usage.oauth.begin_pass(&ctx, now);
+    window.usage.oauth.claude.complete_worker_at_for_test(now);
     assert!(matches!(
-        view.oauth.claude.source(NOW),
+        window.usage.oauth.claude.source(NOW),
         Some(Source::Read(_))
     ));
-    assert_eq!(view.oauth.codex.source(NOW), None);
+    assert_eq!(window.usage.oauth.codex.source(NOW), None);
     assert_eq!(claude_calls.load(Ordering::SeqCst), 1);
     assert_eq!(codex_calls.load(Ordering::SeqCst), 0);
 
-    click_consent(&mut view.oauth, &ctx, 1);
-    view.oauth.begin_pass(&ctx, now);
-    view.oauth.codex.complete_worker_at_for_test(now);
+    click_consent(&mut window.usage.oauth, &ctx, 1);
+    crate::usage::consent::requested(&mut window);
+    window.usage.oauth.begin_pass(&ctx, now);
+    window.usage.oauth.codex.complete_worker_at_for_test(now);
     assert_eq!(claude_calls.load(Ordering::SeqCst), 1);
     assert_eq!(codex_calls.load(Ordering::SeqCst), 1);
-    view.open_for_test();
-    view.close(&ctx);
+    window.usage.open_for_test();
+    window.usage.close(&ctx);
     assert!(matches!(
-        view.oauth.claude.source(NOW),
+        window.usage.oauth.claude.source(NOW),
         Some(Source::Read(_))
     ));
     assert!(matches!(
-        view.oauth.codex.source(NOW),
+        window.usage.oauth.codex.source(NOW),
         Some(Source::Read(_))
     ));
 
-    click_consent(&mut view.oauth, &ctx, 0);
+    click_consent(&mut window.usage.oauth, &ctx, 0);
     assert_eq!(
-        view.oauth.claude.source(NOW),
+        window.usage.oauth.claude.source(NOW),
         None,
         "off forgets immediately"
     );
     assert!(matches!(
-        view.oauth.codex.source(NOW),
+        window.usage.oauth.codex.source(NOW),
         Some(Source::Read(_))
     ));
-    click_consent(&mut view.oauth, &ctx, 0);
+    click_consent(&mut window.usage.oauth, &ctx, 0);
     assert!(
-        matches!(view.oauth.claude.source(NOW), Some(Source::Waiting(_))),
+        matches!(
+            window.usage.oauth.claude.source(NOW),
+            Some(Source::Waiting(_))
+        ),
         "re-enabling must not restore the forgotten figure"
     );
-    click_consent(&mut view.oauth, &ctx, 0);
-    click_consent(&mut view.oauth, &ctx, 1);
+    click_consent(&mut window.usage.oauth, &ctx, 0);
+    click_consent(&mut window.usage.oauth, &ctx, 1);
+    crate::usage::consent::requested(&mut window);
     assert_eq!(
-        view.oauth.codex.source(NOW),
+        window.usage.oauth.codex.source(NOW),
         None,
         "off forgets immediately"
     );
-    view.oauth.begin_pass(&ctx, now + Duration::from_secs(3600));
+    window
+        .usage
+        .oauth
+        .begin_pass(&ctx, now + Duration::from_secs(3600));
     assert_eq!(claude_calls.load(Ordering::SeqCst), 1);
     assert_eq!(codex_calls.load(Ordering::SeqCst), 1);
 
+    let saved = std::fs::read_to_string(&file.0).unwrap();
+    assert!(saved.contains("# retain"));
+    assert!(
+        !crate::settings::interpret(&saved)
+            .unwrap()
+            .0
+            .usage
+            .codex_sign_in
+    );
     let reopened = crate::usage::View::default();
     assert_eq!(reopened.oauth.claude.source(NOW), None);
     assert_eq!(reopened.oauth.codex.source(NOW), None);

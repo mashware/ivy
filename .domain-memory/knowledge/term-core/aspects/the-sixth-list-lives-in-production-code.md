@@ -1,50 +1,50 @@
 ---
 id: asp_the-sixth-list-lives-in-production-code_nerc71
 slug: the-sixth-list-lives-in-production-code
-name: >-
-  A module split in `crates/app` breaks SIX file lists, not five — and since
-  #149 only the sixth still fails silently
+name: 'A module split touched six file lists in #149; the sentence walk can miss unlisted files'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-11T20:23:16.847Z'
-updated_at: '2026-09-28T21:23:09.467Z'
-last_verified: '2026-09-28T21:23:09.467Z'
+updated_at: '2026-11-30T10:26:59.941Z'
+last_verified: '2026-11-30T10:26:59.941Z'
 file_paths:
-  - crates/app/tests/shape.rs
-  - crates/app/src/settings.rs
-  - crates/app/tests/prose.rs
-  - crates/app/tests/glossary.rs
-  - crates/app/tests/scripts.rs
-  - crates/app/tests/common/mod.rs
+- crates/app/tests/shape.rs
+- crates/app/src/settings.rs
+- crates/app/tests/prose.rs
+- crates/app/tests/glossary.rs
+- crates/app/tests/scripts.rs
+- crates/app/tests/common/mod.rs
 symbols:
-  - MODULES
-  - SOURCES
-  - COMMENT_LINES_AT_LEAST
-  - CITATIONS_CHECKED
-  - GLOSSARY_CLEAN_FILES
-  - GLOSSARY_PENDING_FILES
-  - list_against_disk
-  - rust_sources
-  - NOT_JUDGED
+- MODULES
+- SOURCES
+- COMMENT_LINES_AT_LEAST
+- CITATIONS_CHECKED
+- GLOSSARY_CLEAN_FILES
+- GLOSSARY_PENDING_FILES
+- list_against_disk
+- rust_sources
+- NOT_JUDGED
 content_hashes:
-  crates/app/tests/shape.rs: 'sha256:df9130232ffc0b12289f9b3af78f80a8cbb5adf37d10b575bc6944555d757111'
-  crates/app/src/settings.rs: 'sha256:0f5d3514c630adc0cc813d9b0a408717d52b6a6770e45cce09f24d5d3276bb49'
-  crates/app/tests/prose.rs: 'sha256:3ce39d39bbf9d44e6542d61c9a9caf682dc064f5dc965f79c7b711d98407f68c'
-  crates/app/tests/glossary.rs: 'sha256:ee4d11471b96130526bb96dce2664bcc1063278f4bb286b5ba4ae51b28dc5d50'
-  crates/app/tests/scripts.rs: 'sha256:f9ea30e1c87ca5f0c0d7efca283359b0fdabc552d0e10125daca9a1d986a9b82'
+  crates/app/tests/shape.rs: sha256:623c1068240174e77cae098123a10d5e67155b73e67765c03dbd5580b9597765
+  crates/app/src/settings.rs: sha256:80ec1c2a9202f1f01c4a49ec003fefda648e80f9a07f4f5d9116aa1973f22ae9
+  crates/app/tests/prose.rs: sha256:f6d71906980914c0837f1f445ccee4a33fdb9d29ef9044764b56dd4a50c8c974
+  crates/app/tests/glossary.rs: sha256:a8a8a1e052bd6c7f45d3a58a858821e5dc70961ca1f5a6a93a1954db5d2d7215
+  crates/app/tests/scripts.rs: sha256:673ab0adcee105e8ca1f210e0ae5cb8c749248e100a24fe07b621463ed479fac
+  crates/app/tests/common/mod.rs: sha256:9202642bfc45d99255093802808b5d270217a21367c7fa32f02b2180b7c2842e
 tags:
-  - guards
-  - d28
-  - d27
-  - module-split
+- guards
+- d28
+- d27
+- module-split
 feature_id: feat_term-core_nx0g1r
 ---
 
+
 ## What it does
 
-`crates/app/tests/shape.rs`'s own header names **six** file lists. A delivery that greps the test directory finds only five of them.
+The following six-list inventory was measured in the #149 delivery in September 2026. Consult the current tests before assuming it is the complete inventory. `crates/app/tests/shape.rs`'s header names **six** file lists. A delivery that greps the test directory finds only five of them.
 
 | List | File | What it guards | How it fails when you forget a file |
 |---|---|---|---|

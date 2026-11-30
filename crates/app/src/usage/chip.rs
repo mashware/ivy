@@ -10,6 +10,8 @@ use std::fmt::Display;
 
 mod cost;
 mod popover;
+mod preferences;
+pub(super) use preferences::demand;
 mod summary;
 mod surface;
 pub(crate) use popover::show as show_summary;
@@ -31,6 +33,7 @@ pub(super) fn begin_pass(view: &mut super::View, ctx: &egui::Context, now: i64) 
     let (claude, codex) = selected_sources(view, now);
     #[cfg(test)]
     let (claude, codex) = view.chip.forced.clone().unwrap_or((claude, codex));
+    view.chip.preferences = view.preferences;
     view.chip.cost = super::cost::model(view);
     view.chip.update(ctx, claude, codex, now);
     if view.chip.popover {
@@ -239,8 +242,8 @@ fn spans(agent: Agent, source: &Source) -> Vec<(String, i64)> {
     }
 }
 
-/// The agents the chip renders, in its order. With two, the summary has a tab for each and opens
-/// on the first; with one, it has no tabs.
+/// D137 keeps enabled source tabs independent of the items selected for the title bar.
+/// Provider order is shared with the chip model to avoid changing the initial summary selection.
 pub(super) fn shown(claude: &Source, codex: &Source) -> Vec<Agent> {
     [(Agent::Claude, claude), (Agent::Codex, codex)]
         .into_iter()
@@ -302,11 +305,11 @@ pub(super) enum Part {
 impl Item {
     /// The item's text in the order it is painted, each piece with its part.
     pub(super) fn parts(&self) -> Vec<(&str, Part)> {
-        let mut parts = vec![
-            (self.label.as_str(), Part::Label),
-            (" ", Part::Dim),
-            (self.value.as_str(), Part::Value),
-        ];
+        let mut parts = Vec::new();
+        if !self.label.is_empty() {
+            parts.extend([(self.label.as_str(), Part::Label), (" ", Part::Dim)]);
+        }
+        parts.push((self.value.as_str(), Part::Value));
         if let Some(suffix) = &self.suffix {
             parts.push((" · ", Part::Dim));
             parts.push((suffix.as_str(), Part::Value));
@@ -453,7 +456,7 @@ pub(super) fn width(items: &[Item], measure: &mut impl FnMut(&str) -> f32) -> f3
         if index > 0 {
             total += separator;
         }
-        if index == 0 || items[index - 1].agent != item.agent {
+        if preferences::has_dot(items, index) {
             total += DOT + DOT_GAP;
         }
         total += item

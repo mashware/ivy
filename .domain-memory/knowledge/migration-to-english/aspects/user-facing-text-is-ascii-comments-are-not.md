@@ -1,37 +1,36 @@
 ---
 id: asp_user-facing-text-is-ascii-comments-are-not_snjgr6
 slug: user-facing-text-is-ascii-comments-are-not
-name: >-
-  The Spanish detector for user-facing messages is «non-ASCII», so a correct
-  English sentence with an em dash fails it — and only once somebody lists that
-  file
+name: The Spanish detector for user-facing messages is «non-ASCII», so a correct English sentence
+  with an em dash fails it — and only once somebody lists that file
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-11T20:22:32.737Z'
-updated_at: '2026-09-11T20:22:32.737Z'
-last_verified: '2026-09-11T20:22:32.737Z'
+updated_at: '2026-11-30T10:26:43.500Z'
+last_verified: '2026-11-30T10:26:43.500Z'
 file_paths:
-  - crates/app/src/settings.rs
-  - crates/app/src/keyboard.rs
+- crates/app/src/settings.rs
+- crates/app/src/keyboard.rs
 symbols:
-  - no_layout_or_watcher_message_was_left_in_spanish
-  - DRAWN_RULE
-  - 'HeldPaste::sentence'
+- no_layout_or_watcher_message_was_left_in_spanish
+- DRAWN_RULE
+- HeldPaste::sentence
 content_hashes:
-  crates/app/src/settings.rs: 'sha256:b4bcf5132ae7c60dc9cccb4fedae1c93d77362d46527808e07d10c98d53a1040'
-  crates/app/src/keyboard.rs: 'sha256:674ef9ba2cadfedfe82afb9a68b85b927a7365571191ca99b6863ddc634c1af3'
+  crates/app/src/settings.rs: sha256:80ec1c2a9202f1f01c4a49ec003fefda648e80f9a07f4f5d9116aa1973f22ae9
+  crates/app/src/keyboard.rs: sha256:2be24bba7f8a0da42ccb769579e2dbc267239b7b5abba4f67765c82651d3e233
 tags:
-  - d27
-  - guards
-  - messages
+- d27
+- guards
+- messages
 feature_id: feat_migration-to-english_xnx8mc
 ---
 
+
 ## What it does
 
-**The guard that keeps user-facing messages out of Spanish detects Spanish as «non-ASCII».** `no_layout_or_watcher_message_was_left_in_spanish` (`crates/app/src/settings.rs`) walks sentence-shaped string literals in a named set of modules and rejects any character that is neither ASCII nor the measurement report's drawn rule, on the stated grounds that *«the angle quotes, the dashes and the accents are how this repository writes Spanish»*.
+The sentence guard rejects non-ASCII sentence characters except the report rule and the explicitly allowed Board symbols (`· ✓ ▸ ▾ ▴ ↗ ○ ⎇`); it also checks a closed list of Spanish words. The #302 review verified those exceptions in `crates/app/src/settings.rs`. The em-dash incident below records the earlier failure and decision.
 
 That is a deliberate over-approximation and it works. The consequence to know **before writing any message**:
 

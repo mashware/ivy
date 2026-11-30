@@ -10,8 +10,13 @@ use usage_core::{DateRange, Granularity, Provider, Service, Snapshot, Status};
 mod allowances;
 mod chip;
 mod codex_controls;
+mod consent;
+pub(crate) use consent::{
+    apply_intent as apply_consent_intent, configure, versions as consent_versions,
+};
 mod cost;
 mod oauth;
+pub(crate) use oauth::codex_sign_in_description;
 mod paint;
 mod report;
 #[cfg(all(test, unix))]
@@ -91,6 +96,8 @@ pub(crate) struct View {
     chip: chip::Chip,
     oauth: oauth::Feeds,
     frame_epoch: Option<i64>,
+    preferences: crate::settings::Usage,
+    consent: consent::State,
     #[cfg(test)]
     epoch_override: Option<i64>,
     #[cfg(target_os = "linux")]
@@ -507,14 +514,16 @@ pub(crate) fn begin_pass(window: &mut Window, ui: &mut egui::Ui) {
         view.frame_epoch = Some(now);
         let now = view.epoch();
         cost::begin_pass(view, &ctx, now);
-        view.oauth.begin_pass(&ctx, started);
-        // Every enabled agent is on the chip until its items can be chosen (#283, PR 3); a
-        // provider read through its sign-in no longer needs its fallback read (D135).
-        let codex_fallback = view.oauth.codex.source(now).is_none();
+        let mut demand = chip::demand(view.preferences);
+        if view.open || view.chip.is_open() {
+            demand = [true, true];
+        }
+        view.oauth.begin_pass_shown(&ctx, started, demand);
+        let codex_fallback = demand[1] && view.oauth.codex.source(now).is_none();
         view.allowances.tick(&ctx, started, codex_fallback);
         #[cfg(target_os = "linux")]
         view.quota
-            .chip_frame(view.oauth.claude.source(now).is_none());
+            .chip_frame(demand[0] && view.oauth.claude.source(now).is_none());
         chip::begin_pass(view, &ctx, now);
         window.timed_separately += view.timing.record(report::CHIP, started.elapsed());
     }
@@ -550,6 +559,9 @@ pub(crate) fn begin_pass(window: &mut Window, ui: &mut egui::Ui) {
     });
     ui.disable();
     window.timed_separately += view.timing.record(1, started.elapsed());
+    let saving = Instant::now();
+    consent::requested(window);
+    window.timed_separately += window.usage.timing.record(1, saving.elapsed());
     #[cfg(target_os = "linux")]
     if let Some(launch) = launch {
         quota_view::launch_in_window(window, &ctx, launch);
@@ -591,6 +603,9 @@ fn show(
                 .max_height((available.y - 150.0).max(40.0))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 6.0;
+                    if let Some(error) = &view.consent.error {
+                        ui.colored_label(egui::Color32::LIGHT_RED, error);
+                    }
                     view.figures(ui);
                     ui.separator();
                     let now = view.epoch();
@@ -627,6 +642,9 @@ fn show(
         view.close(ctx);
     }
 }
+
+#[cfg(test)]
+pub(crate) use consent::{revoke_sign_in, source_admission, source_fixture};
 
 #[cfg(test)]
 mod tests {

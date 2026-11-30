@@ -1,37 +1,37 @@
 ---
 id: asp_only-modal-surfaces-dim-the-consoles_rn72xn
 slug: only-modal-surfaces-dim-the-consoles
-name: >-
-  Only modal surfaces may dim the consoles; the drawer and a title-bar press are
-  not modal, and a dim test must read opacity
+name: Only modal surfaces may dim the consoles; the drawer and a title-bar press are not modal, and
+  a dim test must read opacity
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-17T21:02:09.062Z'
-updated_at: '2026-11-17T21:02:09.062Z'
-last_verified: '2026-11-17T21:02:09.062Z'
+updated_at: '2026-11-30T10:30:20.825Z'
+last_verified: '2026-11-30T10:30:20.825Z'
 file_paths:
-  - crates/app/src/lib.rs
-  - crates/app/src/chrome.rs
-  - crates/app/src/header/menu.rs
-  - crates/app/src/sidebar/tests.rs
+- crates/app/src/lib.rs
+- crates/app/src/chrome.rs
+- crates/app/src/header/menu.rs
+- crates/app/src/sidebar/tests.rs
 symbols:
-  - block_pointer
-  - 'chrome::is_modal'
-  - 'tab_bar::partition'
+- block_pointer
+- chrome::is_modal
+- tab_bar::partition
 content_hashes:
-  crates/app/src/lib.rs: 'sha256:950e08f0c11dc4e836d4603065c1d76130a1517bdf2b90055eb160d1372ff098'
-  crates/app/src/chrome.rs: 'sha256:80095ca2af73b1ff2409caa0e650499a1af203cbb32bf8e9037dbf5032f85f54'
-  crates/app/src/header/menu.rs: 'sha256:e870b08e3af10add9a12102ae1adbaf43f59f9be8701c57effe00758ea759e15'
-  crates/app/src/sidebar/tests.rs: 'sha256:e37c66d388d4d93824a126d2262084e7ff6c73e675c8b015f87392fe17ac6973'
+  crates/app/src/lib.rs: sha256:71f680d1eb63bce74513252e59d4cbb370074d074fab378619d8242ab298cb68
+  crates/app/src/chrome.rs: sha256:0939cb15c37b7134ba7780f07d44f1c9c5662252138838805886d45b9d9465bc
+  crates/app/src/header/menu.rs: sha256:2ef051afdafbabf73dd677b126d7a18506a41affd287d2d3aa209636b985400c
+  crates/app/src/sidebar/tests.rs: sha256:60de6b3b9c992b9af67a182e60dcfbad773776ad9c3db487817ee765574fd4c7
 tags:
-  - dimming
-  - modal
-  - egui
-  - tests
+- dimming
+- modal
+- egui
+- tests
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

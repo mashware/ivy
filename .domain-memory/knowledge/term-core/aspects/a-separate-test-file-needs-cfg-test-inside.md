@@ -1,29 +1,29 @@
 ---
 id: asp_a-separate-test-file-needs-cfg-test-inside_9kkd8t
 slug: a-separate-test-file-needs-cfg-test-inside
-name: >-
-  A module's tests kept in their own file count as production lines unless the
-  file opens with #![cfg(test)]
+name: 'A module''s tests kept in their own file count as production lines unless the file opens with
+  #![cfg(test)]'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-17T21:02:08.775Z'
-updated_at: '2026-11-17T21:02:08.775Z'
-last_verified: '2026-11-17T21:02:08.775Z'
+updated_at: '2026-11-30T10:30:17.309Z'
+last_verified: '2026-11-30T10:30:17.309Z'
 file_paths:
-  - crates/app/tests/shape.rs
-  - crates/app/src/sidebar/tests.rs
+- crates/app/tests/shape.rs
+- crates/app/src/sidebar/tests.rs
 symbols: []
 content_hashes:
-  crates/app/tests/shape.rs: 'sha256:2795855df22338b0169a6e00510ae21efdcaf02769eca8f20a2c6a71fbb12ff5'
-  crates/app/src/sidebar/tests.rs: 'sha256:e37c66d388d4d93824a126d2262084e7ff6c73e675c8b015f87392fe17ac6973'
+  crates/app/tests/shape.rs: sha256:623c1068240174e77cae098123a10d5e67155b73e67765c03dbd5580b9597765
+  crates/app/src/sidebar/tests.rs: sha256:60de6b3b9c992b9af67a182e60dcfbad773776ad9c3db487817ee765574fd4c7
 tags:
-  - guards
-  - shape
-  - tests
+- guards
+- shape
+- tests
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

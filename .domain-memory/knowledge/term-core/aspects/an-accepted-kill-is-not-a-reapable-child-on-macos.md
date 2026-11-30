@@ -1,35 +1,35 @@
 ---
 id: asp_an-accepted-kill-is-not-a-reapable-child-on-macos_4c9sqx
 slug: an-accepted-kill-is-not-a-reapable-child-on-macos
-name: >-
-  On macOS a kill the system accepts does not make the console's child reapable
-  — every closing wait needs a bound after SIGKILL too (D56 amended)
+name: On macOS a kill the system accepts does not make the console's child reapable — every closing
+  wait needs a bound after SIGKILL too (D56 amended)
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-19T14:50:29.130Z'
-updated_at: '2026-11-19T14:50:29.130Z'
-last_verified: '2026-11-19T14:50:29.130Z'
+updated_at: '2026-11-30T10:31:14.092Z'
+last_verified: '2026-11-30T10:31:14.092Z'
 file_paths:
-  - crates/term-core/src/lib.rs
-  - docs/02-decisions.md
+- crates/term-core/src/lib.rs
+- docs/02-decisions.md
 symbols:
-  - Drop for Pty
-  - hang_up
-  - reaped_within
-  - leave_running
-  - REAP_GIVE_UP
+- Drop for Pty
+- hang_up
+- reaped_within
+- leave_running
+- REAP_GIVE_UP
 content_hashes:
-  crates/term-core/src/lib.rs: 'sha256:7ee8c68e3c4920c6671a448d0eebf260bbbb8bf6d4e66405f81fcab7e0108a65'
-  docs/02-decisions.md: 'sha256:26e0f37182cb3eb25578f22cdfa6006c6946c11b3453ec592de5729c143f198d'
+  crates/term-core/src/lib.rs: sha256:dbd160432f44090337ba526de9efcad47b332b0513d36cf28d8af62acf192bd9
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
 tags:
-  - macos
-  - closing
-  - pty
-  - wait
+- macos
+- closing
+- pty
+- wait
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

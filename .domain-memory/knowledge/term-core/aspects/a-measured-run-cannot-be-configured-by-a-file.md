@@ -1,35 +1,35 @@
 ---
 id: asp_a-measured-run-cannot-be-configured-by-a-file_z5ghva
 slug: a-measured-run-cannot-be-configured-by-a-file
-name: >-
-  A measured run cannot be configured through the settings file, and the
-  isolated config directory makes it look as though it can
+name: A measured run cannot be configured through the settings file, and the isolated config directory
+  makes it look as though it can
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-09T21:52:52.085Z'
-updated_at: '2026-09-09T21:52:52.085Z'
-last_verified: '2026-09-09T21:52:52.085Z'
+updated_at: '2026-11-30T10:26:20.617Z'
+last_verified: '2026-11-30T10:26:20.617Z'
 file_paths:
-  - scripts/measure-frame.sh
-  - crates/app/src/settings.rs
-  - crates/app/src/lib.rs
+- scripts/measure-frame.sh
+- crates/app/src/settings.rs
+- crates/app/src/lib.rs
 symbols:
-  - to_use
-  - Entry
-  - ReadingSettings
+- to_use
+- Entry
+- ReadingSettings
 content_hashes:
-  scripts/measure-frame.sh: 'sha256:ae5f21bf87adf36350d78dad4ef3cc4970d0620f8506024e51a596dc48c8d112'
-  crates/app/src/settings.rs: 'sha256:4094267b69277606646a9cfd8696332fa80ffdc67b1b23f5414a628ca6011d3a'
-  crates/app/src/lib.rs: 'sha256:e8bd846a3440e53be756ff25a7fc65376922d1ef1119dff8d912594f58492213'
+  scripts/measure-frame.sh: sha256:51f706007aea8fc98bf48f601610eb06ac771e23afebd1f42bb94e6747202b72
+  crates/app/src/settings.rs: sha256:80ec1c2a9202f1f01c4a49ec003fefda648e80f9a07f4f5d9116aa1973f22ae9
+  crates/app/src/lib.rs: sha256:71f680d1eb63bce74513252e59d4cbb370074d074fab378619d8242ab298cb68
 tags:
-  - measurement
-  - settings
-  - D13
-  - D26
+- measurement
+- settings
+- D13
+- D26
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

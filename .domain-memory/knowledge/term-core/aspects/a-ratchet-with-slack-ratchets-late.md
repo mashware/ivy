@@ -1,33 +1,33 @@
 ---
 id: asp_a-ratchet-with-slack-ratchets-late_hhrtnw
 slug: a-ratchet-with-slack-ratchets-late
-name: >-
-  A ratchet whose recorded number is not the measured number fires on the fourth
-  offence — and stays green while a delivery grows the file it forbids growing
+name: A ratchet whose recorded number is not the measured number fires on the fourth offence — and
+  stays green while a delivery grows the file it forbids growing
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-06T19:32:33.883Z'
-updated_at: '2026-11-28T17:49:33.978Z'
-last_verified: '2026-11-28T17:49:33.978Z'
+updated_at: '2026-11-30T10:26:07.300Z'
+last_verified: '2026-11-30T10:26:07.300Z'
 file_paths:
-  - crates/app/tests/shape.rs
-  - crates/app/src/lib.rs
-  - docs/02-decisions.md
+- crates/app/tests/shape.rs
+- crates/app/src/lib.rs
+- docs/02-decisions.md
 symbols:
-  - OVER_CEILING_TODAY
+- OVER_CEILING_TODAY
 content_hashes:
-  crates/app/tests/shape.rs: 'sha256:ac0d279da8cc37dfc910fec710eea84978f410fd6367df4b69185db166196dfe'
-  crates/app/src/lib.rs: 'sha256:71f680d1eb63bce74513252e59d4cbb370074d074fab378619d8242ab298cb68'
-  docs/02-decisions.md: 'sha256:c96630f7c02a4c7f1812d7c81ca30f189cad5213725739e9a31b23e97cc7cbeb'
+  crates/app/tests/shape.rs: sha256:623c1068240174e77cae098123a10d5e67155b73e67765c03dbd5580b9597765
+  crates/app/src/lib.rs: sha256:71f680d1eb63bce74513252e59d4cbb370074d074fab378619d8242ab298cb68
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
 tags:
-  - guards
-  - ratchet
-  - mislabelled-number
-  - review
+- guards
+- ratchet
+- mislabelled-number
+- review
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

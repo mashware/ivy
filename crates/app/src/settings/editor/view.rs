@@ -8,8 +8,16 @@ pub(crate) mod dialog;
 mod footer;
 mod palette;
 pub(super) mod typography;
+mod usage;
 
-const SECTIONS: [&str; 5] = ["Appearance", "Cursor", "Shortcuts", "Startup", "Gentle"];
+const SECTIONS: [&str; 6] = [
+    "Appearance",
+    "Cursor",
+    "Shortcuts",
+    "Startup",
+    "Gentle",
+    "AI usage bar",
+];
 
 pub(super) fn show(
     editor: &mut Editor,
@@ -49,6 +57,7 @@ pub(super) fn show(
         editor.picker_open = false;
         editor.picker_query.clear();
         editor.picker_filter = 0;
+        editor.usage_enable_intent = Default::default();
         editor.draft = None;
         editor.store = None;
         editor.fonts = None;
@@ -279,14 +288,15 @@ fn main_column(
             .max_rect(heading),
     );
     head_ui.set_clip_rect(heading.intersect(ui.clip_rect()));
-    head_ui.heading(SECTIONS[editor.section.min(4)]);
+    head_ui.heading(SECTIONS[editor.section.min(SECTIONS.len() - 1)]);
     head_ui.label(
         egui::RichText::new(match editor.section {
             0 => "Your theme, colors and type.",
             1 => "Keep your place in the terminal.",
             2 => "Make familiar actions your own.",
             3 => "Choose what opens next time.",
-            _ => "Adds New Gentle session to the application menu.",
+            4 => "Adds New Gentle session to the application menu.",
+            _ => "Choose what appears in Ivy's title bar.",
         })
         .size(14.0)
         .color(ui.visuals().weak_text_color()),
@@ -315,7 +325,8 @@ fn main_column(
                         1 => cursor(editor, ui),
                         2 => shortcuts(editor, ui, errors),
                         3 => startup(editor, ui),
-                        _ => gentle(editor, ui),
+                        4 => gentle(editor, ui),
+                        _ => usage::show(editor, ui),
                     }
                 });
             });

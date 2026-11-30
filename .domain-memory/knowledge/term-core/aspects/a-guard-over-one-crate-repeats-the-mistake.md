@@ -1,37 +1,38 @@
 ---
 id: asp_a-guard-over-one-crate-repeats-the-mistake_8b3wrt
 slug: a-guard-over-one-crate-repeats-the-mistake
-name: >-
-  A guard that watches one crate repeats the mistake it exists to stop — and a
-  guard needs a floor for its REACH, not only for what it finds
+name: A guard that watches one crate repeats the mistake it exists to stop — and a guard needs a floor
+  for its REACH, not only for what it finds
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-06T17:07:24.070Z'
-updated_at: '2026-09-06T17:07:24.070Z'
-last_verified: '2026-09-06T17:07:24.070Z'
+updated_at: '2026-11-30T10:26:01.309Z'
+last_verified: '2026-11-30T10:26:01.309Z'
 file_paths:
-  - crates/app/tests/scripts.rs
-  - crates/app/tests/shape.rs
-  - crates/term-core/src/lib.rs
+- crates/app/tests/scripts.rs
+- crates/app/tests/shape.rs
+- crates/term-core/src/lib.rs
 symbols:
-  - judge
-  - MODULES
-  - SCRIPTS_AT_LEAST
-  - JUDGED_AT_LEAST
-  - MARKERS_AT_LEAST
-  - LINES_NAMING_A_MODE_COMMAND_AT_LEAST
+- judge
+- MODULES
+- SCRIPTS_AT_LEAST
+- JUDGED_AT_LEAST
+- MARKERS_AT_LEAST
+- LINES_NAMING_A_MODE_COMMAND_AT_LEAST
 content_hashes:
-  crates/app/tests/shape.rs: 'sha256:dacd8ab2296ccc7fdae225663020f07a83cc0454f098024665c9be83731910a5'
-  crates/term-core/src/lib.rs: 'sha256:21899fbd18b28515f01ca0c0c025ca2b260981459a259167fbc21b961f6070c7'
+  crates/app/tests/scripts.rs: sha256:673ab0adcee105e8ca1f210e0ae5cb8c749248e100a24fe07b621463ed479fac
+  crates/app/tests/shape.rs: sha256:623c1068240174e77cae098123a10d5e67155b73e67765c03dbd5580b9597765
+  crates/term-core/src/lib.rs: sha256:dbd160432f44090337ba526de9efcad47b332b0513d36cf28d8af62acf192bd9
 tags:
-  - testing
-  - guards
-  - mutation
-  - cross-crate
+- testing
+- guards
+- mutation
+- cross-crate
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

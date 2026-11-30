@@ -1,40 +1,39 @@
 ---
 id: asp_startup-geometry-tests-must-park-the-output-bridge_9t7gef
 slug: startup-geometry-tests-must-park-the-output-bridge
-name: >-
-  Startup geometry tests must park the output bridge: waiting for its completion
-  hides the race
+name: 'Startup geometry tests must park the output bridge: waiting for its completion hides the race'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-19T00:15:58.058Z'
-updated_at: '2026-11-25T22:33:13.022Z'
-last_verified: '2026-11-25T22:33:13.022Z'
+updated_at: '2026-11-30T10:31:08.337Z'
+last_verified: '2026-11-30T10:31:08.337Z'
 file_paths:
-  - crates/app/src/launch.rs
-  - crates/app/src/pty_output.rs
-  - crates/app/src/launch/tests.rs
-  - crates/app/src/viewer/interaction_tests.rs
+- crates/app/src/launch.rs
+- crates/app/src/pty_output.rs
+- crates/app/src/launch/tests.rs
+- crates/app/src/viewer/interaction_tests.rs
 symbols:
-  - prepare
-  - 'Process::startup_pending'
-  - 'Process::interpreted'
-  - 'PtyOutput::seeded'
-  - control_click_reveals_markdown_in_files_before_opening_its_viewer
+- prepare
+- Process::startup_pending
+- Process::interpreted
+- PtyOutput::seeded
+- control_click_reveals_markdown_in_files_before_opening_its_viewer
 content_hashes:
-  crates/app/src/launch.rs: 'sha256:d82ad7a71414f09c368326a30e166db031d7b756f86579d8e752f4eca057f79e'
-  crates/app/src/pty_output.rs: 'sha256:aea4d95e850ac3dc311a759d6c1d56deef352d1c235790231f0e2c5a67ab12db'
-  crates/app/src/launch/tests.rs: 'sha256:e8b8d3606f2711f39136b58bafc1e360d9bcb9da8024e6ff69eb660555e4942d'
-  crates/app/src/viewer/interaction_tests.rs: 'sha256:f5dde8a4d6258434946fda94d75ceaaf7026d6a992edb2728eece069e7db5847'
+  crates/app/src/launch.rs: sha256:d06e4f5ef9cfc10f059acece2ce41aa3d973b72e7cddb064dfd3353a544e7686
+  crates/app/src/pty_output.rs: sha256:c3b9c97dca89b8d144b1611f5fb570ea3a1630f644c15af0534a20e7a5b1c717
+  crates/app/src/launch/tests.rs: sha256:0f1ff5767d8b79fa405b00e1f85ce3ee8182da93715f6ed34e2e2a5460791f56
+  crates/app/src/viewer/interaction_tests.rs: sha256:f5dde8a4d6258434946fda94d75ceaaf7026d6a992edb2728eece069e7db5847
 tags:
-  - startup
-  - terminal-geometry
-  - async
-  - testing
-  - regression-oracles
+- startup
+- terminal-geometry
+- async
+- testing
+- regression-oracles
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 

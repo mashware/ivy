@@ -12,6 +12,7 @@ impl Settings {
     /// calls, and none of them configures anything.
     pub(crate) fn apply_to(&self, window: &mut crate::Window) {
         crate::board::configure(window, self);
+        crate::usage::configure(&mut window.usage, self.usage);
         window.chrome.agent_preferences = crate::agent_signals::Enabled {
             claude: self.agent_claude,
             codex: self.agent_codex,

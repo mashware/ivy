@@ -1,46 +1,45 @@
 ---
 id: asp_a-guard-binds-only-when-a-number-forces-it_h2had9
 slug: a-guard-binds-only-when-a-number-forces-it
-name: >-
-  A guard binds only when a number forces it: the ratchet's tolerance went to
-  zero and fired twice the same day, and two more guards were found satisfied by
-  nothing
+name: 'A guard binds only when a number forces it: the ratchet''s tolerance went to zero and fired
+  twice the same day, and two more guards were found satisfied by nothing'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-07T17:43:53.647Z'
-updated_at: '2026-11-28T17:49:36.594Z'
-last_verified: '2026-11-28T17:49:36.594Z'
+updated_at: '2026-11-30T10:26:12.548Z'
+last_verified: '2026-11-30T10:26:12.548Z'
 file_paths:
-  - crates/app/tests/shape.rs
-  - crates/app/tests/prose.rs
-  - crates/app/tests/glossary.rs
-  - crates/app/tests/scripts.rs
-  - docs/02-decisions.md
+- crates/app/tests/shape.rs
+- crates/app/tests/prose.rs
+- crates/app/tests/glossary.rs
+- crates/app/tests/scripts.rs
+- docs/02-decisions.md
 symbols:
-  - OVER_CEILING_TODAY
-  - no_entry_of_the_ratchet_is_stale
-  - production_lines
-  - COMMENT_LINES_AT_LEAST
-  - GLOSSARY_CLEAN_FILES
-  - measured
-  - ceiling_of
+- OVER_CEILING_TODAY
+- no_entry_of_the_ratchet_is_stale
+- production_lines
+- COMMENT_LINES_AT_LEAST
+- GLOSSARY_CLEAN_FILES
+- measured
+- ceiling_of
 content_hashes:
-  crates/app/tests/shape.rs: 'sha256:ac0d279da8cc37dfc910fec710eea84978f410fd6367df4b69185db166196dfe'
-  crates/app/tests/prose.rs: 'sha256:6f02c546d10b931caef8be226773d3374ecfc2adc511b33782e1ae8fbc5f2ae1'
-  crates/app/tests/glossary.rs: 'sha256:e38f751aff77f31376eb0a5697d9597f1a551971a234affa292acd625dfdba68'
-  crates/app/tests/scripts.rs: 'sha256:c4a66721886bf58f9f0c1f87f10c888a7aa158313f32a1328ba22dde1a4f78ac'
-  docs/02-decisions.md: 'sha256:c96630f7c02a4c7f1812d7c81ca30f189cad5213725739e9a31b23e97cc7cbeb'
+  crates/app/tests/shape.rs: sha256:623c1068240174e77cae098123a10d5e67155b73e67765c03dbd5580b9597765
+  crates/app/tests/prose.rs: sha256:f6d71906980914c0837f1f445ccee4a33fdb9d29ef9044764b56dd4a50c8c974
+  crates/app/tests/glossary.rs: sha256:a8a8a1e052bd6c7f45d3a58a858821e5dc70961ca1f5a6a93a1954db5d2d7215
+  crates/app/tests/scripts.rs: sha256:673ab0adcee105e8ca1f210e0ae5cb8c749248e100a24fe07b621463ed479fac
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
 tags:
-  - guards
-  - ratchet
-  - d28
-  - d30
-  - method
-  - code-move
+- guards
+- ratchet
+- d28
+- d30
+- method
+- code-move
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 
@@ -63,7 +62,7 @@ crate-root re-export to the very file the train exists to shrink, and the guard 
 Moving that import inside `#[cfg(test)] mod tests` cost zero production lines. **The guard chose
 the design.**
 
-> A recorded number under a tolerance is a claim. Under an equality it is a measurement, because nothing else compiles.
+> A recorded number under a tolerance is a claim. Under an equality, the test fails when its measured count differs from the record, provided that test runs and its scanner sees the code.
 
 ### 2. Production code after `mod tests` is invisible to the size guard
 

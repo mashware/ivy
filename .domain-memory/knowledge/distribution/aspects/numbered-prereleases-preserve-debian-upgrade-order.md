@@ -7,23 +7,27 @@ status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-09T08:41:44.785Z'
-updated_at: '2026-11-09T08:41:44.785Z'
-last_verified: '2026-11-09T08:41:44.785Z'
+updated_at: '2026-11-30T10:30:04.923Z'
+last_verified: '2026-11-30T10:30:04.923Z'
 file_paths:
-  - scripts/release.py
-  - scripts/package-linux.sh
-  - scripts/test_release.py
-  - docs/02-decisions.md
+- scripts/release.py
+- scripts/package-linux.sh
+- scripts/test_release.py
+- docs/02-decisions.md
 symbols: []
 content_hashes:
-  docs/02-decisions.md: 'sha256:cc24a44f3636083ca737cd9e3e2adef5e0bb352fc563a47fa158d2e14a5ba604'
+  scripts/release.py: sha256:d14c55fd8fcc5f712e393bed68d6e33a7439ba41e84d37422ce942cc3df4d549
+  scripts/package-linux.sh: sha256:76d181ff392b7571b321f1d5b27adcc30d7d43511b2381b6df87ec1d80396759
+  scripts/test_release.py: sha256:af7033cc906d0acd79dbfec43028db999bf6b0d5484d418ed27a0ac1c94a4a34
+  docs/02-decisions.md: sha256:420788d30a2c673330e37113abb4e88e955df311ccaa19e1b9ffa12207a1525e
 tags:
-  - distribution
-  - debian
-  - semver
-  - release
+- distribution
+- debian
+- semver
+- release
 feature_id: feat_distribution_kb0x1w
 ---
+
 
 ## What it does
 

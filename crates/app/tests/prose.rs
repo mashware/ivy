@@ -76,6 +76,41 @@ use std::path::Path;
 /// entry down.
 const SOURCES: &[(&str, &str, usize)] = &[
     (
+        "src/settings/usage.rs",
+        include_str!("../src/settings/usage.rs"),
+        1,
+    ),
+    (
+        "src/settings/editor/view/usage.rs",
+        include_str!("../src/settings/editor/view/usage.rs"),
+        1,
+    ),
+    (
+        "src/settings/editor/view/usage/tests.rs",
+        include_str!("../src/settings/editor/view/usage/tests.rs"),
+        0,
+    ),
+    (
+        "src/usage/consent.rs",
+        include_str!("../src/usage/consent.rs"),
+        2,
+    ),
+    (
+        "src/usage/consent/tests.rs",
+        include_str!("../src/usage/consent/tests.rs"),
+        1,
+    ),
+    (
+        "src/usage/chip/preferences.rs",
+        include_str!("../src/usage/chip/preferences.rs"),
+        1,
+    ),
+    (
+        "src/usage/chip/preferences/tests.rs",
+        include_str!("../src/usage/chip/preferences/tests.rs"),
+        0,
+    ),
+    (
         "src/board/native.rs",
         include_str!("../src/board/native.rs"),
         0,

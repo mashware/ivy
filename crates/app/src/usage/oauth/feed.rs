@@ -35,6 +35,7 @@ impl Drop for Pending {
 pub(in super::super) struct Feed {
     agent: Agent,
     enabled: bool,
+    requested: Option<bool>,
     pending: Option<Pending>,
     last_finished: Option<Instant>,
     /// The provider asked to wait until then.
@@ -55,6 +56,7 @@ impl Feed {
         Self {
             agent,
             enabled: false,
+            requested: None,
             pending: None,
             last_finished: None,
             not_before: None,
@@ -66,6 +68,17 @@ impl Feed {
             #[cfg(test)]
             stub: None,
         }
+    }
+
+    pub(in super::super) fn set_enabled(&mut self, enabled: bool) {
+        if enabled {
+            self.enabled = true;
+        } else if self.enabled {
+            self.disable();
+        }
+    }
+    pub(in super::super) fn take_request(&mut self) -> Option<bool> {
+        self.requested.take()
     }
 
     fn disable(&mut self) {
@@ -254,10 +267,10 @@ impl Feed {
             .checkbox(&mut enabled, "Read the allowance with this sign-in")
             .changed()
         {
-            if enabled {
-                self.enabled = true;
+            if self.agent == Agent::Codex {
+                self.requested = Some(enabled);
             } else {
-                self.disable();
+                self.set_enabled(enabled);
             }
         }
         if self.enabled && self.signed_in == Some(false) {
@@ -288,12 +301,22 @@ impl Default for Feeds {
 }
 
 impl Feeds {
-    /// Takes finished reads and starts the due ones. Every enabled provider is on the chip until
-    /// its items can be chosen (#283, PR 3), so being enabled is being shown.
+    /// Keep provider-only fixtures independent of title-bar presentation choices.
+    #[cfg(test)]
     pub(in super::super) fn begin_pass(&mut self, ctx: &egui::Context, now: Instant) {
-        for feed in [&mut self.claude, &mut self.codex] {
+        self.begin_pass_shown(ctx, now, [true, true]);
+    }
+    pub(in super::super) fn begin_pass_shown(
+        &mut self,
+        ctx: &egui::Context,
+        now: Instant,
+        shown: [bool; 2],
+    ) {
+        for (feed, shown) in [&mut self.claude, &mut self.codex].into_iter().zip(shown) {
             feed.poll(now);
-            feed.tick(ctx, now);
+            if shown {
+                feed.tick(ctx, now);
+            }
         }
     }
 

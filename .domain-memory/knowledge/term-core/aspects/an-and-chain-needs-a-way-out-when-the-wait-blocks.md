@@ -1,29 +1,29 @@
 ---
 id: asp_an-and-chain-needs-a-way-out-when-the-wait-blocks_72aq0w
 slug: an-and-chain-needs-a-way-out-when-the-wait-blocks
-name: >-
-  Swapping `;` for `&&` after `stty` hangs any caller that waits for the marker
-  with a blocking read — the chain needs a failure marker too
+name: Swapping `;` for `&&` after `stty` hangs any caller that waits for the marker with a blocking
+  read — the chain needs a failure marker too
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-28T21:23:09.599Z'
-updated_at: '2026-09-28T21:23:09.599Z'
-last_verified: '2026-09-28T21:23:09.599Z'
+updated_at: '2026-11-30T10:29:50.038Z'
+last_verified: '2026-11-30T10:29:50.038Z'
 file_paths:
-  - crates/term-core/examples/termios_probe.rs
-  - crates/app/tests/scripts.rs
+- crates/term-core/examples/termios_probe.rs
+- crates/app/tests/scripts.rs
 symbols: []
 content_hashes:
-  crates/term-core/examples/termios_probe.rs: 'sha256:aee8349c466f66c378fc5bda69acf49e2642173f780670c36b31af6590a15d49'
-  crates/app/tests/scripts.rs: 'sha256:f9ea30e1c87ca5f0c0d7efca283359b0fdabc552d0e10125daca9a1d986a9b82'
+  crates/term-core/examples/termios_probe.rs: sha256:a633e7953fab578a14b4d803ddb170c905e30cd93926e44489b33865704d5333
+  crates/app/tests/scripts.rs: sha256:673ab0adcee105e8ca1f210e0ae5cb8c749248e100a24fe07b621463ed479fac
 tags:
-  - stty
-  - scripts
-  - pty
+- stty
+- scripts
+- pty
 feature_id: feat_term-core_nx0g1r
 ---
+
 
 ## What it does
 
