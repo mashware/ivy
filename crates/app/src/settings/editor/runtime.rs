@@ -7,6 +7,7 @@ use std::time::Instant;
 #[derive(Default)]
 pub(super) struct Application {
     pub family: Option<String>,
+    consent_versions: [u64; 2],
     pending: Option<Pending>,
     pub saved_frame: Option<(u64, bool)>,
     prepared: usize,
@@ -17,6 +18,8 @@ pub(super) struct Application {
 }
 
 struct Pending {
+    usage_enable_intent: super::UsageEnableIntent,
+    consent_versions: [u64; 2],
     preferences_only: bool,
     settings: Settings,
     font: Option<PreparedSelection>,
@@ -54,6 +57,8 @@ pub(crate) fn save_agent_preferences(
     let (settings, _) = super::super::interpret(&text).map_err(|e| e.to_string())?;
     store.save(&text)?;
     editor.application.pending = Some(Pending {
+        usage_enable_intent: Default::default(),
+        consent_versions: editor.application.consent_versions,
         preferences_only: true,
         settings,
         font: None,
@@ -171,6 +176,8 @@ fn prepare_and_save(
         .save(&text)?;
     editor.saved_startup_restore = Some(settings.startup_restore);
     editor.application.pending = Some(Pending {
+        usage_enable_intent: std::mem::take(&mut editor.usage_enable_intent),
+        consent_versions: editor.application.consent_versions,
         preferences_only: false,
         settings,
         font,
@@ -182,6 +189,8 @@ fn prepare_and_save(
 
 /// Called before CellMetrics; a callback in the queuing pass is not a new begin-pass.
 pub(crate) fn begin_pass(window: &mut Window, ctx: &egui::Context) {
+    window.settings_editor.application.consent_versions =
+        crate::usage::consent_versions(&window.usage);
     if !window.settings_editor.enabled {
         return;
     }
@@ -233,6 +242,11 @@ pub(crate) fn begin_pass(window: &mut Window, ctx: &egui::Context) {
             };
         } else {
             pending.settings.apply_to(window);
+            crate::usage::apply_consent_intent(
+                &mut window.usage,
+                pending.usage_enable_intent,
+                pending.consent_versions,
+            );
             window.settings_editor.application.family = pending.settings.font;
         }
         window.settings_editor.application.committed += 1;
@@ -484,6 +498,8 @@ fn run_probe(window: &mut Window, ctx: &egui::Context) {
     }
     probe.stage += 1;
     window.settings_editor.application.pending = Some(Pending {
+        usage_enable_intent: Default::default(),
+        consent_versions: crate::usage::consent_versions(&window.usage),
         preferences_only: false,
         settings,
         font,

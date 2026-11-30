@@ -24,7 +24,9 @@
 pub(crate) mod document;
 pub(crate) mod editor;
 pub(crate) mod store;
+mod usage;
 mod window;
+pub use usage::{BarItem, BarItems, PercentMode, Usage};
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -282,6 +284,7 @@ impl StartupRestore {
 // reference, which is how its only two consumers already asked for it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Settings {
+    pub usage: Usage,
     pub startup_restore: StartupRestore,
     /// The Board arrangement last chosen; absent until somebody chooses one.
     pub board_arrangement: Option<BoardArrangement>,
@@ -630,6 +633,9 @@ impl Settings {
 
 /// Puts the value where it belongs, if the key and the value are valid.
 fn apply(settings: &mut Settings, key: &str, value: &str) -> Result<(), Missing> {
+    if key.starts_with("usage.") {
+        return settings.usage.apply(key, value);
+    }
     if let Some(name) = key.strip_prefix("roadmap.") {
         // `roadmap.window` sized the roadmap the Board's state rows used to fold open; that roadmap
         // moved to «By milestone», which lays every milestone out (D93). Retired, and never read
@@ -1960,7 +1966,7 @@ mod tests {
         // left to check. The row count also detects a missing published setting.
         assert_eq!(
             published.len(),
-            16,
+            20,
             "the document's key table gave {} rows: either the document changed shape, or this \
              walk stopped finding it and the test is not looking at anything — {published:?}",
             published.len()
@@ -1969,7 +1975,7 @@ mod tests {
         for key in published {
             // One of these values must really apply; merely avoiding UnknownKey would admit a
             // published key whose documented value is rejected.
-            let known = ["#ff0000", "14", "on", "tokyonight", "none"]
+            let known = ["#ff0000", "14", "on", "tokyonight", "none", "used"]
                 .iter()
                 .any(|value| apply(&mut Settings::default(), key, value).is_ok());
             assert!(
@@ -2007,7 +2013,7 @@ mod tests {
         // blocks, this test passes by being empty.
         assert_eq!(
             examples.len(),
-            24,
+            26,
             "the document's example blocks gave {} configuration lines: either the document \
              changed shape, or this walk stopped finding them — {examples:?}",
             examples.len()
@@ -2444,7 +2450,12 @@ mod tests {
         /// artifact to satisfy a test, which is the tail wagging the dog.
         const DRAWN_RULE: char = '\u{2500}';
 
-        const SOURCES: [(&str, &str); 67] = [
+        const SOURCES: [(&str, &str); 69] = [
+            (
+                "settings/editor/view/usage.rs",
+                include_str!("settings/editor/view/usage.rs"),
+            ),
+            ("usage/consent.rs", include_str!("usage/consent.rs")),
             (
                 "diagnostics_log/graphics.rs",
                 include_str!("diagnostics_log/graphics.rs"),

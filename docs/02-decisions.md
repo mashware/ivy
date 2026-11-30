@@ -12895,3 +12895,16 @@ local history or subscription charges from API rates conflates independent sourc
 collection inside the full view leaves the bar empty until that view is opened. Starting a
 collector in a measurement run adds undeclared work. Preferences stay with #302; this decision
 adds no configuration keys, schema objects, provider endpoint or platform allowance port.
+
+
+## D137 — Usage bar choices are saved independently of source permission
+
+A person chooses the six title-bar presentation items and whether known percentages show used or remaining. The Preferences draft changes only its preview; Save applies on the next coherent pass and persists, while Cancel changes neither live state nor the configuration. Existing conditional display remains the default, including cost enabled by independent collection consent. Unknown and expired percentages remain unknown; urgency always follows used share.
+
+Codex credential-based reads and official-client reads retain independent default-off saved grants. A grant for one never authorizes the other, and no account observation or credential is stored in this configuration. Selecting a display item or collecting history grants neither. Existing quick enable controls persist before enabling; disable revokes immediately and attempts persistence. A failed save says what remains on disk and cannot be undone by unrelated or older queued settings application.
+
+Configured provider items, rather than the width actually painted, determine background cadence. Reset remains a selectable Claude item; the agent dot decorates selected provider windows. An already-open summary remains usable if the last title-bar item is hidden. No collector, provider endpoint, platform allowance port or separate preference store is introduced.
+
+Why: the current Settings transaction already owns preserving replacement, external-edit conflicts and Save/Cancel. Both existing Codex controls disclose different source operations, so restoring both from one boolean would expand permission. A last disable must not be reversed by the stale saved on value or an older queued enable.
+
+Discarded: another preference file/service; autosaving every checkbox and weakening Cancel; inferring consent from selected items or history collection; copying an in-memory grant to disk; restoring both source operations from either existing grant; pausing configured reads just because a narrow window cannot draw the chip; representing unknown usage as 100% left.

@@ -225,6 +225,48 @@ colour, size, selected-family changes, unchanged-family reuse, reset and a faile
 `MEASURE_SETTINGS_FAMILY` explicitly to an installed family for that probe; it performs no Save and
 its costs are not measurements of configuration persistence.
 
+## AI usage bar
+
+Preferences → **AI usage bar** chooses six display items and used or remaining percentages.
+The example preview changes with the draft and reads no account. Save applies the choices on the
+following frame and keeps them after restart; Cancel changes neither the running chip nor the file.
+The summary's **Customize the bar…** opens this section. Full AI usage remains in the application
+menu even when every chip item is hidden.
+
+```ini
+usage.bar.items = claude_5h,reset,codex_5h,cost_today
+usage.bar.percent = left
+```
+
+Missing display keys retain the existing conditional chip, including cost where collection is
+already enabled. Use `usage.bar.items = none` to hide it. Items form a set in the fixed order above;
+surrounding whitespace is ignored and repeated tokens collapse. Unknown or empty tokens reject
+that assignment and report its line; other valid assignments apply. An invalid assignment leaves
+a preceding valid value in force. `reset` can show Claude's five-hour reset without its percentage;
+`agent_dot` decorates a selected provider percentage and creates no item on its own. Codex retains
+its five-hour window or, if the plan has none, its shortest primary window. Exhaustion still says
+when an allowance returns. Remaining percentages transform known values only: 82% used becomes
+18% left and stays amber; unknown, expired and stale readings never become 100% left.
+
+Display choices authorize no collection or allowance read. The two Codex source permissions are
+independent, default off and disclosed separately: sign-in reads use the configured Codex sign-in
+and send it only to chatgpt.com; client reads use the installed official Codex client. Only an
+explicit saved permission resumes that operation after restart. Neither setting enables local
+history collection or Claude allowance reporting. No credential or allowance observation is saved
+in this configuration. Existing source precedence, identity checks and read-only access remain.
+
+The existing Codex source controls also save the exact permission. Enabling waits for a successful
+save. Disabling stops this window's reads and forgets its observation immediately, then saves the
+revocation. If saving fails, the notice explains that the saved permission may resume after restart;
+unrelated or older queued settings do not reactivate it in this window. A fresh explicit successful
+enable is required. Settings drafts retain their Save/Cancel behavior.
+
+Only configured provider items request periodic reads; opening a summary or AI usage can request
+an already-authorized provider. Hiding a provider pauses that periodic demand without revoking its
+permission. A narrow window that cannot draw the configured chip keeps its cadence. Collection and
+the independent today/30-day accounting summary keep their existing consent. These preferences add
+no platform allowance port, tokens-per-minute source or system tray integration.
+
 ## How it is written
 
 ```
@@ -258,6 +300,10 @@ It is the same thing Kitty and Ghostty do.
 | `pane.title_size` | pane-title size in points; 6–24, default 9 |
 | `tab.label_size` | tab-label size in points; 6–24, default 9 |
 | `font` | the font family it paints with, by its name; omitted means the bundled Geist Mono |
+| `usage.bar.items` | comma-separated chip items: `agent_dot`, `claude_5h`, `reset`, `claude_weekly`, `codex_5h`, `cost_today`; `none` hides all; omitted selects all conditionally available items |
+| `usage.bar.percent` | `used` (default) or `left` for known chip and summary percentages |
+| `usage.codex.sign_in` | explicitly allow Codex sign-in allowance reads across restarts: `on` or `off`; default `off` |
+| `usage.codex.client` | independently allow official Codex client allowance reads across restarts: `on` or `off`; default `off` |
 | `gentle.enabled` | enable Gentle: `on` or `off`; omitted means `off` |
 | `font.ligatures` | programming ligatures from the selected compatible font: `on` or `off`; omitted means `off` |
 | `startup.restore` | what the primary window restores on its next launch: `none`, `layout`, `directories`, or `sessions` |

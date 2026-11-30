@@ -64,7 +64,7 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
     let state = &mut window.usage.chip;
     state.summary = None;
     let (Some(chip), true, Some(claude), Some(codex)) = (
-        chip,
+        chip.or(state.anchor),
         state.popover,
         state.claude.clone(),
         state.codex.clone(),
@@ -93,16 +93,18 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
     let claude_hint = !cost_only && matches!(claude, Source::Off);
     let cost = state.cost.clone();
     let reset_scroll = !state.was_open;
+    let percent_mode = state.preferences.percent;
     let now = window.usage.epoch();
     let source = match tab {
         Agent::Claude => &claude,
         Agent::Codex => &codex,
     };
-    let panel = if cost_only {
+    let mut panel = if cost_only {
         super::cost::without_allowances(&claude, &codex)
     } else {
         describe(tab, source, now, &chrono::Local)
     };
+    super::preferences::summary(&mut panel, percent_mode);
     let tabs_height = if tabbed {
         2.0 * TABS_PAD + TAB_HEIGHT
     } else {
@@ -248,8 +250,22 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
         pos2(rect.left() + FOOTER_PAD, footer_top + FOOTER_PAD),
         vec2(rect.width() - 2.0 * FOOTER_PAD, FOOTER_ROW),
     );
-    let response = ui.interact(row, id.with("open"), Sense::CLICK);
-    paint.footer(row, response.hovered());
+    let open_row = Rect::from_min_max(row.min, pos2(row.center().x, row.bottom()));
+    let customize = Rect::from_min_max(pos2(row.center().x, row.top()), row.max);
+    let response = ui.interact(open_row, id.with("open"), Sense::CLICK);
+    paint.footer(open_row, response.hovered());
+    let customize_response = ui.interact(customize, id.with("customize"), Sense::CLICK);
+    if customize_response.hovered() {
+        painter.rect_filled(customize, 6, roles.hover);
+    }
+    paint.text(
+        customize.center(),
+        Align2::CENTER_CENTER,
+        "Customize the bar…",
+        proportional(12.0),
+        roles.tx2,
+    );
+    let customize_chosen = customize_response.clicked();
     if claude_hint {
         paint.text(
             pos2(rect.left() + SIDE, row.bottom() + FOOTER_NOTE / 2.0),
@@ -265,10 +281,14 @@ pub(crate) fn show(window: &mut Window, ctx: &egui::Context, chip: Option<Rect>)
         state.tab = Some(agent);
         ctx.request_repaint();
     }
-    if open_usage {
+    if open_usage || customize_chosen {
         state.popover = false;
     } else {
         state.summary = Some(rect);
+    }
+    if customize_chosen {
+        window.settings_editor.open_usage_from_chrome();
+        ctx.request_repaint();
     }
     open_usage
 }

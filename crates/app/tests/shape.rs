@@ -47,6 +47,34 @@ use std::path::Path;
 /// a directory walk turns a renamed or deleted file into a target that is silently skipped, and a
 /// guard with no file to look at reads exactly like a clean one.
 const MODULES: &[(&str, &str)] = &[
+    (
+        "src/settings/usage.rs",
+        include_str!("../src/settings/usage.rs"),
+    ),
+    (
+        "src/settings/editor/view/usage.rs",
+        include_str!("../src/settings/editor/view/usage.rs"),
+    ),
+    (
+        "src/settings/editor/view/usage/tests.rs",
+        include_str!("../src/settings/editor/view/usage/tests.rs"),
+    ),
+    (
+        "src/usage/consent.rs",
+        include_str!("../src/usage/consent.rs"),
+    ),
+    (
+        "src/usage/consent/tests.rs",
+        include_str!("../src/usage/consent/tests.rs"),
+    ),
+    (
+        "src/usage/chip/preferences.rs",
+        include_str!("../src/usage/chip/preferences.rs"),
+    ),
+    (
+        "src/usage/chip/preferences/tests.rs",
+        include_str!("../src/usage/chip/preferences/tests.rs"),
+    ),
     ("src/usage/cost.rs", include_str!("../src/usage/cost.rs")),
     (
         "src/usage/cost/tests.rs",

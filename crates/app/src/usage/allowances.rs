@@ -31,7 +31,7 @@ use wire::bind_observation;
 /// The longest window a reading may name: a year and a day, in seconds.
 const MAX_WINDOW: i64 = 366 * 24 * 60 * 60;
 
-const SUPPORTED_PLATFORM: bool = cfg!(all(target_os = "linux", target_arch = "x86_64"));
+pub(super) const SUPPORTED_PLATFORM: bool = cfg!(all(target_os = "linux", target_arch = "x86_64"));
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Account {
@@ -192,6 +192,7 @@ fn next_read(
 #[derive(Default)]
 pub(super) struct AllowanceView {
     enabled: bool,
+    requested: Option<bool>,
     pending: Option<Pending>,
     last_finished: Option<Instant>,
     observation: Option<Observation>,
@@ -305,6 +306,21 @@ impl AllowanceView {
 
     /// Revokes the reads: closing AI usage no longer does, since the chip reads with it closed
     /// (D134, amending D129).
+    pub(super) fn set_enabled(&mut self, enabled: bool) {
+        if enabled {
+            self.enabled = true;
+        } else if self.enabled {
+            self.disable();
+        }
+    }
+    pub(super) fn take_request(&mut self) -> Option<bool> {
+        self.requested.take()
+    }
+    #[cfg(test)]
+    pub(super) fn stub_for_test(&mut self) {
+        self.stub_reads = true;
+    }
+
     pub(super) fn disable(&mut self) {
         self.enabled = false;
         self.observation = None;
@@ -432,13 +448,13 @@ impl AllowanceView {
                     self.refresh(ui.ctx());
                 }
                 if ui.button("Disable allowance reads").clicked() {
-                    self.disable();
+                    self.requested = Some(false);
                 }
             });
         } else {
             ui.label("Allow Ivy to ask the installed Codex client for the account’s allowance.");
             if ui.button("Enable allowance reads").clicked() {
-                self.enabled = true;
+                self.requested = Some(true);
             }
         }
         if !self.enabled {
