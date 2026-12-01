@@ -1,3 +1,6 @@
+mod tables;
+pub(super) use tables::{daily, hourly, models};
+
 use super::super::paint::token_label;
 use eframe::egui;
 use usage_core::{GroupKind, Model, Provider, Snapshot, Status, Totals};
@@ -161,43 +164,129 @@ fn footer(ui: &mut egui::Ui, s: &Snapshot) {
     }
 }
 
+fn compact_number(value: u128) -> String {
+    for (unit, suffix) in [
+        (1_000_000_000_000u128, "T"),
+        (1_000_000_000, "B"),
+        (1_000_000, "M"),
+        (1_000, "K"),
+    ] {
+        if value >= unit {
+            return format!("{:.2}{}", value as f64 / unit as f64, suffix);
+        }
+    }
+    value.to_string()
+}
+
 pub(super) fn overview(ui: &mut egui::Ui, s: &Snapshot) {
-    let busiest = s
-        .daily
-        .iter()
-        .filter(|d| d.totals.tokens_known && !d.totals.partial)
-        .max_by_key(|d| d.totals.tokens);
-    let busiest = if coverage(s)
+    let complete = coverage(s);
+    let exact_cost = price(&s.totals);
+    let partial_cost = s.totals.partial || s.totals.estimate.as_ref().is_some_and(|c| c.partial);
+    let cost = s
+        .totals
+        .estimate
+        .as_ref()
+        .map(|c| {
+            if c.usd > 0.0 && c.usd < 0.01 {
+                if partial_cost {
+                    ">$0".to_owned()
+                } else {
+                    "<$0.01".to_owned()
+                }
+            } else if partial_cost {
+                // A displayed lower bound must not round above the known amount (D138).
+                format!("≥${:.2}", (c.usd * 100.0).floor() / 100.0)
+            } else {
+                format!("${:.2}", c.usd)
+            }
+        })
+        .unwrap_or_else(|| "Unavailable".into());
+    let tokens = if s.totals.tokens_known {
+        format!(
+            "{}{}",
+            if s.totals.partial { "≥" } else { "" },
+            compact_number(s.totals.tokens)
+        )
+    } else {
+        "Unavailable".into()
+    };
+    let busiest = if complete
         && s.daily
             .iter()
             .all(|d| d.totals.tokens_known && !d.totals.partial)
     {
-        busiest
-            .map(|d| format!("{} · {} tokens", d.date, d.totals.tokens))
-            .unwrap_or_else(|| "Unavailable".into())
+        s.daily.iter().max_by_key(|d| d.totals.tokens)
     } else {
-        "Unavailable · incomplete coverage".into()
+        None
     };
-    let tokens = if s.totals.tokens_known {
-        format!("{} tokens", token_label(&s.totals))
+    let range_days = s.range.and_then(|r| {
+        let first = chrono::DateTime::from_timestamp_millis(r.start_ms)?
+            .with_timezone(&chrono::Local)
+            .date_naive();
+        let last = chrono::DateTime::from_timestamp_millis(r.end_ms - 1)?
+            .with_timezone(&chrono::Local)
+            .date_naive();
+        Some((last - first).num_days() + 1)
+    });
+    let active = if complete {
+        range_days
+            .map(|n| format!("{} / {n}", s.daily.len()))
+            .unwrap_or_else(|| s.daily.len().to_string())
     } else {
-        "Tokens unavailable".into()
+        s.daily.len().to_string()
     };
     let cards = [
-        ("Est. API cost", price(&s.totals)),
-        ("Tokens", tokens),
         (
-            "Active dated days",
-            format!(
-                "{}{}",
-                s.daily.len(),
-                if coverage(s) { "" } else { " observed" }
-            ),
+            "Est. cost",
+            cost,
+            if s.totals.estimate.is_none() {
+                "Unavailable".to_owned()
+            } else if partial_cost {
+                "Partial estimate".to_owned()
+            } else {
+                "API list rate".to_owned()
+            },
+            exact_cost,
         ),
-        ("Busiest day by tokens", busiest),
+        (
+            "Tokens",
+            tokens,
+            if !s.totals.tokens_known {
+                "Unavailable"
+            } else if s.totals.partial {
+                "Partial · known tokens"
+            } else {
+                "Observed tokens"
+            }
+            .to_owned(),
+            token_label(&s.totals),
+        ),
+        (
+            "Active days",
+            active,
+            if complete {
+                "Dated activity"
+            } else {
+                "Partial · observed"
+            }
+            .to_owned(),
+            format!("{} observed dated days", s.daily.len()),
+        ),
+        (
+            "Busiest day",
+            busiest
+                .map(|d| compact_number(d.totals.tokens))
+                .unwrap_or_else(|| "Unavailable".into()),
+            busiest
+                .map(|d| format!("{} · tokens", d.date))
+                .unwrap_or_else(|| "Unavailable · incomplete".into()),
+            busiest
+                .map(|d| format!("{} · {} tokens", d.date, d.totals.tokens))
+                .unwrap_or_else(|| "Unavailable · incomplete coverage".into()),
+        ),
     ];
-    let columns = if ui.available_width() >= 850.0 { 4 } else { 2 };
-    let frame = egui::Frame::group(ui.style());
+    let columns = if ui.available_width() >= 600.0 { 4 } else { 2 };
+    let frame = super::style::card(ui).inner_margin(egui::Margin::symmetric(16, 14));
     let card_width = ((ui.available_width() - 12.0 * (columns - 1) as f32) / columns as f32
         - frame.total_margin().sum().x)
         .max(110.0);
@@ -205,12 +294,25 @@ pub(super) fn overview(ui: &mut egui::Ui, s: &Snapshot) {
         .num_columns(columns)
         .spacing([12.0, 12.0])
         .show(ui, |ui| {
-            for (i, (label, value)) in cards.iter().enumerate() {
+            for (i, (label, value, qualifier, exact)) in cards.iter().enumerate() {
                 frame.show(ui, |ui| {
                     ui.set_width(card_width);
                     ui.vertical(|ui| {
-                        ui.small(*label);
-                        ui.strong(value);
+                        super::style::note(ui, *label);
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(value).monospace().size(22.0).color(
+                                    if *label == "Est. cost" {
+                                        super::style::palette(ui).green
+                                    } else {
+                                        super::style::palette(ui).ink
+                                    },
+                                ),
+                            )
+                            .truncate(),
+                        )
+                        .on_hover_text(exact);
+                        super::style::note(ui, qualifier);
                     });
                 });
                 if (i + 1) % columns == 0 {
@@ -220,129 +322,88 @@ pub(super) fn overview(ui: &mut egui::Ui, s: &Snapshot) {
         });
 }
 pub(super) fn top(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {
-    ui.strong("Top models by observed estimated cost");
-    rank_note(ui, s);
-    for model in ranked(s, prepared)
-        .into_iter()
-        .filter(|m| m.group == GroupKind::Named && exact_price(&m.totals).is_some())
-        .take(3)
-    {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(format!("{} · {}", model.label, provider(model.provider)));
-            ui.label(price(&model.totals));
-        });
-    }
-    if !s
-        .models
-        .iter()
-        .any(|m| m.group == GroupKind::Named && exact_price(&m.totals).is_some())
-    {
-        ui.label("No complete model estimates available.");
-    }
-    footer(ui, s);
-}
-fn table(ui: &mut egui::Ui, id: &str, leader: bool, mut rows: impl FnMut(&mut egui::Ui)) {
-    egui::ScrollArea::horizontal()
-        .id_salt((id, "horizontal"))
-        .show(ui, |ui| {
-            egui::Grid::new(id)
-                .striped(true)
-                .min_col_width(74.0)
-                .spacing([14.0, 12.0])
-                .show(ui, |ui| {
-                    for name in [
-                        "Model / local date",
-                        "Input",
-                        "Output",
-                        "Cache read",
-                        "Cache write",
-                        "Total",
-                        "Est. cost",
-                    ] {
-                        ui.strong(name);
-                    }
-                    if leader {
-                        ui.strong("Top model · tokens");
-                    }
-                    ui.end_row();
-                    rows(ui);
-                });
-        });
-}
-fn cells(ui: &mut egui::Ui, totals: &Totals) {
-    for (value, known) in [
-        (totals.uncached_input, totals.uncached_input_known),
-        (totals.output, totals.output_known),
-        (totals.cache_read, totals.cache_read_known),
-        (totals.cache_write, totals.cache_write_known),
-    ] {
-        ui.label(count(value, known, totals.partial));
-    }
-    ui.label(token_label(totals));
-    ui.label(price(totals));
-}
-pub(super) fn models(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {
-    ui.heading("Models by estimated cost");
-    rank_note(ui, s);
-    table(ui, "usage-model-detail", false, |ui| {
-        for model in ranked(s, prepared) {
-            ui.label(format!(
-                "{} · {}{}",
-                model.label,
-                provider(model.provider),
-                match model.group {
-                    GroupKind::Other => " · combined remainder",
-                    GroupKind::Unknown => " · unknown model group",
-                    GroupKind::Named => "",
-                }
-            ));
-            cells(ui, &model.totals);
-            ui.end_row();
-        }
-    });
-    footer(ui, s);
-}
-pub(super) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {
-    ui.heading("Daily usage");
-    ui.small("Newest first · unavailable leaders include ties or incomplete competition");
-    table(ui, "usage-day-detail", true, |ui| {
-        for day in s.daily.iter().rev() {
-            ui.label(format!(
-                "{}{}{}",
-                day.date,
-                if day.totals.partial {
-                    " · partial coverage"
+    super::style::card(ui).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.strong("Top models");
+        rank_note(ui, s);
+        for model in ranked(s, prepared)
+            .into_iter()
+            .filter(|m| m.group == GroupKind::Named && exact_price(&m.totals).is_some())
+            .take(3)
+        {
+            ui.horizontal(|ui| {
+                let index = s
+                    .models
+                    .iter()
+                    .position(|m| std::ptr::eq(m, model))
+                    .unwrap_or(0);
+                super::style::dot(ui, super::chart::series_color(s, index));
+                let amount = exact_price(&model.totals).unwrap_or_default();
+                let compact = if amount > 0.0 && amount < 0.01 {
+                    "<$0.01".to_owned()
                 } else {
-                    ""
-                },
-                if day.date == chrono::Local::now().date_naive() {
-                    " · today, ongoing"
-                } else {
-                    ""
-                }
-            ));
-            cells(ui, &day.totals);
-            ui.label(
-                prepared
-                    .leaders
-                    .get(&day.date)
-                    .map(String::as_str)
-                    .unwrap_or("Unavailable"),
-            );
-            ui.end_row();
+                    format!("${amount:.2}")
+                };
+                let cost_width = ui
+                    .painter()
+                    .layout_no_wrap(
+                        compact.clone(),
+                        egui::FontId::monospace(13.0),
+                        super::style::palette(ui).green,
+                    )
+                    .size()
+                    .x;
+                let available = ui.available_width();
+                let gap = ui.spacing().item_spacing.x;
+                let name_width = (available - cost_width - gap).max(0.0);
+                ui.allocate_ui_with_layout(
+                    egui::vec2(name_width, ui.spacing().interact_size.y),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        ui.add_sized(
+                            [name_width, ui.spacing().interact_size.y],
+                            egui::Label::new(&model.label).truncate(),
+                        )
+                        .on_hover_text(format!(
+                            "{} · {} · {}",
+                            model.label,
+                            provider(model.provider),
+                            price(&model.totals)
+                        ));
+                    },
+                );
+                ui.add_sized(
+                    [
+                        cost_width.min(ui.available_width()),
+                        ui.spacing().interact_size.y,
+                    ],
+                    egui::Label::new(
+                        egui::RichText::new(compact)
+                            .monospace()
+                            .color(super::style::palette(ui).green),
+                    )
+                    .truncate(),
+                )
+                .on_hover_text(price(&model.totals));
+            });
+            ui.separator();
         }
-    });
-    footer(ui, s);
-}
-pub(super) fn hourly(ui: &mut egui::Ui, s: &Snapshot) {
-    ui.heading("Hourly usage");
-    ui.small("Individual active hours · local time · newest first · repeated hours retain their UTC offset");
-    table(ui, "usage-hour-detail", false, |ui| {
-        for bucket in s.buckets.iter().rev() {
-            ui.label(&bucket.label);
-            cells(ui, &bucket.totals);
-            ui.end_row();
+        if !s
+            .models
+            .iter()
+            .any(|m| m.group == GroupKind::Named && exact_price(&m.totals).is_some())
+        {
+            ui.label("No complete model estimates available.");
         }
+        super::style::note(
+            ui,
+            "Est. cost at bundled API list rates — not your subscription charge.",
+        )
+        .on_hover_text(format!(
+            "{} · Claude rates: {} · {}",
+            price(&s.totals),
+            s.pricing_version,
+            s.pricing_source
+        ));
     });
-    footer(ui, s);
 }
