@@ -2,6 +2,58 @@
 use crate::{OpeningLayout, Tab, Window, opening};
 use eframe::egui;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+
+// These fixtures exercise Linux interpreter discovery and real PTY/pipe receivers.
+#[cfg(all(test, target_os = "linux"))]
+pub(super) mod node_tests;
+
+pub(super) fn command(program: &Path) -> term_core::Result<Command> {
+    #[cfg(target_os = "linux")]
+    if env_node_script(program) {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .filter(|home| home.is_absolute());
+        let volta = std::env::var_os("VOLTA_HOME")
+            .map(PathBuf::from)
+            .filter(|root| root.is_absolute())
+            .or_else(|| home.as_ref().map(|home| home.join(".volta")));
+        let directories = std::env::split_paths(&path)
+            .chain(home.map(|home| home.join(".local/bin")))
+            .chain(volta.map(|root| root.join("bin")));
+        let node = directories
+            .filter(|directory| directory.is_absolute())
+            .map(|directory| directory.join("node"))
+            .find(|candidate| executable(candidate))
+            .ok_or("Gentle Shell requires Node, but no executable Node was found in an absolute PATH directory or its supported user installation locations.")?;
+        // D131: dispatchers such as Volta need the original `node` invocation name.
+        let mut command = Command::new(node);
+        command.arg(program);
+        return Ok(command);
+    }
+    Ok(Command::new(program))
+}
+
+#[cfg(target_os = "linux")]
+fn env_node_script(program: &Path) -> bool {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    const SHEBANG: &[u8] = b"#!/usr/bin/env node\n";
+    // D131 limits interpretation to this script form; special files must not block launch.
+    let Ok(mut file) = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(program)
+    else {
+        return false;
+    };
+    if !file.metadata().is_ok_and(|metadata| metadata.is_file()) {
+        return false;
+    }
+    let mut header = [0; SHEBANG.len()];
+    file.read_exact(&mut header).is_ok() && header == SHEBANG
+}
 
 pub(super) fn resolve() -> term_core::Result<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
@@ -108,9 +160,19 @@ fn launch(
     name: usize,
     reads: crate::control::ReadActivity,
 ) -> term_core::Result<crate::Pane> {
-    let program = program
+    let command = command(program)?;
+    let program = command
+        .get_program()
         .to_str()
         .ok_or("Gentle Shell's executable path is not valid text")?;
+    let args = command
+        .get_args()
+        .map(|arg| {
+            arg.to_str()
+                .map(str::to_owned)
+                .ok_or("Gentle Shell's executable path is not valid text")
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     let directory = directory
         .filter(|path| path.is_dir())
         .ok_or("The active console's working directory is unavailable")?;
@@ -118,7 +180,7 @@ fn launch(
         ctx,
         opening::Launch {
             program,
-            args: &[],
+            args: &args,
             directory: Some(directory),
             path: None,
         },

@@ -2450,7 +2450,8 @@ mod tests {
         /// artifact to satisfy a test, which is the tail wagging the dog.
         const DRAWN_RULE: char = '\u{2500}';
 
-        const SOURCES: [(&str, &str); 75] = [
+        const SOURCES: [(&str, &str); 76] = [
+            ("chrome/gentle.rs", include_str!("chrome/gentle.rs")),
             ("usage/dashboard.rs", include_str!("usage/dashboard.rs")),
             (
                 "usage/dashboard/chart.rs",

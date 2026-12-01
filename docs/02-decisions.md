@@ -12727,13 +12727,33 @@ A supported Gentle Shell 5.1.0 npm user installation ran in Ivy's interactive sh
 both native launch actions rejected it: shell startup added that directory after Ivy had
 inherited its desktop environment. Preserve the existing candidate priority, executable
 checks, selected project and client-owned authentication. Discovery still requires enablement
-and an explicit launch; it does not run at startup. The npm launcher still requires Node in
-its inherited environment. macOS and Windows keep their existing lookup behavior.
+and an explicit launch; it does not run at startup. macOS and Windows keep their existing
+lookup behavior.
 
 Discarded executing shell startup files to learn paths, rewriting the child environment,
 and searching arbitrary custom prefixes: those expand execution and installation policy
 beyond the reproduced directory omission. A successful version check is not proof of native
 RPC readiness; acceptance also exercises a real client task with isolated configuration.
+
+**Linux interpreter amendment (1 December 2026, #319).** Finding the selected npm launcher
+does not find its interpreter: a real Gentle Shell 5.1.0 launcher declaring exactly
+`#!/usr/bin/env node` exited 127 when desktop `PATH` omitted Node, although the shell's
+runtime environment could start it. At explicit enabled launch, invoke that script through
+an absolute executable `node`: first the existing absolute `PATH` directories, then absolute
+`HOME/.local/bin`, then absolute `VOLTA_HOME/bin`, or absolute `HOME/.volta/bin` when no
+absolute Volta root is declared. Preserve the original Node invocation path, including the
+`node` name of a Volta shim, and pass the selected Gentle script as a literal argument.
+Both ordinary and native RPC launches keep their selected project and remaining arguments.
+Missing Node produces a launch failure; an unknown script form or native executable retains
+its direct invocation. No runtime is probed, installed or upgraded, and compatibility remains
+the selected client's and runtime's responsibility. The verified Node 24.14.1 client completed
+a loopback conversation and a normal production helper with Node absent from `PATH`.
+
+Discarded rewriting `PATH`, evaluating shell startup, enumerating version-manager images and
+selecting another Gentle installation: each expands environment or installation policy beyond
+the demonstrated interpreter boundary. Canonicalizing a shim before invocation discards the
+name its dispatcher needs. macOS and Windows retain their existing launch behavior; custom
+helper overrides and missing-adjacent-Pi fallback are outside this bounded compatibility claim.
 
 ## D132 — Keyboard focus follows visible neighbors and Board owns its directions
 
