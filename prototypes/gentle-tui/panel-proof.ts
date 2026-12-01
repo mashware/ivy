@@ -146,6 +146,9 @@ export default function panelProof(pi: any) {
     bridge?.close();
     record("shutdown", { readUnavailable: service?.read() === undefined });
   });
+  pi.on("input", (event: any, ctx: any) => {
+    record("user-input", { text: event.text, source: event.source, sessionId: ctx.sessionManager.getSessionId() });
+  });
   pi.registerCommand("ivy-proof-receipt", {
     description: "Write an input receipt for the isolated integration proof",
     handler: async (args: string, ctx: any) => {

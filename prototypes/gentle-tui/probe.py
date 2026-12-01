@@ -37,6 +37,37 @@ def records(directory):
     return result
 
 
+class PanelClient:
+    def __init__(self, binary, env):
+        self.process = subprocess.Popen([str(binary)], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.serial = 0
+        self.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "panel-proof-controller", "version": "1"}})
+        self.process.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+        self.process.stdin.flush()
+
+    def request(self, method, params):
+        self.serial += 1
+        self.process.stdin.write((json.dumps({"jsonrpc": "2.0", "id": self.serial, "method": method, "params": params}) + "\n").encode())
+        self.process.stdin.flush()
+        if not select.select([self.process.stdout], [], [], 10)[0]:
+            raise AssertionError("Panel bridge response deadline exceeded")
+        result = json.loads(self.process.stdout.readline())
+        assert result.get("id") == self.serial, result
+        return result
+
+    def call(self, name, args=None):
+        return self.request("tools/call", {"name": name, "arguments": args or {}})
+
+    def close(self):
+        if not self.process.stdin.closed:
+            self.process.stdin.close()
+        try:
+            self.process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+
+
 def isolated(root, evidence, node, nonce):
     home = root / "home"
     agent = root / "agent"
@@ -179,6 +210,7 @@ def desktop(args):
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Connection", "close")
             self.end_headers()
+            time.sleep(0.35)
             for delta, reason in [({"role": "assistant", "content": "Local proof response"}, None), ({}, "stop")]:
                 event = {"id": "fixture", "object": "chat.completion.chunk", "created": 1700000000,
                          "model": "fixture", "choices": [{"index": 0, "delta": delta, "finish_reason": reason}]}
@@ -214,7 +246,7 @@ os.environ["GENTLE_PI_CONFIG_HOME"] = str(root / "gentle-config" / os.environ["P
 os.execv(c["node"], [c["node"], c["launcher"], "--home", str(agent)])
 ''')
     wrapper.chmod(0o700)
-    procs, handles, identities = [], {}, {}
+    procs, handles, identities, clients = [], {}, {}, []
 
     def remember(pid):
         if pid in handles:
@@ -259,6 +291,16 @@ os.execv(c["node"], [c["node"], c["launcher"], "--home", str(agent)])
             descendants(procs[1].pid)
         return next((row for row in records(producers) if row["kind"] == kind and row.get("pid") not in exclude), None)
 
+    def session_rows(session_id, kind):
+        return [row for row in records(producers) if row["kind"] == kind and
+                (row.get("sessionId") == session_id or row.get("snapshot", {}).get("identity", {}).get("sessionId") == session_id)]
+
+    def control(owner):
+        client = PanelClient(bridge, {**env, "PANEL_ID": owner["panelId"], "PANEL_DIR": owner["panelDir"]})
+        clients.append(client)
+        remember(client.process.pid)
+        return client
+
     try:
         rd, wr = os.pipe()
         display = subprocess.Popen([str(toolroot / "usr/bin/Xvfb"), "-displayfd", str(wr), "-screen", "0", "1600x1000x24", "-nolisten", "tcp", "-ac", "-fp", "built-ins"], env=env, pass_fds=(wr,), stdout=(evidence / "xvfb.log").open("w"), stderr=subprocess.STDOUT, start_new_session=True)
@@ -292,14 +334,74 @@ os.execv(c["node"], [c["node"], c["launcher"], "--home", str(agent)])
         assert not publication["answer"].get("error") and not publication["answer"].get("result", {}).get("isError"), publication
         time.sleep(0.3)
         ImageGrab.grab(xdisplay=env["DISPLAY"]).save(evidence / "02-first-panel.png")
-        result = {"status": "first_desktop_pane_pass_only", "input": receipt, "panel": publication,
+        xdo("key", "ctrl+shift+d")
+        time.sleep(0.4)
+        xdo("mousemove", "1000", "200", "click", "1")
+        keys("cd " + repr(str(projects[1])))
+        keys(str(wrapper))
+        second = wait_for(lambda: find("start", (first["pid"],)), "second actual Ivy-owned TUI")
+        assert second["panelId"] != first["panelId"] and second["sessionId"] != first["sessionId"], second
+        wait_for(lambda: session_rows(second["sessionId"], "bound"), "second producer service")
+        time.sleep(0.3)
+
+        reader_a = control(first)
+        holder_b = control(second)
+        foreign = {"v": 1, "lines": ["OTHER PRODUCER MUST REMAIN"], "phase": "Other owner"}
+        answer = holder_b.call("panel_set", {"source": "other-proof-owner", "document": foreign})
+        assert not answer.get("error") and not answer.get("result", {}).get("isError"), answer
+        before = holder_b.call("panel_get")
+        xdo("mousemove", "900", "900", "click", "1")
+        keys("/ivy-proof-publish")
+        refused = wait_for(lambda: session_rows(second["sessionId"], "publication"), "competing owner refusal")[-1]
+        assert refused["answer"].get("result", {}).get("isError"), refused
+        after = holder_b.call("panel_get")
+        assert before.get("result") == after.get("result"), (before, after)
+        (evidence / "holder-refusal.json").write_text(json.dumps({"before": before, "refused": refused, "after": after}, indent=2))
+        holder_b.close()
+        clients.remove(holder_b)
+        keys("/ivy-proof-publish")
+        accepted = wait_for(lambda: next((row for row in session_rows(second["sessionId"], "publication") if not row["answer"].get("result", {}).get("isError")), None), "publication after explicit holder release")
+        assert accepted["panelId"] == second["panelId"]
+        reader_b = control(second)
+
+        requests = []
+        for owner, x, label in [(first, 100, "A"), (second, 900, "B"), (first, 100, "A_FOLLOW")]:
+            nonce = "OWNER_" + label + "_" + os.urandom(8).hex()
+            before_snapshots = len(session_rows(owner["sessionId"], "snapshot"))
+            xdo("mousemove", str(x), "900", "click", "1")
+            keys(nonce)
+            wait_for(lambda: next((row for row in session_rows(owner["sessionId"], "user-input") if row.get("text") == nonce), None), "session-scoped user input " + label)
+            wait_for(lambda: (evidence / "model-requests.jsonl").exists() and any(nonce in line for line in (evidence / "model-requests.jsonl").read_text().splitlines()), "local model receipt " + label)
+            def working_then_idle():
+                states = [row["snapshot"]["activity"]["state"] for row in session_rows(owner["sessionId"], "snapshot")[before_snapshots:]]
+                return "working" in states and "idle" in states[states.index("working") + 1:]
+            wait_for(working_then_idle, "working then settled producer " + label)
+            other = second if owner is first else first
+            assert not any(row.get("text") == nonce for row in session_rows(other["sessionId"], "user-input")), "Input crossed sessions"
+            requests.append({"label": label, "nonce": nonce, "sessionId": owner["sessionId"], "panelId": owner["panelId"]})
+        (evidence / "input-ownership.json").write_text(json.dumps(requests, indent=2))
+        panels = {"A": reader_a.call("panel_get"), "B": reader_b.call("panel_get")}
+        (evidence / "panel-readback.json").write_text(json.dumps(panels, indent=2))
+        ImageGrab.grab(xdisplay=env["DISPLAY"]).save(evidence / "03-two-owned-panels.png")
+        result = {"status": "two_desktop_panes_pass_partial", "input": receipt, "panel": publication,
                   "display": env["DISPLAY"], "app": str(app), "app_sha256": hashlib.sha256(app.read_bytes()).hexdigest(),
                   "app_revision": args.app_revision, "bridge": str(bridge), "bridge_sha256": hashlib.sha256(bridge.read_bytes()).hexdigest(),
-                  "node": str(node), "launcher": str(launcher), "provider_calls": 0,
-                  "two_sessions": False, "full_acceptance": False}
+                  "node": str(node), "launcher": str(launcher), "external_provider_calls": 0,
+                  "two_sessions": True, "input_requests": requests, "holder_refusal": True, "full_acceptance": False}
         (evidence / "result.json").write_text(json.dumps(result, indent=2))
         print(json.dumps({k: v for k, v in result.items() if k not in ["input", "panel"]}), flush=True)
+    except BaseException as error:
+        (evidence / "failure.json").write_text(json.dumps({"error": str(error), "full_acceptance": False}, indent=2))
+        if "DISPLAY" in env:
+            try:
+                ImageGrab.grab(xdisplay=env["DISPLAY"]).save(evidence / "failure.png")
+            except OSError:
+                pass
+        raise
     finally:
+        for client in clients:
+            if client.process.poll() is None:
+                client.close()
         for process in reversed(procs):
             if process.poll() is None:
                 process.terminate()
