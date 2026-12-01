@@ -11,7 +11,7 @@ class Bridge {
   serial = 0;
   pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
   constructor(binary: string) {
-    this.child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], env: process.env });
+    this.child = spawn(binary, [], { stdio: ["pipe", "pipe", "inherit"], env: process.env });
     createInterface({ input: this.child.stdout }).on("line", (line) => {
       const value = JSON.parse(line);
       const pending = this.pending.get(value.id);
@@ -24,11 +24,22 @@ class Bridge {
       for (const pending of this.pending.values()) pending.reject(new Error("Panel bridge exited"));
       this.pending.clear();
     });
+    this.child.on("error", (error: Error) => {
+      for (const pending of this.pending.values()) pending.reject(error);
+      this.pending.clear();
+    });
   }
   request(method: string, params: any) {
     const id = ++this.serial;
     return new Promise<any>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const deadline = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error("Proof panel bridge response deadline exceeded"));
+      }, 10000);
+      this.pending.set(id, {
+        resolve: value => { clearTimeout(deadline); resolve(value); },
+        reject: error => { clearTimeout(deadline); reject(error); },
+      });
       this.child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
     });
   }
@@ -77,6 +88,7 @@ export default function panelProof(pi: any) {
   let queued: any;
   let sending = false;
   let count = 0;
+  let boundSession: string | undefined;
   const record = (kind: string, value: any) => {
     if (++count > 3000) throw new Error("Proof evidence bound exceeded");
     appendFileSync(path, JSON.stringify({ at: Date.now(), kind, ...value }) + "\n", { mode: 0o600 });
@@ -102,14 +114,29 @@ export default function panelProof(pi: any) {
 
   pi.on("session_start", async (_event: any, ctx: any) => {
     const id = ctx.sessionManager.getSessionId();
+    inputObserver?.();
+    if (boundSession) {
+      record("replaced", { oldSessionId: boundSession, newSessionId: id, previousReadUnavailable: service?.read() === undefined });
+      unobserve?.();
+      service?.dispose();
+      if (timer) clearTimeout(timer);
+      queued = undefined;
+      publishing = false;
+    }
+    closed = false;
+    boundSession = id;
     record("start", {
       pid: process.pid, ppid: process.ppid, sessionId: id, mode: ctx.mode,
       cwd: ctx.cwd, panelId: process.env.PANEL_ID, panelDir: process.env.PANEL_DIR,
       nonce: process.env.IVY_PROOF_NONCE,
     });
-    inputObserver = ctx.ui.onTerminalInput((data: string) => {
+    if (process.env.IVY_PROOF_EDITOR_DIAGNOSTICS === "1") inputObserver = ctx.ui.onTerminalInput((data: string) => {
       record("terminal-input", { data });
-      setTimeout(() => record("editor", { text: ctx.ui.getEditorText() }), 30);
+      setTimeout(() => {
+        if (closed || boundSession !== id) return;
+        try { record("editor", { text: ctx.ui.getEditorText() }); }
+        catch { record("editor-unavailable", { sessionId: id }); }
+      }, 30);
       return undefined;
     });
     pi.events.emit(channel, { context: ctx, respond: (candidate: any) => {
@@ -139,15 +166,20 @@ export default function panelProof(pi: any) {
   });
   pi.on("session_shutdown", () => {
     closed = true;
+    const readUnavailableBeforeDispose = service?.read() === undefined;
     if (timer) clearTimeout(timer);
     unobserve?.();
     inputObserver?.();
     service?.dispose();
     bridge?.close();
-    record("shutdown", { readUnavailable: service?.read() === undefined });
+    bridge = undefined;
+    record("shutdown", { sessionId: boundSession, readUnavailableBeforeDispose, readUnavailable: service?.read() === undefined });
   });
   pi.on("input", (event: any, ctx: any) => {
     record("user-input", { text: event.text, source: event.source, sessionId: ctx.sessionManager.getSessionId() });
+  });
+  pi.on("tool_execution_end", (event: any, ctx: any) => {
+    record("tool-result", { toolName: event.toolName, isError: event.isError, result: event.result, sessionId: ctx.sessionManager.getSessionId() });
   });
   pi.registerCommand("ivy-proof-receipt", {
     description: "Write an input receipt for the isolated integration proof",
@@ -163,6 +195,7 @@ export default function panelProof(pi: any) {
       if (!bridge) {
         bridge = new Bridge(process.env.IVY_PROOF_BRIDGE);
         await bridge.initialize();
+        record("bridge", { pid: bridge.child.pid, sessionId: ctx.sessionManager.getSessionId() });
       }
       publishing = true;
       const snapshot = service?.read();

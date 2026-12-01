@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import pty
 import select
+import shlex
 import signal
 import subprocess
 import tempfile
@@ -41,9 +42,14 @@ class PanelClient:
     def __init__(self, binary, env):
         self.process = subprocess.Popen([str(binary)], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.serial = 0
-        self.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "panel-proof-controller", "version": "1"}})
-        self.process.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
-        self.process.stdin.flush()
+        try:
+            answer = self.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "panel-proof-controller", "version": "1"}})
+            assert not answer.get("error"), answer
+            self.process.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+            self.process.stdin.flush()
+        except BaseException:
+            self.close()
+            raise
 
     def request(self, method, params):
         self.serial += 1
@@ -95,6 +101,7 @@ def isolated(root, evidence, node, nonce):
         "PI_OFFLINE": "1", "GENTLE_SHELL_NO_AUTO_SETUP": "1",
         "GENTLE_PI_CONFIG_HOME": str(root / "gentle-config"),
         "IVY_PROOF_EVIDENCE": str(evidence), "IVY_PROOF_NONCE": nonce,
+        "IVY_PROOF_EDITOR_DIAGNOSTICS": "1",
         "PANEL_ID": "synthetic-capability-only", "PANEL_DIR": str(panel),
     }
     return agent, project, env
@@ -190,14 +197,24 @@ def desktop(args):
         "PI_OFFLINE": "1", "GENTLE_SHELL_NO_AUTO_SETUP": "1", "IVY_PROOF_ROOT": str(root),
         "IVY_PROOF_EVIDENCE": str(producers), "IVY_PROOF_BRIDGE": str(bridge),
         "IVY_PROOF_NONCE": os.urandom(16).hex(),
+        "IVY_PROOF_EDITOR_DIAGNOSTICS": "1",
     }
     for path in (root / "home", root / "config/ivy", root / "cache", root / "data", root / "runtime"):
         path.mkdir(parents=True, mode=0o700)
     (root / "config/ivy/config").write_text("version=2\nstartup.restore=none\nsize=10\ngentle.enabled=on\n")
+    private_bin = root / "bin"
+    private_bin.mkdir(mode=0o700)
+    pi_cli = launcher.parents[2] / "@earendil-works/pi-coding-agent/dist/bundle/cli.js"
+    assert pi_cli.is_file(), "The probe requires the adjacent pinned Pi CLI"
+    pi_wrapper = private_bin / "pi"
+    pi_wrapper.write_text("#!/bin/sh\nexec " + shlex.quote(str(node)) + " " + shlex.quote(str(pi_cli)) + ' "$@"\n')
+    pi_wrapper.chmod(0o700)
+    env["PATH"] = str(private_bin) + ":" + env["PATH"]
     projects = [root / "A/project with spaces", root / "B/project with spaces"]
     for project in projects:
         project.mkdir(parents=True)
         subprocess.run(["/usr/bin/git", "init", "--quiet", str(project)], check=True, env=env)
+        subprocess.run(["/usr/bin/git", "-C", str(project), "-c", "user.name=Ivy proof", "-c", "user.email=proof@example.invalid", "commit", "--quiet", "--allow-empty", "-m", "Initialize isolated fixture"], check=True, env=env)
 
     request_lock = threading.Lock()
     class Model(BaseHTTPRequestHandler):
@@ -211,7 +228,35 @@ def desktop(args):
             self.send_header("Connection", "close")
             self.end_headers()
             time.sleep(0.35)
-            for delta, reason in [({"role": "assistant", "content": "Local proof response"}, None), ({}, "stop")]:
+            messages = body["messages"]
+            def message_text(message):
+                content = message.get("content", "")
+                return "".join(block.get("text", "") for block in content if block.get("type") == "text") if isinstance(content, list) else str(content)
+            users = [message_text(message) for message in messages if message.get("role") == "user"]
+            helper = bool(users and "HELPER_PROOF" in users[-1])
+            marker = next((value for value in reversed(users) if value.startswith("STATE_A_")), None)
+            delta, finish = {"role": "assistant", "content": "Local helper response" if helper else "Local proof response"}, "stop"
+            if helper:
+                time.sleep(0.7)
+            elif marker:
+                tag = marker.split()[0]
+                actions = [
+                    ("todo", {"action": "write", "tasks": [{"title": "Observe live fixture state", "status": "in_progress"}]}),
+                    ("write", {"path": "proof-created.txt", "content": tag + "\n"}),
+                    ("ask_user_choice", {"question": "Continue the isolated state proof? " + tag,
+                        "options": [{"label": "Continue proof", "description": "Continue this local test", "value": "continue-proof"},
+                                    {"label": "Cancel proof", "description": "Stop this local test", "value": "cancel-proof"}], "allowCustomResponse": False}),
+                    ("subagent_run", {"agent": "gentle-ai-explore", "task": "HELPER_PROOF: return a short local fixture observation without editing files.", "label": "Observe local fixture", "mode": "background"}),
+                    ("bash_background", {"command": "sleep 2", "label": "Local proof job"}),
+                    ("todo", {"action": "update", "id": 1, "status": "done"}),
+                ]
+                prefix = "state-" + tag + "-"
+                step = sum(message.get("role") == "tool" and str(message.get("tool_call_id", "")).startswith(prefix) for message in messages)
+                if step < len(actions):
+                    name, parameters = actions[step]
+                    delta = {"role": "assistant", "tool_calls": [{"index": 0, "id": prefix + str(step), "type": "function", "function": {"name": name, "arguments": json.dumps(parameters)}}]}
+                    finish = "tool_calls"
+            for delta, reason in [(delta, None), ({}, finish)]:
                 event = {"id": "fixture", "object": "chat.completion.chunk", "created": 1700000000,
                          "model": "fixture", "choices": [{"index": 0, "delta": delta, "finish_reason": reason}]}
                 self.wfile.write(("data: " + json.dumps(event) + "\n\n").encode())
@@ -283,7 +328,9 @@ os.execv(c["node"], [c["node"], c["launcher"], "--home", str(agent)])
         return result.stdout.strip()
 
     def keys(text):
-        xdo("type", "--clearmodifiers", "--delay", "3", "--", text)
+        xdo("type", "--clearmodifiers", "--delay", "20", "--", text)
+        if text.startswith(("/ivy-proof-", "OWNER_", "STATE_A_")) or text in ("/new", "/quit"):
+            wait_for(lambda: any(row["kind"] == "editor" and row.get("text") == text for row in records(producers)), "exact command in TUI editor: " + text)
         xdo("key", "Return")
 
     def find(kind, exclude=()):
@@ -354,6 +401,8 @@ os.execv(c["node"], [c["node"], c["launcher"], "--home", str(agent)])
         keys("/ivy-proof-publish")
         refused = wait_for(lambda: session_rows(second["sessionId"], "publication"), "competing owner refusal")[-1]
         assert refused["answer"].get("result", {}).get("isError"), refused
+        assert "other-proof-owner" in json.dumps(refused["answer"]), refused
+        wait_for(lambda: any(not row["publishing"] for row in session_rows(second["sessionId"], "publish-command")), "publisher stopped after refusal")
         after = holder_b.call("panel_get")
         assert before.get("result") == after.get("result"), (before, after)
         (evidence / "holder-refusal.json").write_text(json.dumps({"before": before, "refused": refused, "after": after}, indent=2))
@@ -381,15 +430,96 @@ os.execv(c["node"], [c["node"], c["launcher"], "--home", str(agent)])
             requests.append({"label": label, "nonce": nonce, "sessionId": owner["sessionId"], "panelId": owner["panelId"]})
         (evidence / "input-ownership.json").write_text(json.dumps(requests, indent=2))
         panels = {"A": reader_a.call("panel_get"), "B": reader_b.call("panel_get")}
+        for label, owner, other in [("A", first, second), ("B", second, first)]:
+            document = json.loads(panels[label]["result"]["content"][0]["text"])
+            body = json.dumps(document)
+            assert owner["sessionId"] in body and other["sessionId"] not in body, panels
+            assert document.get("attention") != "done", document
         (evidence / "panel-readback.json").write_text(json.dumps(panels, indent=2))
         ImageGrab.grab(xdisplay=env["DISPLAY"]).save(evidence / "03-two-owned-panels.png")
-        result = {"status": "two_desktop_panes_pass_partial", "input": receipt, "panel": publication,
+        state_marker = "STATE_A_" + os.urandom(8).hex()
+        xdo("mousemove", "100", "900", "click", "1")
+        keys(state_marker)
+        question = wait_for(lambda: next((row for row in session_rows(first["sessionId"], "snapshot") if row["snapshot"].get("pendingQuestion") and state_marker in json.dumps(row["snapshot"]["pendingQuestion"])), None), "real Gentle question")
+        wait_for(lambda: next((row for row in session_rows(first["sessionId"], "publication") if row["document"].get("attention") == "wait"), None), "question attention in owning panel")
+        question_panel = reader_a.call("panel_get")
+        assert state_marker in json.dumps(question_panel), question_panel
+        assert json.loads(question_panel["result"]["content"][0]["text"])["attention"] == "wait", question_panel
+        assert state_marker not in json.dumps(reader_b.call("panel_get")), "Question crossed panels"
+        assert not any(state_marker in json.dumps(row["snapshot"].get("pendingQuestion")) for row in session_rows(second["sessionId"], "snapshot"))
+        ImageGrab.grab(xdisplay=env["DISPLAY"]).save(evidence / "04-native-question-and-panel.png")
+        xdo("key", "Return")
+        wait_for(lambda: any(row.get("toolName") == "ask_user_choice" for row in session_rows(first["sessionId"], "tool-result")), "question answered through TUI")
+        snapshots = lambda: [row["snapshot"] for row in session_rows(first["sessionId"], "snapshot")]
+        wait_for(lambda: any(snapshot.get("agents", {}).get("items") for snapshot in snapshots()), "real helper observation", 40)
+        wait_for(lambda: any(snapshot.get("jobs", {}).get("running") for snapshot in snapshots()), "real background job")
+        wait_for(lambda: any(snapshot.get("todo", {}).get("progress", {}).get("done") == 1 for snapshot in snapshots()), "producer-declared completed todo")
+        wait_for(lambda: any(snapshot.get("changes", {}).get("files") for snapshot in snapshots()), "producer-declared changes")
+        wait_for(lambda: snapshots()[-1]["activity"]["state"] == "idle" and snapshots()[-1].get("pendingQuestion") is None, "settled state sequence", 40)
+        wait_for(lambda: any(agent.get("state") == "completed" for snapshot in snapshots() for agent in (snapshot.get("agents") or {}).get("items", [])), "producer-declared helper completion", 40)
+        helper_requests = [json.loads(line) for line in (evidence / "model-requests.jsonl").read_text().splitlines() if "HELPER_PROOF" in line]
+        assert helper_requests, "No real helper request reached the local fixture"
+        def all_sections_published():
+            publications = session_rows(first["sessionId"], "publication")
+            for name in ("todo", "agents", "jobs", "changes"):
+                assert name in json.dumps(publications), name
+            panel = reader_a.call("panel_get")
+            body = json.dumps(panel)
+            return panel if all(value in body for value in ("proof-created.txt", "completed", "Observe live fixture state")) else None
+        settled_panel = wait_for(all_sections_published, "real panel readback of completed helper, task and changed file")
+        assert "attention" not in json.loads(settled_panel["result"]["content"][0]["text"]), settled_panel
+        (evidence / "state-observations.json").write_text(json.dumps({"marker": state_marker, "question": question, "tool_results": session_rows(first["sessionId"], "tool-result")}, indent=2))
+        ImageGrab.grab(xdisplay=env["DISPLAY"]).save(evidence / "05-live-state-panels.png")
+        b_bound = session_rows(second["sessionId"], "bound")[0]["snapshot"]
+        b_feed = Path(b_bound["identity"]["agentDir"]) / "desktop/sessions" / (second["sessionId"] + ".json")
+        b_stat = b_feed.stat().st_mtime_ns
+        assert second["pid"] in handles, "Missing owned process handle"
+        time.sleep(2)
+        idle = {"source_mtime_unchanged": b_feed.stat().st_mtime_ns == b_stat,
+                "process_alive": not select.select([handles[second["pid"]]], [], [], 0)[0], "observation_seconds": 2}
+        assert idle["source_mtime_unchanged"] and idle["process_alive"], idle
+
+        xdo("mousemove", "100", "900", "click", "1")
+        keys("/new")
+        replacement = wait_for(lambda: next((row for row in records(producers) if row["kind"] == "start" and row.get("pid") == first["pid"] and row.get("sessionId") != first["sessionId"]), None), "new session in the same TUI")
+        assert replacement["panelId"] == first["panelId"]
+        replaced = wait_for(lambda: next((row for row in session_rows(first["sessionId"], "shutdown") if row.get("readUnavailable")), None), "old service disposal during extension reload")
+        new_bound = wait_for(lambda: session_rows(replacement["sessionId"], "bound"), "replacement owner service")[0]["snapshot"]
+        keys("/ivy-proof-publish")
+        wait_for(lambda: session_rows(replacement["sessionId"], "publication"), "replacement panel document")
+        new_nonce = "REPLACED_" + os.urandom(8).hex()
+        keys("/ivy-proof-receipt " + new_nonce)
+        wait_for(lambda: next((row for row in session_rows(replacement["sessionId"], "input") if row.get("text") == new_nonce), None), "replacement input receipt")
+        new_feed = Path(new_bound["identity"]["agentDir"]) / "desktop/sessions" / (replacement["sessionId"] + ".json")
+        assert new_feed.is_file()
+        a_bridges = [row["pid"] for row in records(producers) if row["kind"] == "bridge" and row.get("sessionId") in [first["sessionId"], replacement["sessionId"]]]
+        keys("/quit")
+        wait_for(lambda: select.select([handles[first["pid"]]], [], [], 0)[0], "graceful TUI process exit")
+        wait_for(lambda: not new_feed.exists(), "graceful producer snapshot removal")
+        for pid in a_bridges:
+            if pid in handles:
+                wait_for(lambda: select.select([handles[pid]], [], [], 0)[0], "graceful bridge disconnect")
+        a_lifecycle = reader_a.call("panel_set", {"source": "gentle-proof-supervisor", "document": {"v": 1, "phase": "Observed TUI exit", "lines": ["Probe lifecycle witness: /quit requested and owned process exited.", "This is not a task-completion assertion."]}})
+        assert not a_lifecycle.get("result", {}).get("isError"), a_lifecycle
+
+        b_bridges = [row["pid"] for row in records(producers) if row["kind"] == "bridge" and row.get("sessionId") == second["sessionId"]]
+        signal.pidfd_send_signal(handles[second["pid"]], signal.SIGKILL)
+        wait_for(lambda: select.select([handles[second["pid"]]], [], [], 0)[0], "killed TUI process exit")
+        for pid in b_bridges:
+            if pid in handles:
+                wait_for(lambda: select.select([handles[pid]], [], [], 0)[0], "killed session bridge disconnect")
+        assert b_feed.is_file(), "Crash should retain last producer snapshot in this observed runtime"
+        b_lifecycle = reader_b.call("panel_set", {"source": "gentle-proof-supervisor", "document": {"v": 1, "phase": "Observed TUI loss", "lines": ["Probe lifecycle witness: owned process was killed; source file is last known.", "Task completion is unavailable."]}})
+        assert not b_lifecycle.get("result", {}).get("isError"), b_lifecycle
+        lifecycle = {"idle": idle, "replacement": replaced, "graceful_snapshot_removed": True, "crash_snapshot_retained": True, "A_publication": a_lifecycle, "B_publication": b_lifecycle}
+        (evidence / "lifecycle.json").write_text(json.dumps(lifecycle, indent=2))
+        ImageGrab.grab(xdisplay=env["DISPLAY"]).save(evidence / "06-exit-witness-panels.png")
+        result = {"status": "desktop_proof_pass", "input": receipt, "panel": publication,
                   "display": env["DISPLAY"], "app": str(app), "app_sha256": hashlib.sha256(app.read_bytes()).hexdigest(),
                   "app_revision": args.app_revision, "bridge": str(bridge), "bridge_sha256": hashlib.sha256(bridge.read_bytes()).hexdigest(),
                   "node": str(node), "launcher": str(launcher), "external_provider_calls": 0,
-                  "two_sessions": True, "input_requests": requests, "holder_refusal": True, "full_acceptance": False}
-        (evidence / "result.json").write_text(json.dumps(result, indent=2))
-        print(json.dumps({k: v for k, v in result.items() if k not in ["input", "panel"]}), flush=True)
+                  "two_sessions": True, "input_requests": requests, "holder_refusal": True, "full_acceptance": True,
+                  "limits": ["Virtual Linux/X11 only", "No production adapter", "Upstream integrations section unavailable", "Two-second idle observation is not a production stale-time acceptance"]}
     except BaseException as error:
         (evidence / "failure.json").write_text(json.dumps({"error": str(error), "full_acceptance": False}, indent=2))
         if "DISPLAY" in env:
@@ -417,11 +547,15 @@ os.execv(c["node"], [c["node"], c["launcher"], "--home", str(agent)])
                     signal.pidfd_send_signal(fd, signal.SIGKILL)
                     select.select([fd], [], [], 3)
         (evidence / "processes.json").write_text(json.dumps(identities, indent=2))
-        (evidence / "cleanup.json").write_text(json.dumps([{"pid": pid, "exited": bool(select.select([fd], [], [], 0)[0])} for pid, fd in handles.items()], indent=2))
+        cleanup = [{"pid": pid, "exited": bool(select.select([fd], [], [], 0)[0])} for pid, fd in handles.items()]
+        (evidence / "cleanup.json").write_text(json.dumps(cleanup, indent=2))
         for fd in handles.values():
             os.close(fd)
         server.shutdown()
         server.server_close()
+        assert all(row["exited"] for row in cleanup), cleanup
+    (evidence / "result.json").write_text(json.dumps(result, indent=2))
+    print(json.dumps({k: v for k, v in result.items() if k not in ["input", "panel"]}), flush=True)
 
 
 if __name__ == "__main__":

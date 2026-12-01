@@ -1,0 +1,288 @@
+{
+  "task": "mashware/ivy#325",
+  "runtime": {
+    "gentle_shell": "5.1.0",
+    "pi": "1.6.1",
+    "node": "24.14.1",
+    "app_revision": "f7061d2f2899dd77190deeb7a5ebd7c91abc69fa",
+    "app_sha256": "1861f62486dc66e52ed149b054d3ebe64271c54f5f29ab16e3dbe252949f4091",
+    "bridge_sha256": "43c0e4eee235dda6fd6f08820b4b45379f410a5ae9c7d379f0bf3e3f6bdcc6c8",
+    "base": "47e8b06bda8a7c897a652fef2b5100fb5539f889",
+    "provenance_limit": "Runtime uses the explicitly identified earlier release binary, not a build of task base; base changes affect usage/settings, not panel/control/term-core."
+  },
+  "run": {
+    "directory": "/home/vioque/Mashware/agent-terminal/.claude/work/325-gentle-tui-panel-proof/evidence/desktop-final",
+    "status": "desktop_proof_pass",
+    "external_provider_calls": 0,
+    "all_recorded_processes_exited": true,
+    "source_hashes": {
+      "probe.py": "4670aaf9847775610d863853b6113fc403616bcc2e3e2f8ae679e71358398469",
+      "panel-proof.ts": "71bd5ab8d5d9ba5bc18a6f096b31a29cef2f62f2679d90e005103b227384a0a6"
+    }
+  },
+  "ownership": [
+    {
+      "pid": 3289388,
+      "sessionId": "01a233f1-a1a1-763e-be05-bf92d9fcd501",
+      "panelId": "87176585",
+      "mode": "tui",
+      "cwd": "/tmp/ivy-gentle-desktop-proof-6i67af9i/B/project with spaces"
+    },
+    {
+      "pid": 3288876,
+      "sessionId": "01a233f1-908f-70e1-aa6f-4e58a0b21a3f",
+      "panelId": "fa0d95ba",
+      "mode": "tui",
+      "cwd": "/tmp/ivy-gentle-desktop-proof-6i67af9i/A/project with spaces"
+    },
+    {
+      "pid": 3288876,
+      "sessionId": "01a233f1-e8d1-70e1-aa6f-4e5afc6dea60",
+      "panelId": "fa0d95ba",
+      "mode": "tui",
+      "cwd": "/tmp/ivy-gentle-desktop-proof-6i67af9i/A/project with spaces"
+    }
+  ],
+  "input_receipts": [
+    {
+      "label": "A",
+      "nonce": "OWNER_A_05839d90c48042f2",
+      "sessionId": "01a233f1-908f-70e1-aa6f-4e58a0b21a3f",
+      "panelId": "fa0d95ba"
+    },
+    {
+      "label": "B",
+      "nonce": "OWNER_B_a37662518b6bd4e0",
+      "sessionId": "01a233f1-a1a1-763e-be05-bf92d9fcd501",
+      "panelId": "87176585"
+    },
+    {
+      "label": "A_FOLLOW",
+      "nonce": "OWNER_A_FOLLOW_95a9438adcf6e54b",
+      "sessionId": "01a233f1-908f-70e1-aa6f-4e58a0b21a3f",
+      "panelId": "fa0d95ba"
+    }
+  ],
+  "question": {
+    "sessionId": "01a233f1-908f-70e1-aa6f-4e58a0b21a3f",
+    "pendingQuestion": {
+      "kind": "choice",
+      "tool": "ask_user_choice",
+      "toolCallId": "state-STATE_A_7282301f04e0438e-2",
+      "question": "Continue the isolated state proof? STATE_A_7282301f04e0438e",
+      "header": null,
+      "options": [
+        {
+          "label": "Continue proof",
+          "description": "Continue this local test"
+        },
+        {
+          "label": "Cancel proof",
+          "description": "Stop this local test"
+        }
+      ],
+      "multi": false,
+      "custom": false,
+      "questions": [
+        {
+          "question": "Continue the isolated state proof? STATE_A_7282301f04e0438e",
+          "header": null,
+          "options": [
+            {
+              "label": "Continue proof",
+              "description": "Continue this local test"
+            },
+            {
+              "label": "Cancel proof",
+              "description": "Stop this local test"
+            }
+          ],
+          "multi": false,
+          "custom": false
+        }
+      ],
+      "promptKind": null,
+      "terminalOnly": false,
+      "openedAt": "2026-12-01T23:30:09.356Z"
+    },
+    "mapped_attention": "wait",
+    "answered_via": "native TUI Enter",
+    "other_panel_question": false
+  },
+  "settled_source_excerpt": {
+    "schema": "gentle-shell.desktop-feed/v1",
+    "activity": {
+      "state": "idle",
+      "streaming": false,
+      "phase": null,
+      "phaseLabel": null,
+      "blockedLabel": null,
+      "agents": 0,
+      "jobs": 0,
+      "label": "Idle"
+    },
+    "todo": {
+      "items": [
+        {
+          "id": 1,
+          "title": "Observe live fixture state",
+          "state": "done",
+          "note": null
+        }
+      ],
+      "progress": {
+        "done": 1,
+        "total": 1,
+        "open": 0
+      },
+      "current": null,
+      "truncated": false
+    },
+    "agents": {
+      "items": [
+        {
+          "id": "mx5bxs3h-1-732f",
+          "name": "gentle-ai-explore",
+          "role": null,
+          "state": "completed",
+          "step": "completed",
+          "model": "ivy-local/fixture",
+          "thinking": "off",
+          "spend": {
+            "tokens": 0,
+            "cost": 0
+          }
+        }
+      ],
+      "active": 0,
+      "spend": {
+        "runs": 1,
+        "tokens": 0,
+        "cost": 0
+      }
+    },
+    "jobs": {
+      "running": [],
+      "recent": [
+        {
+          "id": "job-1",
+          "label": "Local proof job",
+          "status": "exited",
+          "startedAt": 1796167810464,
+          "endedAt": 1796167812486,
+          "exitCode": 0,
+          "elapsedMs": 2022
+        }
+      ]
+    },
+    "changes": {
+      "files": [
+        {
+          "path": "proof-created.txt",
+          "status": "untracked",
+          "added": 1,
+          "deleted": 0
+        }
+      ],
+      "summary": {
+        "files": 1,
+        "added": 1,
+        "deleted": 0
+      },
+      "worktrees": [
+        {
+          "root": "/tmp/ivy-gentle-desktop-proof-6i67af9i/A/project with spaces",
+          "branch": "master",
+          "files": 1
+        }
+      ],
+      "truncated": false
+    },
+    "integrations": null
+  },
+  "refusal": {
+    "response": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "this panel is held by \"other-proof-owner\" until that connection closes",
+            "type": "text"
+          }
+        ],
+        "isError": true
+      }
+    },
+    "holder_document_unchanged": true,
+    "new_attempt_after_explicit_disconnect": true
+  },
+  "lifecycle": {
+    "idle": {
+      "source_mtime_unchanged": true,
+      "process_alive": true,
+      "observation_seconds": 2
+    },
+    "replacement": {
+      "at": 1796167821527,
+      "kind": "shutdown",
+      "sessionId": "01a233f1-908f-70e1-aa6f-4e58a0b21a3f",
+      "readUnavailableBeforeDispose": true,
+      "readUnavailable": true
+    },
+    "graceful_snapshot_removed": true,
+    "crash_snapshot_retained": true
+  },
+  "mutations": [
+    {
+      "name": "wrong-session",
+      "exit": 1,
+      "assertion": "Actual panel document must include its owning session and exclude its neighbor",
+      "cleanup": true
+    },
+    {
+      "name": "ignore-refusal",
+      "exit": 1,
+      "assertion": "Publisher must stop after named refusal",
+      "cleanup": true
+    },
+    {
+      "name": "idle-is-done",
+      "exit": 1,
+      "assertion": "Actual idle panel must not claim done",
+      "cleanup": true
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "01-first-tui.png",
+      "sha256": "7c2714ec25e11ee61b5e1c91668a660176abe20f4fa630370d9ced7ea33fa28f"
+    },
+    {
+      "file": "02-first-panel.png",
+      "sha256": "3818803cab4e9ca28a0144d4e1da1ab861df23b1d6de4fe12de504bf7556e87b"
+    },
+    {
+      "file": "03-two-owned-panels.png",
+      "sha256": "d9a29f015b979a1891d96c367ccffdf0df38a08de91df532ebd202fb51481432"
+    },
+    {
+      "file": "04-native-question-and-panel.png",
+      "sha256": "84af1f601d60a4155534193e54b6e5dbdbc1417599fd92fc55fa37107c26b5eb"
+    },
+    {
+      "file": "05-live-state-panels.png",
+      "sha256": "073db99f48e5f406738a17afde4c7b5e539324c19ba1cd568d163297299de8a6"
+    },
+    {
+      "file": "06-exit-witness-panels.png",
+      "sha256": "ab5588de0fb31766fb1b1169927b7043c131a922616325f9bf08f88e9c2b7a07"
+    }
+  ],
+  "limits": [
+    "Virtual Linux/X11 only",
+    "No production adapter",
+    "Upstream integrations section unavailable",
+    "Two-second idle observation is not a production stale-time acceptance"
+  ]
+}
