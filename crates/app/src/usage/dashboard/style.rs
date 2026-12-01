@@ -328,3 +328,33 @@ pub(super) fn cell_rect(row: egui::Rect, (x, width): (f32, f32)) -> egui::Rect {
         egui::vec2(width, row.height()),
     )
 }
+
+/// A history card: header with meta, a table that scrolls sideways under its floors, a footer.
+pub(super) fn table_card(
+    ui: &mut egui::Ui,
+    title: &str,
+    meta: &str,
+    meta_hover: String,
+    body: impl FnOnce(&mut egui::Ui),
+    after: impl FnOnce(&mut egui::Ui, f32),
+) {
+    let bottom = card_bottom(ui);
+    card(ui).inner_margin(0).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 0.0;
+        egui::Frame::new()
+            .inner_margin(egui::Margin {
+                left: 16,
+                right: 16,
+                top: 16,
+                bottom: 12,
+            })
+            .show(ui, |ui| {
+                if let Some(meta) = card_header(ui, title, Some(meta), false) {
+                    meta.on_hover_text(meta_hover);
+                }
+            });
+        body(ui);
+        after(ui, bottom);
+    });
+}

@@ -246,36 +246,6 @@ fn footer(ui: &mut egui::Ui, s: &Snapshot, bottom: f32, caveat: &str, count: Opt
     style::hover(ui, left, "usage-footer-caveat", caveat.to_owned());
 }
 
-/// A history card: header with meta, a table that scrolls sideways under its floors, a footer.
-fn card(
-    ui: &mut egui::Ui,
-    title: &str,
-    meta: &str,
-    meta_hover: String,
-    body: impl FnOnce(&mut egui::Ui),
-    after: impl FnOnce(&mut egui::Ui, f32),
-) {
-    let bottom = style::card_bottom(ui);
-    style::card(ui).inner_margin(0).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.spacing_mut().item_spacing.y = 0.0;
-        egui::Frame::new()
-            .inner_margin(egui::Margin {
-                left: 16,
-                right: 16,
-                top: 16,
-                bottom: 12,
-            })
-            .show(ui, |ui| {
-                if let Some(meta) = style::card_header(ui, title, Some(meta), false) {
-                    meta.on_hover_text(meta_hover);
-                }
-            });
-        body(ui);
-        after(ui, bottom);
-    });
-}
-
 fn table(ui: &mut egui::Ui, id: &str, columns: &[Column], rows: impl FnOnce(&mut egui::Ui, &Grid)) {
     egui::ScrollArea::horizontal()
         .id_salt((id, "horizontal"))
@@ -311,7 +281,7 @@ pub(in crate::usage::dashboard) fn models(
             " · ranking incomplete"
         }
     );
-    card(
+    style::table_card(
         ui,
         "Models by estimated cost",
         &meta,
@@ -475,7 +445,7 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
             .map(|d| format!("{d} · "))
             .unwrap_or_default()
     );
-    card(
+    style::table_card(
         ui,
         "Daily usage",
         &meta,
@@ -600,7 +570,7 @@ pub(in crate::usage::dashboard) fn hourly(ui: &mut egui::Ui, s: &Snapshot) {
             if b.totals.partial { " · partial" } else { "" }
         )
     };
-    card(
+    style::table_card(
         ui,
         "Hourly usage",
         "local time · newest first",

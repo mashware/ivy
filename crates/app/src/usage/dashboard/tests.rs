@@ -1236,9 +1236,15 @@ fn a_long_model_filter_never_pushes_close_out_of_reach() {
         s.enabled = true;
         s.last_success_at_ms = Some(chrono::Utc::now().timestamp_millis() - 3 * 86_400_000);
         let painted = settled(&mut view, &ctx, size);
+        // Present is not enough: a chip squeezed to nothing still carries its text.
+        let chip = painted
+            .iter()
+            .find(|t| t.value.starts_with("Model: "))
+            .unwrap_or_else(|| panic!("the applied filter vanished at {size:?}"));
         assert!(
-            painted.iter().any(|t| t.value.starts_with("Model: ")),
-            "the applied filter vanished at {size:?}"
+            chip.rect.width() >= 60.0,
+            "the chip is squeezed to {:?} at {size:?}",
+            chip.rect
         );
         let title = find(&painted, "AI usage").rect;
         let close = painted

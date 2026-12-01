@@ -107,6 +107,10 @@ const MODULES: &[(&str, &str)] = &[
         include_str!("../src/usage/dashboard/limits.rs"),
     ),
     (
+        "app/src/usage/dashboard/header.rs",
+        include_str!("../src/usage/dashboard/header.rs"),
+    ),
+    (
         "app/src/usage/dashboard/tests.rs",
         include_str!("../src/usage/dashboard/tests.rs"),
     ),
