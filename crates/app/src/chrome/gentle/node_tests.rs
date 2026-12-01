@@ -64,6 +64,11 @@ done
             &shim,
             "#!/bin/sh\nprintf '%s\\n' \"$0\" \"$PWD\" \"$PATH\" \"$#\" \"$@\" > \"$IVY_NODE_OBSERVED\"\nexec /bin/sh \"$@\"\n",
         );
+        for relative in ["node", "relative/node", "relative-volta/bin/node"] {
+            let decoy = root.join("project with spaces;literal").join(relative);
+            std::fs::create_dir_all(decoy.parent().unwrap()).unwrap();
+            symlink(&shim, decoy).unwrap();
+        }
         let candidates = [
             root.join("desktop bin;literal/node"),
             home.join(".local/bin/node"),

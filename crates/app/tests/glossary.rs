@@ -674,6 +674,7 @@ const CITATIONS_CHECKED: &[(&str, &str)] = &[
         "app",
     ),
     ("app/src/chrome/gentle.rs", "app"),
+    ("app/src/chrome/gentle/node_tests.rs", "app"),
     ("app/src/chrome/menu.rs", "app"),
     ("app/src/chrome/updates.rs", "app"),
     ("app/src/chrome/updates/feed.rs", "app"),
