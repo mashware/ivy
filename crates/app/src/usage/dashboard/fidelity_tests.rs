@@ -257,12 +257,13 @@ fn chart_and_legend_paint_distinct_colors_for_each_same_provider_model() {
     let ctx = egui::Context::default();
     crate::fonts::install_bundled(&ctx);
     let mut metric = chart::Metric::Tokens;
+    // Isolate six series identities from multiline galley bounds; viewport witnesses use the modal.
     for pass in 0..3 {
         let mut output = ctx.run_ui(
             egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
-                    egui::vec2(1100.0, 900.0),
+                    egui::vec2(1400.0, 900.0),
                 )),
                 ..Default::default()
             },
