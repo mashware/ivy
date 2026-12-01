@@ -424,7 +424,16 @@ pub(in crate::usage::dashboard) fn models(
                         ui,
                         rect,
                         ("usage-model-name", index),
-                        format!("{} · {}{note}", model.label, provider(model.provider)),
+                        format!(
+                            "{} · {}{note}{}",
+                            model.label,
+                            provider(model.provider),
+                            if model.totals.partial {
+                                " · partial coverage"
+                            } else {
+                                ""
+                            }
+                        ),
                     );
                 }
             });
@@ -517,9 +526,13 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                         ),
                     );
                     let leader = style::cell_rect(row, *grid.columns.last().unwrap());
-                    match prepared.leaders.get(&day.date) {
-                        Some(name) => {
-                            let index = s.models.iter().position(|m| &m.label == name);
+                    match prepared
+                        .leaders
+                        .get(&day.date)
+                        .and_then(|&i| Some((i, s.models.get(i)?)))
+                    {
+                        Some((index, model)) => {
+                            let name = &model.label;
                             let width =
                                 style::text_width(ui, name, egui::FontId::proportional(12.0))
                                     .min(leader.width() - 14.0);
@@ -530,7 +543,7 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                             ui.painter().circle_filled(
                                 egui::pos2(text.left() - 10.0, leader.center().y),
                                 4.0,
-                                index.map_or(p.muted, |i| chart::series_color(s, i)),
+                                chart::series_color(s, index),
                             );
                             style::paint_text(
                                 ui,
@@ -544,7 +557,7 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                                 ui,
                                 leader,
                                 (&id, "leader"),
-                                format!("{name} · most tokens"),
+                                format!("{name} · {} · most tokens", provider(model.provider)),
                             );
                         }
                         None => {

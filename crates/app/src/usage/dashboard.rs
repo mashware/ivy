@@ -81,6 +81,7 @@ pub(super) fn header(view: &mut View, ui: &mut egui::Ui) -> bool {
     let wide = ui.available_width() >= 900.0;
     let mut close = false;
     let (collected, collected_detail) = collected(view);
+    let mut chip_below = false;
     egui::Frame::new()
         .fill(p.card)
         .inner_margin(egui::Margin::symmetric(24, 16))
@@ -98,8 +99,14 @@ pub(super) fn header(view: &mut View, ui: &mut egui::Ui) -> bool {
                 } else {
                     32.0
                 };
-                // Reserved before the chip: a long model name must never push Close out.
-                filter_chip(view, ui, ui.available_width() - right_width - 16.0);
+                // Reserved before the chip: a long model name must never push Close out. Where the
+                // chip cannot fit at its narrowest, it moves to the row below.
+                let chip_room = ui.available_width() - right_width - 16.0;
+                if chip_room >= CHIP_MIN {
+                    filter_chip(view, ui, chip_room);
+                } else {
+                    chip_below = true;
+                }
                 ui.add_space((ui.available_width() - right_width).max(0.0));
                 if wide {
                     range_control(view, ui);
@@ -107,10 +114,15 @@ pub(super) fn header(view: &mut View, ui: &mut egui::Ui) -> bool {
                 }
                 close = crate::ui::icons::close_button(ui).clicked();
             });
-            if !wide {
+            if !wide || chip_below {
                 ui.horizontal(|ui| {
-                    range_control(view, ui);
-                    collected_label(ui, &collected, &collected_detail);
+                    if !wide {
+                        range_control(view, ui);
+                        collected_label(ui, &collected, &collected_detail);
+                    }
+                    if chip_below {
+                        filter_chip(view, ui, ui.available_width());
+                    }
                 });
             }
         });
@@ -245,7 +257,8 @@ fn filter_chip(view: &mut View, ui: &mut egui::Ui, max_width: f32) {
     }
     let p = style::palette(ui);
     let clear = style::text_width(ui, "Clear", egui::FontId::proportional(12.0));
-    let label_width = (max_width - 16.0 - 6.0 - clear).max(40.0);
+    // Inner margin both sides, the gap before Clear, and the 1-point stroke both sides.
+    let label_width = (max_width - 16.0 - 6.0 - 2.0 - clear).max(0.0);
     egui::Frame::new()
         .fill(p.base)
         .stroke(egui::Stroke::new(1.0, p.line))
@@ -270,6 +283,9 @@ fn filter_chip(view: &mut View, ui: &mut egui::Ui, max_width: f32) {
         });
 }
 
+/// The chip's narrowest useful size: `Model: x…`, Clear, padding and stroke.
+const CHIP_MIN: f32 = 140.0;
+
 fn range_width(view: &View, ui: &egui::Ui) -> f32 {
     if view.dashboard.page == Page::Hourly {
         style::text_width(
@@ -287,13 +303,14 @@ fn range_control(view: &mut View, ui: &mut egui::Ui) {
         style::note(ui, "Last 7 days · local hours");
         return;
     }
-    // From the requested period, not the snapshot: while a new range loads, the snapshot still
-    // describes the previous one.
-    let dates = view
-        .effective_period()
-        .range()
-        .and_then(history::dates_of)
-        .unwrap_or_else(|| "Date range unavailable".into());
+    // The dates the figures below describe; while a new range is loading, the one requested.
+    let dates = if view.hide_result {
+        view.effective_period().range()
+    } else {
+        view.snapshot.as_ref().and_then(|s| s.range)
+    }
+    .and_then(history::dates_of)
+    .unwrap_or_else(|| "Date range unavailable".into());
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         ui.label(egui::RichText::new("Range").color(style::palette(ui).muted));
@@ -330,6 +347,7 @@ pub(super) fn collected_text(
         .into_iter()
         .filter(|(provider, _, _)| scope.is_none_or(|s| s == *provider));
     let mut detail = Vec::new();
+    let mut off = false;
     let mut counted = false;
     let mut never = false;
     let mut unreadable = false;
@@ -350,6 +368,7 @@ pub(super) fn collected_text(
         match at {
             Some(ms) => {
                 counted = true;
+                off |= !enabled;
                 unreadable |= local(ms).is_none();
                 oldest = Some(oldest.map_or(ms, |o| o.min(ms)));
             }
@@ -360,6 +379,7 @@ pub(super) fn collected_text(
             None => {}
         }
     }
+    use chrono::Datelike;
     let label = match (
         counted,
         never || unreadable,
@@ -372,7 +392,16 @@ pub(super) fn collected_text(
         (true, false, Some(at), Some(now)) if at.date_naive() == now.date_naive() => {
             format!("Collected {}", at.format("%H:%M"))
         }
-        (true, false, Some(at), _) => format!("Collected {}", at.format("%b %-d %H:%M")),
+        (true, false, Some(at), Some(now)) if at.year() == now.year() => {
+            format!("Collected {}", at.format("%b %-d %H:%M"))
+        }
+        (true, false, Some(at), _) => format!("Collected {}", at.format("%b %-d, %Y %H:%M")),
+    };
+    // A sweep from a provider that no longer collects will not be followed by another.
+    let label = if off && label.starts_with("Collected ") {
+        format!("{label} · off")
+    } else {
+        label
     };
     (label, detail.join("\n"))
 }

@@ -397,13 +397,14 @@ fn hourly_rows_keep_dst_offsets_and_header_collection_times_are_independent() {
     let ctx = egui::Context::default();
     let size = egui::vec2(1100.0, 740.0);
     let painted = settled(&mut view, &ctx, size);
-    let oldest = chrono::DateTime::from_timestamp_millis(1_800_000_000_000)
-        .unwrap()
-        .with_timezone(&Local);
-    let label = find(
-        &painted,
-        &format!("Collected {}", oldest.format("%b %-d %H:%M")),
-    );
+    // The exact wording against a fixed clock is `collected_time_is_the_oldest…`'s job; here,
+    // one label whose hover carries both providers.
+    let labels: Vec<_> = painted
+        .iter()
+        .filter(|t| t.value.starts_with("Collected "))
+        .collect();
+    assert_eq!(labels.len(), 1, "{painted:?}");
+    let label = labels[0];
     let hover = hovered(&mut view, &ctx, size, label.rect.center());
     for provider in ["Claude Code: collected", "Codex: collected"] {
         assert!(
@@ -752,14 +753,9 @@ fn daily_leader_requires_known_complete_and_untied_competition() {
 #[test]
 fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible() {
     let size = egui::vec2(1100.0, 740.0);
-    let claude = chrono::DateTime::from_timestamp_millis(1_800_000_000_000)
-        .unwrap()
-        .with_timezone(&Local)
-        .format("Collected %b %-d %H:%M")
-        .to_string();
     for (provider, expected) in [
         (None, "Not collected yet"),
-        (Some(Provider::Claude), claude.as_str()),
+        (Some(Provider::Claude), "Collected "),
         (Some(Provider::Codex), "Not collected yet"),
     ] {
         let mut view = fixture();
@@ -772,7 +768,10 @@ fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible
         s.codex_last_success_at_ms = None;
         let ctx = egui::Context::default();
         let painted = settled(&mut view, &ctx, size);
-        find(&painted, expected);
+        assert!(
+            painted.iter().any(|t| t.value.starts_with(expected)),
+            "{expected}: {painted:?}"
+        );
         assert_eq!(
             painted
                 .iter()
@@ -834,10 +833,25 @@ fn collected_time_is_the_oldest_collecting_source_and_names_an_earlier_day() {
     assert_eq!(
         label,
         local(now - 5 * days)
-            .format("Collected %b %-d %H:%M")
+            .format("Collected %b %-d %H:%M · off")
             .to_string()
     );
     assert!(detail.contains("Codex: collection off, last collected"));
+    // A sweep from another year names it, so a year-old reading never passes for this week's.
+    let (label, _) = collected_text(
+        None,
+        [
+            (Provider::Claude, true, Some(now)),
+            (Provider::Codex, false, Some(now - 400 * days)),
+        ],
+        now,
+    );
+    assert_eq!(
+        label,
+        local(now - 400 * days)
+            .format("Collected %b %-d, %Y %H:%M · off")
+            .to_string()
+    );
     // Off and never collected contributes nothing, and is not "never collected" either.
     let (label, _) = collected_text(
         None,
@@ -1208,11 +1222,24 @@ fn a_model_filter_set_in_models_shows_in_the_header_and_clears_there() {
 
 #[test]
 fn a_long_model_filter_never_pushes_close_out_of_reach() {
-    for size in [egui::vec2(960.0, 640.0), egui::vec2(1100.0, 740.0)] {
+    // 932 is just inside the wide layout, with a collected time that names its day: the case
+    // where the chip has no room in the first row at all and has to move below it.
+    for size in [
+        egui::vec2(932.0, 640.0),
+        egui::vec2(960.0, 640.0),
+        egui::vec2(1100.0, 740.0),
+    ] {
         let ctx = egui::Context::default();
         let mut view = fixture();
         view.applied_model = Some("m".repeat(120));
+        let s = view.snapshot.as_mut().unwrap();
+        s.enabled = true;
+        s.last_success_at_ms = Some(chrono::Utc::now().timestamp_millis() - 3 * 86_400_000);
         let painted = settled(&mut view, &ctx, size);
+        assert!(
+            painted.iter().any(|t| t.value.starts_with("Model: ")),
+            "the applied filter vanished at {size:?}"
+        );
         let title = find(&painted, "AI usage").rect;
         let close = painted
             .iter()

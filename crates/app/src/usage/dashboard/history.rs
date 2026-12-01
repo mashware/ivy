@@ -221,7 +221,8 @@ fn coverage(s: &Snapshot) -> bool {
 #[derive(Default)]
 pub(super) struct Prepared {
     ranked: Vec<usize>,
-    leaders: std::collections::BTreeMap<chrono::NaiveDate, String>,
+    // The leader by index, not label: two providers can carry the same model label.
+    leaders: std::collections::BTreeMap<chrono::NaiveDate, usize>,
 }
 pub(super) fn prepare(s: &Snapshot) -> Prepared {
     let mut ranked: Vec<_> = (0..s.models.len()).collect();
@@ -277,9 +278,7 @@ pub(super) fn prepare(s: &Snapshot) -> Prepared {
             if candidate.invalid || candidate.tied {
                 return None;
             }
-            candidate
-                .best
-                .map(|(_, i)| (date, s.models[i].label.clone()))
+            candidate.best.map(|(_, i)| (date, i))
         })
         .collect();
     Prepared { ranked, leaders }

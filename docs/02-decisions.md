@@ -13056,7 +13056,8 @@ partial one reads `>$0`. In the tables an unknown count reads `—` and a missin
 `· partial` — after the provider on Models, after the date or hour on Daily and Hourly.
 Columns take the artboards' proportions: the label column is `2.2fr` on Models and `1.2fr` on
 Daily and Hourly, each figure is `1fr`, and Daily's Top model is `0.9fr`. Each figure column
-keeps at least its widest compact cell, and the label columns have a fixed floor. Every cell
+keeps at least its widest compact cell; the Models label column has a fixed floor and cuts long
+names, and the Daily and Hourly label columns keep their widest label with its marks. Every cell
 is clipped to its own column, a long model name is cut with `…`, and the table scrolls
 sideways once those floors no longer fit.
 
@@ -13067,12 +13068,15 @@ a static subtitle instead; that is deliberately not followed, because it would l
 to change the scope from those views. The header's single time is the **oldest** sweep among
 the in-scope providers whose figures can be on screen, which includes a provider whose
 collection is off but whose retained history is shown. It names the day when the sweep was not
-today, and it reads `Not collected yet` while a collecting provider has never succeeded. This
+today and the year when it was another year, adds `· off` when that sweep belongs to a provider
+that no longer collects, reads `Not collected yet` while a collecting provider has never
+succeeded, and `Waiting for history` before the first reply arrives. This
 replaces the earlier sentence that kept each provider's time in the header: the per-provider
 times are now on hover, and taking the oldest never claims fresher data than the figures have.
 The collapsible scope line is removed. The exact-model filter is set from the Models card, and
 once applied it shows as a removable chip in the shared header on the historical views it
-scopes, never over Allowances or Sources. Card titles use the bundled 600-weight face. The
+scopes, never over Allowances or Sources; where the first row has no room for it, it takes the
+row below rather than push Close out of reach. Card titles use the bundled 600-weight face. The
 artboard's Allowances `History` link opens the Allowances view as `Details`, because no
 allowance history exists.
 

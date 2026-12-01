@@ -350,7 +350,7 @@ pub(super) fn observe(view: &mut View, ui: &egui::Ui, start: usize) {
         super::dashboard::Page::Daily
             if text.iter().any(|t| {
                 // A painted row label and nothing else: the short date, `Nov 27`, with at most its
-                // marks. The card's meta also starts with a date, and is painted with no rows.
+                // marks, so that no other dated text can stand in for a drawn row.
                 let date = t
                     .trim_end_matches(" · today")
                     .trim_end_matches(" · partial");

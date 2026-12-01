@@ -218,8 +218,8 @@ pub(super) fn link(ui: &mut egui::Ui, text: &str) -> egui::Response {
         );
     if response.hovered() {
         ui.painter().hline(
-            response.rect.x_range(),
-            response.rect.bottom(),
+            label.rect.x_range(),
+            label.rect.bottom(),
             Stroke::new(1.0, p.muted),
         );
     }

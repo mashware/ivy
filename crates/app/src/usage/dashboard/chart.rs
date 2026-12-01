@@ -178,8 +178,7 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
         ui.spacing_mut().item_spacing.x = 6.0;
         for (index, model) in s.models.iter().enumerate() {
             super::style::dot(ui, colors[index]);
-            // Each provider has its own "Unknown model" and "Other models": name the provider
-            // when the label alone would not tell two series apart.
+            // Name the provider only when the label alone would not tell two series apart.
             let shared = s
                 .models
                 .iter()
