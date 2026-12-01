@@ -1,6 +1,14 @@
-# Ivy 0.1.0-alpha.23
+# Ivy 0.1.0-alpha.24
 
 ## New in this alpha
+
+- The AI usage dashboard follows its approved design. Tables show short figures (`1.23M`, `$4.22`) in aligned columns with the exact value on hover. A partial figure keeps a `≥` and its row says `partial`, and a tiny cost never reads as zero.
+- Every AI usage view shares one header with the provider filter, the range and a single collected time. The time is the oldest sweep among the providers shown, and it says so when that provider no longer collects. An exact-model filter set from Models stays visible, and removable, as a chip.
+- On Linux, both Gentle launch actions start the supported npm launcher even when the installed Node runtime is missing from the desktop PATH.
+
+Gentle acceptance still targets Linux. The dashboard design was checked natively on Linux; its layout on macOS and Windows is covered by the shared painted tests only. Downloads remain unsigned and experimental.
+
+## Previously in 0.1.0-alpha.23
 
 - On Linux, enable Gentle in Preferences to start a task or console session in your selected project. Read streamed conversations beside your consoles, send follow-ups, stop an assignment while retaining its conversation, and see the client's reported helpers and tasks.
 - Review Gentle work across projects without losing your current review. Questions and reviewed comments return to their owning session. Completed reply blocks replace partial text as soon as the client finishes them.
@@ -197,12 +205,12 @@ Desktop appearance, operating-system clipboard copying and the reported code-too
 
 ## Choose a download
 
-- Ubuntu 24.04 / 26.04 x86_64: `ivy_0.1.0-alpha.23_amd64.deb`.
-- Arch Linux x86_64: `ivy-terminal-0.1.0alpha23-1-x86_64.pkg.tar.zst`.
-- macOS 15+ Apple Silicon: `Ivy-0.1.0-alpha.23-macos-arm64.dmg`.
-- macOS 15+ Intel: `Ivy-0.1.0-alpha.23-macos-x86_64.dmg`.
-- Windows 11 x64: `Ivy-0.1.0-alpha.23-windows-x86_64-setup.exe`.
+- Ubuntu 24.04 / 26.04 x86_64: `ivy_0.1.0-alpha.24_amd64.deb`.
+- Arch Linux x86_64: `ivy-terminal-0.1.0alpha24-1-x86_64.pkg.tar.zst`.
+- macOS 15+ Apple Silicon: `Ivy-0.1.0-alpha.24-macos-arm64.dmg`.
+- macOS 15+ Intel: `Ivy-0.1.0-alpha.24-macos-x86_64.dmg`.
+- Windows 11 x64: `Ivy-0.1.0-alpha.24-windows-x86_64-setup.exe`.
 
 Download `release-manifest.json` and `SHA256SUMS` with the chosen package and verify its SHA-256
-before installing. See the [installation instructions](https://github.com/mashware/ivy/blob/v0.1.0-alpha.23/docs/10-installation.md)
+before installing. See the [installation instructions](https://github.com/mashware/ivy/blob/v0.1.0-alpha.24/docs/10-installation.md)
 for verification, installation, upgrade and removal commands. No Rust toolchain is needed.
