@@ -11099,6 +11099,9 @@ has no Save and Cancel pair, and its instructions keep full contrast instead of 
 | A footer with a Done button, or Save agent preferences moved there, in Connect agents | The owner chose no footer, because nothing in that dialog pairs Save with Cancel. |
 | Cap the name field at 128 characters | It would cut a paste without saying so, and control characters would still need the disabled Save. |
 
+AI usage's approved compact artboards add the scoped default-theme presentation exception
+recorded in D138's visual amendment; named and customized themes keep these role rules.
+
 ## D99 — A console header splits its own console, groups its controls, and shows them where they are wanted
 
 **18 November 2026 — #104.** The integrated header gains split right and split down, so a console is
@@ -13010,3 +13013,32 @@ partial lower bounds as complete prices; a dashboard-specific consent store; fil
 scope of Stop/Clear from a statistics selector; and a data-only delivery whose sole consumer
 would remain an unfinished dashboard. System-tray presentation, platform allowance readers
 and the independent query-ceiling investigation remain their own work.
+
+**Visual amendment, December 2026 — approved AI usage artboards.** The dashboard uses its
+approved compact anatomy rather than Settings' larger geometry: 13-point body, 12-point
+secondary text, 18-point title, 22-point headline values, 24-point body margins, 16-point
+card padding, 8-point card corners and 6-point remaining-allowance tracks. At wide widths
+Overview keeps headline cards and the chart in the left column, with allowances and top
+models in a roughly 320-point right column. Narrow windows stack the same content while
+navigation and Close remain outside the body scroll. Historical table cards fill the visible
+body when rows are short, with the explanatory footer at the bottom; longer tables retain
+normal scrolling. Component and estimate text must read on the actual themed card, and
+model series keep distinct shades within each provider family. Rounded partial summaries
+must not claim a minimum above the observed amount.
+
+For the unmodified factory theme, use the reference's content #0d1013, raised cards
+#16191c, borders #2a2f34, text #e6e8ea/#9aa3ab and normal allowance green #4ac26b.
+Named and customized themes retain D98's role-derived fills and readable inks. This is
+a usage-local presentation exception, not a change to the terminal or shared floating kit.
+The existing collectors, source selection, account uncertainty and expiry determine the
+figures and warnings. Provider/model series retain explicit legend and tooltip identities.
+
+**Why.** The owner rejected the shipped dashboard's large controls, loose composition and
+stock progress bars against the supplied artboards. Delivering six functional pages did
+not deliver their agreed presentation. Allowances, Hourly and Sources inherit the same
+compact visual language even though they have no separate reference artboards.
+
+**Discarded.** Shrinking only the fonts leaves the wrong column/card hierarchy; repainting
+all dark themes overwrites deliberate customization; a new rendering surface adds runtime
+and input integration work without changing the product outcome. Mockup figures are never
+substituted for real observations. Existing unavailable, partial and stale semantics remain.

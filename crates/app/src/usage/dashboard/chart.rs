@@ -14,24 +14,70 @@ fn value(t: &Totals, metric: Metric) -> Option<f64> {
         Metric::Cost => t.estimate.as_ref().map(|c| c.usd).filter(|v| v.is_finite()),
     }
 }
-pub(super) fn color(ui: &egui::Ui, index: usize) -> egui::Color32 {
-    let base = ui.visuals().selection.bg_fill;
-    let palette = [
-        base,
-        egui::Color32::from_rgb(226, 133, 97),
-        egui::Color32::from_rgb(76, 153, 230),
-        egui::Color32::from_rgb(186, 155, 214),
-        egui::Color32::from_rgb(190, 176, 105),
-    ];
-    palette[index % palette.len()]
+fn color_family(model: &usage_core::Model) -> u8 {
+    if model.group != GroupKind::Named {
+        return 0;
+    }
+    if model.provider == usage_core::Provider::Codex {
+        return 4;
+    }
+    let label = model.label.as_bytes();
+    if label
+        .windows(6)
+        .any(|part| part.eq_ignore_ascii_case(b"sonnet"))
+    {
+        2
+    } else if label
+        .windows(5)
+        .any(|part| part.eq_ignore_ascii_case(b"haiku"))
+    {
+        3
+    } else {
+        1
+    }
+}
+pub(super) fn series_color(s: &Snapshot, index: usize) -> egui::Color32 {
+    let Some(model) = s.models.get(index) else {
+        return super::style::rgb(0x7d8590);
+    };
+    let family = color_family(model);
+    let ordinal = s.models[..index]
+        .iter()
+        .filter(|m| color_family(m) == family)
+        .count();
+    if ordinal == 0 {
+        return match family {
+            1 => super::style::CLAUDE,
+            2 => super::style::rgb(0xf0b99a),
+            3 => super::style::rgb(0xc9b8ae),
+            4 => super::style::CODEX,
+            _ => super::style::rgb(0x7d8590),
+        };
+    }
+    let x = ((ordinal - 1) % 7) as u8;
+    let y = ((ordinal - 1) / 7) as u8;
+    match family {
+        1 => egui::Color32::from_rgb(180 + x * 10, 85 + y * 14, 65 + y * 12),
+        2 => egui::Color32::from_rgb(210 + x * 6, 140 + y * 9, 105 + y * 10),
+        3 => egui::Color32::from_rgb(145 + x * 10, 120 + y * 10, 115 + y * 10),
+        4 => egui::Color32::from_rgb(55 + y * 12, 120 + x * 12, 200 + y * 7),
+        _ => egui::Color32::from_rgb(112 + x * 12, 118 + x * 12, 126 + x * 12),
+    }
 }
 pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
+    super::style::card(ui).show(ui, |ui| {
+    ui.set_width(ui.available_width());
     ui.horizontal_wrapped(|ui| {
-        ui.strong("Usage per day · stacked by model");
-        ui.selectable_value(metric, Metric::Tokens, "Tokens");
-        ui.selectable_value(metric, Metric::Cost, "Est. cost");
+        ui.vertical(|ui| {
+            ui.strong(match metric { Metric::Tokens => "Tokens per day", Metric::Cost => "Est. cost per day" })
+                .on_hover_text("Gaps have no observed contribution; missing values are unavailable. Partial estimates are lower bounds.");
+            super::style::note(ui, "Stacked by model");
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if super::style::segment(ui, "Est. cost", *metric == Metric::Cost).clicked() { *metric = Metric::Cost; }
+            if super::style::segment(ui, "Tokens", *metric == Metric::Tokens).clicked() { *metric = Metric::Tokens; }
+        });
     });
-    ui.small("Gaps have no observed contribution; missing values are unavailable. Partial estimates are lower bounds.");
     let Some(range) = s.range else {
         return;
     };
@@ -53,11 +99,12 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
         .filter_map(|d| value(&d.totals, *metric))
         .fold(0.0, f64::max);
     let (area, _) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width(), 180.0),
+        egui::vec2(ui.available_width(), (ui.clip_rect().bottom() - ui.cursor().min.y - 70.0).clamp(260.0, 480.0)),
         egui::Sense::hover(),
     );
     let step = area.width() / count;
     let mut heights = vec![0.0f32; count as usize];
+    let colors: Vec<_> = (0..s.models.len()).map(|index| series_color(s, index)).collect();
     for row in &s.day_models {
         let Some(model) = s.models.get(row.group_index as usize) else {
             continue;
@@ -81,7 +128,7 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
             egui::pos2(left + step * 0.9, bottom),
         );
         ui.painter()
-            .rect_filled(rect, 0.0, color(ui, row.group_index as usize));
+            .rect_filled(rect, 0.0, colors[row.group_index as usize]);
         heights[day as usize] += height;
         let label = match metric {
             Metric::Tokens => format!("{} tokens", super::super::paint::token_label(&row.totals)),
@@ -107,7 +154,7 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
     });
     ui.horizontal_wrapped(|ui| {
         for (index, model) in s.models.iter().enumerate() {
-            ui.colored_label(color(ui, index), "●");
+            super::style::dot(ui, colors[index]);
             ui.small(format!(
                 "{}{} · {}",
                 model.label,
@@ -119,5 +166,6 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
                 history::provider(model.provider)
             ));
         }
+    });
     });
 }

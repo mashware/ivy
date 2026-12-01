@@ -1,46 +1,50 @@
 ---
 id: asp_the-sixth-list-lives-in-production-code_nerc71
 slug: the-sixth-list-lives-in-production-code
-name: 'A module split touched six file lists in #149; the sentence walk can miss unlisted files'
+name: >-
+  A module split touched six file lists in #149; the sentence walk can miss
+  unlisted files
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-09-11T20:23:16.847Z'
-updated_at: '2026-11-30T10:26:59.941Z'
-last_verified: '2026-11-30T10:26:59.941Z'
+updated_at: '2026-12-01T18:33:13.750Z'
+last_verified: '2026-12-01T18:33:13.750Z'
 file_paths:
-- crates/app/tests/shape.rs
-- crates/app/src/settings.rs
-- crates/app/tests/prose.rs
-- crates/app/tests/glossary.rs
-- crates/app/tests/scripts.rs
-- crates/app/tests/common/mod.rs
+  - crates/app/src/settings.rs
+  - crates/app/tests/common/mod.rs
+  - crates/app/tests/glossary.rs
+  - crates/app/tests/prose.rs
+  - crates/app/tests/scripts.rs
+  - crates/app/tests/shape.rs
 symbols:
-- MODULES
-- SOURCES
-- COMMENT_LINES_AT_LEAST
-- CITATIONS_CHECKED
-- GLOSSARY_CLEAN_FILES
-- GLOSSARY_PENDING_FILES
-- list_against_disk
-- rust_sources
-- NOT_JUDGED
+  - CITATIONS_CHECKED
+  - COMMENT_LINES_AT_LEAST
+  - GLOSSARY_CLEAN_FILES
+  - GLOSSARY_PENDING_FILES
+  - MODULES
+  - NOT_JUDGED
+  - SOURCES
+  - list_against_disk
+  - rust_sources
 content_hashes:
-  crates/app/tests/shape.rs: sha256:623c1068240174e77cae098123a10d5e67155b73e67765c03dbd5580b9597765
-  crates/app/src/settings.rs: sha256:80ec1c2a9202f1f01c4a49ec003fefda648e80f9a07f4f5d9116aa1973f22ae9
-  crates/app/tests/prose.rs: sha256:f6d71906980914c0837f1f445ccee4a33fdb9d29ef9044764b56dd4a50c8c974
-  crates/app/tests/glossary.rs: sha256:a8a8a1e052bd6c7f45d3a58a858821e5dc70961ca1f5a6a93a1954db5d2d7215
-  crates/app/tests/scripts.rs: sha256:673ab0adcee105e8ca1f210e0ae5cb8c749248e100a24fe07b621463ed479fac
+  crates/app/src/settings.rs: sha256:cc0d804e184b7eba21ac91862e5bf167fc037c6defa5e2b90847dbeefd4967a8
   crates/app/tests/common/mod.rs: sha256:9202642bfc45d99255093802808b5d270217a21367c7fa32f02b2180b7c2842e
+  crates/app/tests/glossary.rs: sha256:b14fd20b11a528b37a45bd3d7c2d05e7c3a68bf79d9ab554b18b8258bfbd62bd
+  crates/app/tests/prose.rs: sha256:823b1a5e0b7354328840d6922b8b81f457526a0c7236bcb8a7e0dd930bd8e0fd
+  crates/app/tests/scripts.rs: sha256:7a3b593d267b4a4988584434bc966355aa12dfd6f7fd4493d1ca0f4318a55d25
+  crates/app/tests/shape.rs: sha256:64ffbaeea946b6b9b0369e162a9dfd5f1aaca73c58f02e1f2a70f2ff9e8e6cc1
 tags:
-- guards
-- d28
-- d27
-- module-split
+  - d27
+  - d28
+  - guards
+  - module-split
+  - mutation
+  - testing
+  - visual-fidelity
 feature_id: feat_term-core_nx0g1r
 ---
-
 
 ## What it does
 
@@ -68,6 +72,8 @@ The following six-list inventory was measured in the #149 delivery in September 
 - **The other lists.** A new file under `src/` also has to be added to prose `SOURCES` (with its comment-line floor), shape `MODULES` and scripts `MODULES`.
 
 Only `cargo test --workspace` runs all of them.
+
+The visual-fidelity validation (2026-12-01) registered four new modules as glossary-clean but omitted CITATIONS_CHECKED. Three guards failed because the classified and citation-checked file sets must be equal. Add a module to both sets; classification alone is insufficient. The final complete workspace run passed all nine glossary checks. The exhaustive citation check took 280.31s on this host; an interrupted run is not evidence that it passed.
 
 ## Where it lives
 

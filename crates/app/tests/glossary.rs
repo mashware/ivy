@@ -61,6 +61,10 @@ const FINISHED_CRATES: &[&str] = &["panel-contract", "host-load", "term-core", "
 /// is the stronger claim, and this one cannot add up to it.
 const GLOSSARY_CLEAN_FILES: &[&str] = &[
     "app/src/usage/dashboard.rs",
+    "app/src/usage/dashboard/style.rs",
+    "app/src/usage/dashboard/fidelity_tests.rs",
+    "app/src/usage/dashboard/history/tables.rs",
+    "app/src/usage/dashboard/visual_tests.rs",
     "app/src/usage/dashboard/chart.rs",
     "app/src/usage/dashboard/history.rs",
     "app/src/usage/dashboard/limits.rs",
@@ -470,6 +474,10 @@ const GLOSSARY_PENDING_FILES: &[&str] = &[
 /// What *can* be enforced here is a **file** name, and [`no_retired_file_name_is_still_cited`] reads
 /// this file for exactly that — it found two.
 const CITATIONS_CHECKED: &[(&str, &str)] = &[
+    ("app/src/usage/dashboard/style.rs", "app"),
+    ("app/src/usage/dashboard/fidelity_tests.rs", "app"),
+    ("app/src/usage/dashboard/history/tables.rs", "app"),
+    ("app/src/usage/dashboard/visual_tests.rs", "app"),
     ("app/src/usage/dashboard.rs", "app"),
     ("app/src/usage/dashboard/chart.rs", "app"),
     ("app/src/usage/dashboard/history.rs", "app"),

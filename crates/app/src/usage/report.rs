@@ -337,7 +337,9 @@ pub(super) fn observe(view: &mut View, ui: &egui::Ui, start: usize) {
     });
     let has = |needle: &str| text.iter().any(|s| s.contains(needle));
     let index = match view.dashboard.page {
-        super::dashboard::Page::Overview if bars > 100 && has("Usage per day") => {
+        super::dashboard::Page::Overview
+            if bars > 100 && (has("Tokens per day") || has("Est. cost per day")) =>
+        {
             Some(if !super::dashboard::measured_cost(&view.dashboard) {
                 0
             } else {

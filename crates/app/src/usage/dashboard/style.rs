@@ -1,0 +1,176 @@
+use crate::theme::Theme;
+use eframe::egui::{self, Color32, FontId, Stroke, TextStyle};
+
+pub(super) const GREEN: Color32 = rgb(0x4ac26b);
+pub(super) const CLAUDE: Color32 = rgb(0xd97757);
+pub(super) const CODEX: Color32 = rgb(0x4ea1ff);
+
+pub(super) const fn rgb(value: u32) -> Color32 {
+    Color32::from_rgb((value >> 16) as u8, (value >> 8) as u8, value as u8)
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Palette {
+    pub base: Color32,
+    pub card: Color32,
+    pub line: Color32,
+    pub ink: Color32,
+    pub muted: Color32,
+    pub green: Color32,
+    pub amber: Color32,
+    pub red: Color32,
+}
+
+impl Palette {
+    pub(super) fn of(ctx: &egui::Context, theme: &Theme) -> Self {
+        let roles = crate::ui::style::roles(ctx, theme);
+        if *theme == Theme::default() {
+            // D138: the approved default artboard; custom themes retain D98's roles.
+            Self {
+                base: rgb(0x0d1013),
+                card: rgb(0x16191c),
+                line: rgb(0x2a2f34),
+                ink: rgb(0xe6e8ea),
+                muted: rgb(0x9aa3ab),
+                green: GREEN,
+                amber: rgb(0xe5a03b),
+                red: roles.block,
+            }
+        } else {
+            Self {
+                base: roles.base,
+                card: roles.raised,
+                line: roles.line2,
+                ink: roles.tx,
+                muted: roles.tx3,
+                green: roles.accent,
+                amber: roles.wait,
+                red: roles.block,
+            }
+        }
+    }
+
+    pub(super) fn dialog(self) -> egui::Frame {
+        egui::Frame::new()
+            .fill(self.base)
+            .stroke(Stroke::new(1.0, self.line))
+            .corner_radius(10)
+            .inner_margin(0)
+    }
+}
+
+pub(super) fn apply(ui: &mut egui::Ui, theme: &Theme) {
+    crate::ui::floating::style(ui, theme);
+    let p = Palette::of(ui.ctx(), theme);
+    let s = ui.style_mut();
+    for (role, size) in [
+        (TextStyle::Body, 13.0),
+        (TextStyle::Button, 13.0),
+        (TextStyle::Small, 12.0),
+        (TextStyle::Heading, 15.0),
+        (TextStyle::Monospace, 13.0),
+    ] {
+        s.text_styles.insert(
+            role.clone(),
+            if role == TextStyle::Monospace {
+                FontId::monospace(size)
+            } else {
+                FontId::proportional(size)
+            },
+        );
+    }
+    s.spacing.item_spacing = egui::vec2(8.0, 6.0);
+    s.spacing.button_padding = egui::vec2(10.0, 6.0);
+    s.spacing.interact_size.y = 28.0;
+    s.spacing.combo_width = 110.0;
+    let v = &mut s.visuals;
+    v.override_text_color = Some(p.ink);
+    v.weak_text_color = Some(p.muted);
+    v.window_fill = p.base;
+    v.panel_fill = p.card;
+    v.extreme_bg_color = p.base;
+    v.faint_bg_color = p.card;
+    v.window_stroke = Stroke::new(1.0, p.line);
+    v.hyperlink_color = p.green;
+    v.warn_fg_color = p.amber;
+    v.error_fg_color = p.red;
+    v.selection.bg_fill = p.line;
+    v.selection.stroke = Stroke::new(1.0, p.ink);
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, p.line);
+    for widget in [
+        &mut v.widgets.inactive,
+        &mut v.widgets.hovered,
+        &mut v.widgets.active,
+        &mut v.widgets.open,
+    ] {
+        widget.corner_radius = egui::CornerRadius::same(6);
+        widget.fg_stroke = Stroke::new(1.0, p.ink);
+        widget.bg_stroke = Stroke::new(1.0, p.line);
+    }
+    v.widgets.inactive.bg_fill = p.card;
+    v.widgets.inactive.weak_bg_fill = p.card;
+    v.widgets.hovered.bg_fill = p.line;
+    v.widgets.hovered.weak_bg_fill = p.line;
+}
+
+pub(super) fn palette(ui: &egui::Ui) -> Palette {
+    let v = ui.visuals();
+    Palette {
+        base: v.window_fill,
+        card: v.panel_fill,
+        line: v.window_stroke.color,
+        ink: v.text_color(),
+        muted: v.weak_text_color(),
+        green: v.hyperlink_color,
+        amber: v.warn_fg_color,
+        red: v.error_fg_color,
+    }
+}
+
+pub(super) fn readable_ink(ui: &egui::Ui, candidate: Color32) -> Color32 {
+    let p = palette(ui);
+    if crate::theme::project_ink_contrast(candidate, p.card) >= 4.5 {
+        candidate
+    } else {
+        p.muted
+    }
+}
+
+pub(super) fn card(ui: &egui::Ui) -> egui::Frame {
+    let p = palette(ui);
+    egui::Frame::new()
+        .fill(p.card)
+        .stroke(Stroke::new(1.0, p.line))
+        .corner_radius(8)
+        .inner_margin(16)
+}
+
+pub(super) fn note(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(text.into())
+                .size(12.0)
+                .color(palette(ui).muted),
+        )
+        .wrap(),
+    )
+}
+
+pub(super) fn segment(ui: &mut egui::Ui, text: &str, selected: bool) -> egui::Response {
+    let p = palette(ui);
+    ui.add(
+        egui::Button::new(egui::RichText::new(text).color(if selected { p.ink } else { p.muted }))
+            .fill(if selected {
+                p.line
+            } else {
+                Color32::TRANSPARENT
+            })
+            .stroke(Stroke::NONE)
+            .corner_radius(6),
+    )
+}
+
+pub(super) fn dot(ui: &mut egui::Ui, color: Color32) {
+    let (r, _) = ui.allocate_exact_size(egui::vec2(8.0, 14.0), egui::Sense::hover());
+    ui.painter().circle_filled(r.center(), 4.0, color);
+}

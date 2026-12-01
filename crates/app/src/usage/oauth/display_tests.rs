@@ -145,6 +145,10 @@ fn find<'a>(painted: &'a [Text], wanted: &str, within: Rect) -> &'a Text {
         .unwrap_or_else(|| panic!("{wanted:?} missing in {within:?}: {painted:?}"))
 }
 
+fn roles_for_chip(ctx: &egui::Context, window: &Window) -> Color32 {
+    crate::ui::style::roles(ctx, &window.theme).tx
+}
+
 fn no_text(painted: &[Text], fragment: &str) {
     assert!(
         painted.iter().all(|text| !text.value.contains(fragment)),
@@ -173,7 +177,10 @@ fn cached_oauth_reset_changes_the_actual_chip_summary_and_full_modal_at_the_dead
     open_allowances(&mut window, &ctx);
     let initial_modal = settled(&mut window, &ctx);
     let below_bar = Rect::from_min_max(egui::pos2(0.0, slot.bottom()), area().max);
-    assert_eq!(find(&initial_modal, "42% used", below_bar).color, roles.tx);
+    assert_eq!(
+        find(&initial_modal, "58% left · 42% used", below_bar).color,
+        Color32::from_rgb(0x4a, 0xc2, 0x6b)
+    );
     window.usage.close(&ctx);
     settled(&mut window, &ctx);
     open_summary(&mut window, &ctx);
@@ -198,7 +205,7 @@ fn cached_oauth_reset_changes_the_actual_chip_summary_and_full_modal_at_the_dead
         let modal = settled(&mut window, &ctx);
         assert_eq!(
             find(&modal, "Reset, not read since", below_bar).color,
-            roles.tx3
+            Color32::from_rgb(0x9a, 0xa3, 0xab)
         );
         no_text(&modal, "42%");
         no_text(&modal, "0% used");
@@ -248,8 +255,9 @@ fn full_modal_selects_oauth_figures_instead_of_an_inactive_native_or_platform_me
     let chip = strip.chip.unwrap();
     let body = Rect::from_min_max(egui::pos2(0.0, strip.row.bottom()), area().max);
     let claude_chip = find(&modal, "38%", chip);
-    let claude_full = find(&modal, "38% used", body);
-    assert_eq!(claude_chip.color, claude_full.color);
+    let claude_full = find(&modal, "62% left · 38% used", body);
+    assert_eq!(claude_chip.color, roles_for_chip(&ctx, &window));
+    assert_eq!(claude_full.color, Color32::from_rgb(0x4a, 0xc2, 0x6b));
     assert!(claude_full.rect.top() > chip.bottom());
     let viewport = claude_full.clip;
     assert!(viewport.contains_rect(claude_full.rect));
@@ -284,7 +292,7 @@ fn full_modal_selects_oauth_figures_instead_of_an_inactive_native_or_platform_me
         );
         if scrolled
             .iter()
-            .any(|text| text.value == "42% used" && viewport.contains_rect(text.rect))
+            .any(|text| text.value == "58% left · 42% used" && viewport.contains_rect(text.rect))
             && scrolled.iter().any(|text| {
                 text.value == "Codex · Subscription allowances"
                     && text.rect.top() < codex_heading.top()
@@ -294,8 +302,9 @@ fn full_modal_selects_oauth_figures_instead_of_an_inactive_native_or_platform_me
         }
     }
     let codex_chip = find(&scrolled, "42%", chip);
-    let codex_full = find(&scrolled, "42% used", viewport);
-    assert_eq!(codex_chip.color, codex_full.color);
+    let codex_full = find(&scrolled, "58% left · 42% used", viewport);
+    assert_eq!(codex_chip.color, roles_for_chip(&ctx, &window));
+    assert_eq!(codex_full.color, Color32::from_rgb(0x4a, 0xc2, 0x6b));
     assert!(codex_full.clip.contains_rect(codex_full.rect));
     assert!(codex_full.rect.top() > chip.bottom());
     assert!(
@@ -335,7 +344,10 @@ fn selected_oauth_failure_and_retained_stale_reading_are_painted_in_both_surface
     window.usage.oauth.codex.fixture_problem(Problem::SignIn);
     let stale = settled(&mut window, &ctx);
     assert_eq!(find(&stale, "—", strip.chip.unwrap()).color, roles.tx3);
-    assert_eq!(find(&stale, "42% used", area()).color, roles.tx3);
+    assert_eq!(
+        find(&stale, "42% used", area()).color,
+        Color32::from_rgb(0x9a, 0xa3, 0xab)
+    );
     find(&stale, "Sign in again by using Codex.", area());
     find(&stale, "Updated 2m ago", area());
 }

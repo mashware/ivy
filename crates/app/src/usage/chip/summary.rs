@@ -38,7 +38,9 @@ pub(in crate::usage) struct Row {
     pub(in crate::usage) used: Option<f64>,
     pub(in crate::usage) used_text: String,
     pub(in crate::usage) reset: Option<String>,
+    pub(in crate::usage) reset_short: Option<String>,
     pub(in crate::usage) pace: Option<String>,
+    pub(in crate::usage) pace_short: Option<String>,
     pub(in crate::usage) tone: Tone,
 }
 
@@ -149,7 +151,9 @@ where
         used: None,
         used_text: text.into(),
         reset: None,
+        reset_short: None,
         pace: None,
+        pace_short: None,
         tone: Tone::Unavailable,
     };
     if expired {
@@ -167,19 +171,22 @@ where
             duration(at - now)
         ))
     });
+    let pace = resets_at.and_then(|at| pace(named.length, used, at, observed_at));
     Row {
         name: named.name.clone(),
         used: Some(used),
         used_text: format!("{} used", percent(used)),
         reset,
-        pace: resets_at.and_then(|at| pace(named.length, used, at, observed_at)),
+        reset_short: resets_at.map(|at| format!("Resets in {}", duration(at - now))),
+        pace: pace.as_ref().map(|(full, _)| full.clone()),
+        pace_short: pace.map(|(_, short)| short),
         tone: if stale { Tone::Stale } else { tone_of(used) },
     }
 }
 
 /// Whether the window is being used faster than its time runs — the used share against the share
 /// of the window already gone — and, at that rate, whether it lasts to its reset.
-fn pace(length: i64, used: f64, resets_at: i64, observed_at: i64) -> Option<String> {
+fn pace(length: i64, used: f64, resets_at: i64, observed_at: i64) -> Option<(String, String)> {
     if length <= 0 || used >= 100.0 {
         return None;
     }
@@ -188,22 +195,29 @@ fn pace(length: i64, used: f64, resets_at: i64, observed_at: i64) -> Option<Stri
     let elapsed = gone as f64 * 100.0 / length as f64;
     // Classified on the figure it prints, so «on track» and «ahead (+5%)» never share one.
     let delta = (used - elapsed).round();
-    let mut text = if delta.abs() <= PACE_MARGIN {
-        "Pace: on track".to_owned()
+    let (mut text, mut short) = if delta.abs() <= PACE_MARGIN {
+        ("Pace: on track".to_owned(), "On track".to_owned())
     } else if delta > 0.0 {
-        format!("Pace: ahead (+{delta}%)")
+        (
+            format!("Pace: ahead (+{delta}%)"),
+            "Ahead of pace".to_owned(),
+        )
     } else {
-        format!("Pace: behind (−{}%)", -delta)
+        (
+            format!("Pace: behind (−{}%)", -delta),
+            "Under pace".to_owned(),
+        )
     };
     if gone > 0 && used > 0.0 {
         let to_full = ((100.0 - used) * gone as f64 / used) as i64;
         if to_full < left {
             text.push_str(&format!(" · may run out in ~{}", duration(to_full)));
+            short = format!("Runs out in ~{}", duration(to_full));
         } else {
             text.push_str(" · lasts to reset");
         }
     }
-    Some(text)
+    Some((text, short))
 }
 
 /// How long ago, as the header says it.

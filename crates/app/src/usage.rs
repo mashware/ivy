@@ -370,19 +370,13 @@ fn show(
             egui::Modal::default_area(egui::Id::new("ai-usage"))
                 .default_size(available - egui::vec2(32.0, 32.0)),
         )
-        .frame(
-            crate::ui::floating::dialog_frame(&crate::ui::style::roles(ctx, theme))
-                .inner_margin(16),
-        )
+        .frame(dashboard::frame(ctx, theme))
         .show(ctx, |ui| {
-            crate::ui::floating::style(ui, theme);
-            crate::settings::editor::view::settings_geometry(ui.style_mut());
-            ui.set_width((available.x - 48.0).clamp(80.0, 1080.0));
-            ui.set_height((available.y - 64.0).max(120.0));
-            ui.spacing_mut().interact_size.y = 28.0;
-            ui.spacing_mut().item_spacing.y = 6.0;
-            close = crate::settings::editor::view::dialog::header(ui, "AI usage");
-            dashboard::header(view, ui);
+            dashboard::apply_style(ui, theme);
+            ui.set_width((available.x - 32.0).clamp(80.0, 1120.0));
+            ui.set_height((available.y - 32.0).max(120.0));
+            ui.spacing_mut().item_spacing.y = 0.0;
+            close = dashboard::header(view, ui);
             let height = ui.available_height().max(40.0);
             let mut scroll = egui::ScrollArea::vertical()
                 .id_salt(("usage-scroll", view.dashboard.page))
@@ -391,16 +385,20 @@ fn show(
                 scroll = scroll.vertical_scroll_offset(offset);
             }
             let scroll_output = scroll.show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 8.0;
-                let first_shape = report::shape_start(view, ui);
-                dashboard::body(
-                    view,
-                    ui,
-                    theme,
-                    #[cfg(target_os = "linux")]
-                    launch,
-                );
-                report::observe(view, ui, first_shape);
+                egui::Frame::new()
+                    .inner_margin(egui::Margin::symmetric(24, 16))
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 8.0;
+                        let first_shape = report::shape_start(view, ui);
+                        dashboard::body(
+                            view,
+                            ui,
+                            theme,
+                            #[cfg(target_os = "linux")]
+                            launch,
+                        );
+                        report::observe(view, ui, first_shape);
+                    });
             });
             report::observe_scroll(view, scroll_output.state.offset.y);
         });
@@ -497,7 +495,7 @@ mod tests {
             .collect();
         let position = |wanted: &str| painted.iter().position(|text| text == wanted);
         let status = position(status_label(Status::Limit)).expect("status in the first view");
-        let summary = position("Tokens unavailable").expect("figures in the first view");
+        let summary = position("Unavailable").expect("figures in the first view");
         assert!(status < summary, "{painted:?}");
         drop(view);
         let _ = std::fs::remove_dir_all(cache);

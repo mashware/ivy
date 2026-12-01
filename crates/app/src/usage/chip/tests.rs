@@ -332,7 +332,9 @@ fn the_summary_shows_each_window_with_use_reset_and_pace() {
             used: Some(80.0),
             used_text: "80% used".into(),
             reset: Some("Resets at 10:30 (in 2h 30m)".into()),
+            reset_short: Some("Resets in 2h 30m".into()),
             pace: Some("Pace: ahead (+30%) · may run out in ~37m".into()),
+            pace_short: Some("Runs out in ~37m".into()),
             tone: Tone::Amber,
         }
     );
