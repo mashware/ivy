@@ -55,16 +55,19 @@ class Bridge {
 }
 
 function documentFor(snapshot: any) {
+  const bounded = (value: any) => {
+    const text = JSON.stringify(value, (key, field) => /cost|spend|usage|token/i.test(key) ? undefined : field) ?? "Unavailable from producer";
+    return text.length > 1800 ? text.slice(0, 1800) + "… [clipped]" : text;
+  };
   const lines: any[] = [
     { text: "Gentle TUI — experimental projection", style: "title" },
-    { text: `Session ${snapshot.identity.sessionId}`, style: "dim" },
-    { text: `Activity: ${JSON.stringify(snapshot.activity)}`, mark: "info" },
+    { text: `Session ${bounded(snapshot.identity.sessionId)}`, style: "dim" },
+    { text: `Activity: ${bounded(snapshot.activity)}`, mark: "info" },
   ];
   for (const name of ["todo", "agents", "jobs", "pendingQuestion", "changes", "integrations"]) {
     const value = snapshot[name];
-    const text = JSON.stringify(value, (key, field) => /cost|spend|usage|token/i.test(key) ? undefined : field);
     lines.push({ text: name, style: "section" });
-    lines.push({ text: value == null ? "Unavailable from producer" : text.length > 1800 ? text.slice(0, 1800) + "… [clipped]" : text, mark: "info" });
+    lines.push({ text: value == null ? "Unavailable from producer" : bounded(value), mark: "info" });
   }
   return {
     v: 1, phase: "Gentle", stale_after_minutes: 1,

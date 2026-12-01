@@ -38,6 +38,19 @@ def records(directory):
     return result
 
 
+def user_messages(body):
+    return ["".join(block.get("text", "") for block in message.get("content", []) if block.get("type") == "text")
+            if isinstance(message.get("content"), list) else str(message.get("content", ""))
+            for message in body["messages"] if message.get("role") == "user"]
+
+
+def signal_owned(fd, sig):
+    try:
+        signal.pidfd_send_signal(fd, sig)
+    except ProcessLookupError:
+        pass  # The owned process can exit between polling and signaling.
+
+
 class PanelClient:
     def __init__(self, binary, env):
         self.process = subprocess.Popen([str(binary)], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -65,8 +78,11 @@ class PanelClient:
         return self.request("tools/call", {"name": name, "arguments": args or {}})
 
     def close(self):
-        if not self.process.stdin.closed:
-            self.process.stdin.close()
+        try:
+            if not self.process.stdin.closed:
+                self.process.stdin.close()
+        except BrokenPipeError:
+            pass
         try:
             self.process.wait(timeout=5)
         except subprocess.TimeoutExpired:
@@ -229,10 +245,7 @@ def desktop(args):
             self.end_headers()
             time.sleep(0.35)
             messages = body["messages"]
-            def message_text(message):
-                content = message.get("content", "")
-                return "".join(block.get("text", "") for block in content if block.get("type") == "text") if isinstance(content, list) else str(content)
-            users = [message_text(message) for message in messages if message.get("role") == "user"]
+            users = user_messages(body)
             helper = bool(users and "HELPER_PROOF" in users[-1])
             marker = next((value for value in reversed(users) if value.startswith("STATE_A_")), None)
             delta, finish = {"role": "assistant", "content": "Local helper response" if helper else "Local proof response"}, "stop"
@@ -328,9 +341,10 @@ os.execv(c["node"], [c["node"], c["launcher"], "--home", str(agent)])
         return result.stdout.strip()
 
     def keys(text):
+        before = int(time.time() * 1000)
         xdo("type", "--clearmodifiers", "--delay", "20", "--", text)
         if text.startswith(("/ivy-proof-", "OWNER_", "STATE_A_")) or text in ("/new", "/quit"):
-            wait_for(lambda: any(row["kind"] == "editor" and row.get("text") == text for row in records(producers)), "exact command in TUI editor: " + text)
+            wait_for(lambda: any(row["kind"] == "editor" and row["at"] >= before and row.get("text") == text for row in records(producers)), "exact command in TUI editor: " + text)
         xdo("key", "Return")
 
     def find(kind, exclude=()):
@@ -457,15 +471,17 @@ os.execv(c["node"], [c["node"], c["launcher"], "--home", str(agent)])
         wait_for(lambda: any(snapshot.get("changes", {}).get("files") for snapshot in snapshots()), "producer-declared changes")
         wait_for(lambda: snapshots()[-1]["activity"]["state"] == "idle" and snapshots()[-1].get("pendingQuestion") is None, "settled state sequence", 40)
         wait_for(lambda: any(agent.get("state") == "completed" for snapshot in snapshots() for agent in (snapshot.get("agents") or {}).get("items", [])), "producer-declared helper completion", 40)
-        helper_requests = [json.loads(line) for line in (evidence / "model-requests.jsonl").read_text().splitlines() if "HELPER_PROOF" in line]
+        helper_requests = [request for request in map(json.loads, (evidence / "model-requests.jsonl").read_text().splitlines())
+                           if any(text.startswith("HELPER_PROOF") for text in user_messages(request["body"]))]
         assert helper_requests, "No real helper request reached the local fixture"
+        job = next(job for snapshot in snapshots() for job in snapshot.get("jobs", {}).get("running", []) if job.get("label") == "Local proof job")
         def all_sections_published():
             publications = session_rows(first["sessionId"], "publication")
             for name in ("todo", "agents", "jobs", "changes"):
                 assert name in json.dumps(publications), name
             panel = reader_a.call("panel_get")
             body = json.dumps(panel)
-            return panel if all(value in body for value in ("proof-created.txt", "completed", "Observe live fixture state")) else None
+            return panel if all(value in body for value in ("proof-created.txt", "completed", "Observe live fixture state", job["id"], job["label"], "exited")) else None
         settled_panel = wait_for(all_sections_published, "real panel readback of completed helper, task and changed file")
         assert "attention" not in json.loads(settled_panel["result"]["content"][0]["text"]), settled_panel
         (evidence / "state-observations.json").write_text(json.dumps({"marker": state_marker, "question": question, "tool_results": session_rows(first["sessionId"], "tool-result")}, indent=2))
@@ -503,7 +519,7 @@ os.execv(c["node"], [c["node"], c["launcher"], "--home", str(agent)])
         assert not a_lifecycle.get("result", {}).get("isError"), a_lifecycle
 
         b_bridges = [row["pid"] for row in records(producers) if row["kind"] == "bridge" and row.get("sessionId") == second["sessionId"]]
-        signal.pidfd_send_signal(handles[second["pid"]], signal.SIGKILL)
+        signal_owned(handles[second["pid"]], signal.SIGKILL)
         wait_for(lambda: select.select([handles[second["pid"]]], [], [], 0)[0], "killed TUI process exit")
         for pid in b_bridges:
             if pid in handles:
@@ -542,9 +558,9 @@ os.execv(c["node"], [c["node"], c["launcher"], "--home", str(agent)])
                     process.wait()
         for pid, fd in handles.items():
             if not select.select([fd], [], [], 0)[0]:
-                signal.pidfd_send_signal(fd, signal.SIGTERM)
+                signal_owned(fd, signal.SIGTERM)
                 if not select.select([fd], [], [], 3)[0]:
-                    signal.pidfd_send_signal(fd, signal.SIGKILL)
+                    signal_owned(fd, signal.SIGKILL)
                     select.select([fd], [], [], 3)
         (evidence / "processes.json").write_text(json.dumps(identities, indent=2))
         cleanup = [{"pid": pid, "exited": bool(select.select([fd], [], [], 0)[0])} for pid, fd in handles.items()]
