@@ -472,3 +472,6 @@ pub(super) fn body(
 mod tests;
 #[cfg(test)]
 mod visual_tests;
+
+#[cfg(test)]
+mod fidelity_tests;

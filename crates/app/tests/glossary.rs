@@ -62,6 +62,7 @@ const FINISHED_CRATES: &[&str] = &["panel-contract", "host-load", "term-core", "
 const GLOSSARY_CLEAN_FILES: &[&str] = &[
     "app/src/usage/dashboard.rs",
     "app/src/usage/dashboard/style.rs",
+    "app/src/usage/dashboard/fidelity_tests.rs",
     "app/src/usage/dashboard/history/tables.rs",
     "app/src/usage/dashboard/visual_tests.rs",
     "app/src/usage/dashboard/chart.rs",

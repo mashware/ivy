@@ -48,6 +48,10 @@ use std::path::Path;
 /// guard with no file to look at reads exactly like a clean one.
 const MODULES: &[(&str, &str)] = &[
     (
+        "src/usage/dashboard/fidelity_tests.rs",
+        include_str!("../src/usage/dashboard/fidelity_tests.rs"),
+    ),
+    (
         "src/usage/dashboard/history/tables.rs",
         include_str!("../src/usage/dashboard/history/tables.rs"),
     ),

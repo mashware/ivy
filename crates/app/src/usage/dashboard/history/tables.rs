@@ -141,7 +141,7 @@ fn cells(ui: &mut egui::Ui, totals: &Totals, widths: &[f32; 6]) {
             widths[i],
             egui::RichText::new(count(value, known, totals.partial))
                 .monospace()
-                .color(style::rgb(color)),
+                .color(style::readable_ink(ui, style::rgb(color))),
         );
     }
     numeric_cell(
@@ -154,10 +154,35 @@ fn cells(ui: &mut egui::Ui, totals: &Totals, widths: &[f32; 6]) {
         widths[5],
         egui::RichText::new(price(totals))
             .monospace()
-            .color(style::palette(ui).green),
+            .color(style::readable_ink(ui, style::palette(ui).green)),
     );
 }
+fn card_bottom(ui: &egui::Ui) -> f32 {
+    let start = ui.cursor().top();
+    let clip = ui.clip_rect();
+    start + (clip.bottom() - start - 16.0).clamp(0.0, (clip.height() - 16.0).max(0.0))
+}
+
+fn bottom_footer(ui: &mut egui::Ui, s: &Snapshot, bottom: f32) {
+    let mut measuring = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt("usage-footer-size")
+            .max_rect(egui::Rect::from_min_size(
+                ui.cursor().min,
+                egui::vec2(ui.available_width(), 0.0),
+            ))
+            .layout(egui::Layout::top_down(egui::Align::Min))
+            .sizing_pass()
+            .invisible(),
+    );
+    footer(&mut measuring, s);
+    let gap = (bottom - 16.0 - ui.cursor().top() - measuring.min_rect().height()).max(0.0);
+    ui.add_space(gap);
+    footer(ui, s);
+}
+
 pub(in crate::usage::dashboard) fn models(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {
+    let bottom = card_bottom(ui);
     style::card(ui).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.heading("Models by estimated cost");
@@ -214,10 +239,11 @@ pub(in crate::usage::dashboard) fn models(ui: &mut egui::Ui, s: &Snapshot, prepa
                 end_table_row(ui);
             }
         });
-        footer(ui, s);
+        bottom_footer(ui, s, bottom);
     });
 }
 pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {
+    let bottom = card_bottom(ui);
     style::card(ui).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.heading("Daily usage");
@@ -250,10 +276,11 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                 end_table_row(ui);
             }
         });
-        footer(ui, s);
+        bottom_footer(ui, s, bottom);
     });
 }
 pub(in crate::usage::dashboard) fn hourly(ui: &mut egui::Ui, s: &Snapshot) {
+    let bottom = card_bottom(ui);
     style::card(ui).show(ui, |ui| {
     ui.set_width(ui.available_width());
     ui.heading("Hourly usage");
@@ -266,6 +293,6 @@ pub(in crate::usage::dashboard) fn hourly(ui: &mut egui::Ui, s: &Snapshot) {
             end_table_row(ui);
         }
     });
-    footer(ui, s);
+    bottom_footer(ui, s, bottom);
     });
 }

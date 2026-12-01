@@ -5,7 +5,7 @@ use super::*;
 use crate::usage::chip::{Allowance, FIVE_HOURS, Named, Reading};
 use usage_core::{Bucket, Day, DayModel, GroupKind, Model};
 
-fn populated(page: Page) -> View {
+pub(super) fn populated(page: Page) -> View {
     let mut view = fixture();
     let now = chrono::Utc::now().timestamp();
     view.epoch_override = Some(now);

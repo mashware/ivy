@@ -127,6 +127,15 @@ pub(super) fn palette(ui: &egui::Ui) -> Palette {
     }
 }
 
+pub(super) fn readable_ink(ui: &egui::Ui, candidate: Color32) -> Color32 {
+    let p = palette(ui);
+    if crate::theme::project_ink_contrast(candidate, p.card) >= 4.5 {
+        candidate
+    } else {
+        p.muted
+    }
+}
+
 pub(super) fn card(ui: &egui::Ui) -> egui::Frame {
     let p = palette(ui);
     egui::Frame::new()

@@ -13020,7 +13020,11 @@ secondary text, 18-point title, 22-point headline values, 24-point body margins,
 card padding, 8-point card corners and 6-point remaining-allowance tracks. At wide widths
 Overview keeps headline cards and the chart in the left column, with allowances and top
 models in a roughly 320-point right column. Narrow windows stack the same content while
-navigation and Close remain outside the body scroll.
+navigation and Close remain outside the body scroll. Historical table cards fill the visible
+body when rows are short, with the explanatory footer at the bottom; longer tables retain
+normal scrolling. Component and estimate text must read on the actual themed card, and
+model series keep distinct shades within each provider family. Rounded partial summaries
+must not claim a minimum above the observed amount.
 
 For the unmodified factory theme, use the reference's content #0d1013, raised cards
 #16191c, borders #2a2f34, text #e6e8ea/#9aa3ab and normal allowance green #4ac26b.

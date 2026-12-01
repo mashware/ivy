@@ -164,7 +164,7 @@ fn footer(ui: &mut egui::Ui, s: &Snapshot) {
     }
 }
 
-fn compact_number(value: u128) -> String {
+fn compact_number(value: u128, partial: bool) -> String {
     for (unit, suffix) in [
         (1_000_000_000_000u128, "T"),
         (1_000_000_000, "B"),
@@ -172,6 +172,10 @@ fn compact_number(value: u128) -> String {
         (1_000, "K"),
     ] {
         if value >= unit {
+            if partial {
+                let hundredths = value / (unit / 100);
+                return format!("{}.{:02}{}", hundredths / 100, hundredths % 100, suffix);
+            }
             return format!("{:.2}{}", value as f64 / unit as f64, suffix);
         }
     }
@@ -205,7 +209,7 @@ pub(super) fn overview(ui: &mut egui::Ui, s: &Snapshot) {
         format!(
             "{}{}",
             if s.totals.partial { "≥" } else { "" },
-            compact_number(s.totals.tokens)
+            compact_number(s.totals.tokens, s.totals.partial)
         )
     } else {
         "Unavailable".into()
@@ -275,7 +279,7 @@ pub(super) fn overview(ui: &mut egui::Ui, s: &Snapshot) {
         (
             "Busiest day",
             busiest
-                .map(|d| compact_number(d.totals.tokens))
+                .map(|d| compact_number(d.totals.tokens, false))
                 .unwrap_or_else(|| "Unavailable".into()),
             busiest
                 .map(|d| format!("{} · tokens", d.date))
@@ -303,7 +307,10 @@ pub(super) fn overview(ui: &mut egui::Ui, s: &Snapshot) {
                             egui::Label::new(
                                 egui::RichText::new(value).monospace().size(22.0).color(
                                     if *label == "Est. cost" {
-                                        super::style::palette(ui).green
+                                        super::style::readable_ink(
+                                            ui,
+                                            super::style::palette(ui).green,
+                                        )
                                     } else {
                                         super::style::palette(ui).ink
                                     },
@@ -349,7 +356,7 @@ pub(super) fn top(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {
                     .layout_no_wrap(
                         compact.clone(),
                         egui::FontId::monospace(13.0),
-                        super::style::palette(ui).green,
+                        super::style::readable_ink(ui, super::style::palette(ui).green),
                     )
                     .size()
                     .x;
@@ -377,11 +384,9 @@ pub(super) fn top(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {
                         cost_width.min(ui.available_width()),
                         ui.spacing().interact_size.y,
                     ],
-                    egui::Label::new(
-                        egui::RichText::new(compact)
-                            .monospace()
-                            .color(super::style::palette(ui).green),
-                    )
+                    egui::Label::new(egui::RichText::new(compact).monospace().color(
+                        super::style::readable_ink(ui, super::style::palette(ui).green),
+                    ))
                     .truncate(),
                 )
                 .on_hover_text(price(&model.totals));
@@ -397,7 +402,7 @@ pub(super) fn top(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {
         }
         super::style::note(
             ui,
-            "Est. cost at bundled API list rates — not your subscription charge.",
+            "Est. cost at bundled API list rates - not your subscription charge.",
         )
         .on_hover_text(format!(
             "{} · Claude rates: {} · {}",

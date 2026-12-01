@@ -1,0 +1,437 @@
+#![cfg(test)]
+
+use super::visual_tests::populated;
+use super::*;
+
+#[derive(Clone, Debug)]
+struct Text {
+    value: String,
+    rect: egui::Rect,
+    color: egui::Color32,
+    glyph_bounds: egui::Rect,
+}
+
+fn collect(
+    shape: &egui::Shape,
+    clip: egui::Rect,
+    texts: &mut Vec<Text>,
+    rects: &mut Vec<(egui::Rect, egui::Color32)>,
+) {
+    match shape {
+        egui::Shape::Vec(shapes) => {
+            for shape in shapes {
+                collect(shape, clip, texts, rects);
+            }
+        }
+        egui::Shape::Text(t) => {
+            let rect = egui::Rect::from_min_size(t.pos, t.galley.size());
+            if clip.contains_rect(rect) {
+                let color = t
+                    .override_text_color
+                    .unwrap_or_else(|| t.galley.job.sections[0].format.color);
+                texts.push(Text {
+                    value: t.galley.text().into(),
+                    rect,
+                    color,
+                    glyph_bounds: t.galley.mesh_bounds.translate(t.pos.to_vec2()),
+                });
+            }
+        }
+        egui::Shape::Rect(r) => rects.push((r.rect, r.fill)),
+        _ => {}
+    }
+}
+
+fn paint(
+    view: &mut View,
+    theme: &Theme,
+    size: egui::Vec2,
+) -> (Vec<Text>, Vec<(egui::Rect, egui::Color32)>) {
+    let ctx = egui::Context::default();
+    ctx.all_styles_mut(|s| s.animation_time = 0.0);
+    crate::fonts::install_bundled(&ctx);
+    let mut result = (Vec::new(), Vec::new());
+    for _ in 0..4 {
+        #[cfg(target_os = "linux")]
+        let mut launch = None;
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                ..Default::default()
+            },
+            |ui| {
+                super::super::show(
+                    view,
+                    ui.ctx(),
+                    theme,
+                    #[cfg(target_os = "linux")]
+                    &mut launch,
+                )
+            },
+        );
+        result = (Vec::new(), Vec::new());
+        for shape in &out.shapes {
+            collect(&shape.shape, shape.clip_rect, &mut result.0, &mut result.1);
+        }
+        out.textures_delta.clear();
+    }
+    result
+}
+
+#[test]
+fn partial_compact_tokens_never_round_above_known_amount() {
+    for (amount, expected) in [
+        (1999, "≥1.99K"),
+        (999_999, "≥999.99K"),
+        (1_999_999, "≥1.99M"),
+        (1_999_999_999, "≥1.99B"),
+    ] {
+        let mut view = populated(Page::Overview);
+        let totals = &mut view.snapshot.as_mut().unwrap().totals;
+        totals.tokens = amount;
+        totals.tokens_known = true;
+        totals.partial = true;
+        let (texts, _) = paint(&mut view, &Theme::default(), egui::vec2(1160.0, 900.0));
+        assert!(
+            texts.iter().any(|t| t.value == expected),
+            "{amount}: {texts:?}"
+        );
+    }
+}
+
+fn luminance(color: egui::Color32) -> f64 {
+    let channel = |v: u8| {
+        let v = f64::from(v) / 255.0;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(color.r()) + 0.7152 * channel(color.g()) + 0.0722 * channel(color.b())
+}
+fn contrast(a: egui::Color32, b: egui::Color32) -> f64 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+#[test]
+fn model_numeric_cells_are_readable_on_the_painted_card() {
+    for theme in [
+        crate::theme::NamedTheme::IvyDay.theme(),
+        crate::theme::NamedTheme::IvyDay
+            .theme()
+            .with_colors(&crate::settings::Colors {
+                background: Some(egui::Color32::from_rgb(240, 235, 220)),
+                panel: Some(egui::Color32::from_rgb(250, 245, 230)),
+                foreground: Some(egui::Color32::from_rgb(20, 20, 20)),
+                focus: Some(egui::Color32::WHITE),
+                ..Default::default()
+            }),
+    ] {
+        let mut view = populated(Page::Models);
+        let t = &mut view.snapshot.as_mut().unwrap().models[2].totals;
+        t.uncached_input = 11_111_111;
+        t.output = 22_222_222;
+        t.cache_read = 33_333_333;
+        t.cache_write = 44_444_444;
+        t.tokens = 177_777_777;
+        t.estimate.as_mut().unwrap().usd = 139.5;
+        prepare(&mut view);
+        let (texts, rects) = paint(&mut view, &theme, egui::vec2(1160.0, 900.0));
+        for value in [
+            "11111111",
+            "22222222",
+            "33333333",
+            "44444444",
+            "177777777",
+            "USD 139.500000",
+        ] {
+            let text = texts
+                .iter()
+                .find(|t| t.value == value)
+                .unwrap_or_else(|| panic!("missing {value}: {texts:?}"));
+            let background = rects
+                .iter()
+                .filter(|(r, c)| c.a() == 255 && r.contains_rect(text.rect) && r.width() > 200.0)
+                .min_by(|a, b| a.0.area().total_cmp(&b.0.area()))
+                .expect("numeric cell backing")
+                .1;
+            assert!(
+                contrast(text.color, background) >= 4.5,
+                "{value}: {:?} on {:?}, ratio {}",
+                text.color,
+                background,
+                contrast(text.color, background)
+            );
+        }
+    }
+}
+
+#[test]
+fn short_history_cards_and_their_footers_reach_the_viewport_bottom() {
+    for size in [egui::vec2(1100.0, 740.0), egui::vec2(800.0, 480.0)] {
+        for (page, heading) in [
+            (Page::Models, "Models by estimated cost"),
+            (Page::Daily, "Daily usage"),
+            (Page::Hourly, "Hourly usage"),
+        ] {
+            let mut view = populated(page);
+            let snapshot = view.snapshot.as_mut().unwrap();
+            snapshot.models.truncate(1);
+            snapshot.daily.truncate(1);
+            snapshot.buckets.truncate(1);
+            snapshot.day_models.retain(|d| d.group_index == 0);
+            prepare(&mut view);
+            let (texts, rects) = paint(&mut view, &Theme::default(), size);
+            let title = texts
+                .iter()
+                .find(|t| t.value == heading)
+                .unwrap_or_else(|| panic!("missing {heading}: {texts:?}"));
+            let card = rects
+                .iter()
+                .filter(|(r, c)| {
+                    c.a() == 255
+                        && r.contains_rect(title.rect)
+                        && r.width() > 200.0
+                        && r.height() > 100.0
+                })
+                .min_by(|a, b| a.0.area().total_cmp(&b.0.area()))
+                .expect("history card")
+                .0;
+            let footer = texts
+                .iter()
+                .find(|t| t.value.starts_with("API list-rate estimate"))
+                .unwrap_or_else(|| panic!("missing footer: {texts:?}"));
+            assert!(
+                card.bottom() > size.y - 100.0,
+                "{heading} card too short at {size:?}: {card:?}"
+            );
+            assert!(
+                card.bottom() - footer.rect.bottom() < 60.0,
+                "{heading} footer far from card bottom: {card:?} {footer:?}"
+            );
+            for nav in ["AI usage", "Models", "Daily", "Hourly"] {
+                assert!(
+                    texts.iter().any(|t| t.value == nav),
+                    "{nav} missing at {size:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn chart_and_legend_paint_distinct_colors_for_each_same_provider_model() {
+    use usage_core::{Day, DayModel, GroupKind, Model};
+    let mut view = populated(Page::Overview);
+    let s = view.snapshot.as_mut().unwrap();
+    let day = Local::now().date_naive();
+    s.models = [
+        (Provider::Claude, "Claude Sonnet 4.5"),
+        (Provider::Claude, "Claude Sonnet 4.6"),
+        (Provider::Codex, "GPT-5.3 Codex"),
+        (Provider::Codex, "GPT-5.4 Codex"),
+    ]
+    .into_iter()
+    .map(|(provider, label)| Model {
+        provider,
+        label: label.into(),
+        group: GroupKind::Named,
+        totals: super::tests::totals(100, 1.0),
+    })
+    .collect();
+    s.daily = vec![Day {
+        date: day,
+        totals: super::tests::totals(400, 4.0),
+    }];
+    s.day_models = (0..4)
+        .map(|group_index| DayModel {
+            date: day,
+            group_index,
+            totals: super::tests::totals(100, 1.0),
+        })
+        .collect();
+    let ctx = egui::Context::default();
+    crate::fonts::install_bundled(&ctx);
+    let mut metric = chart::Metric::Tokens;
+    for pass in 0..3 {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1100.0, 900.0),
+                )),
+                ..Default::default()
+            },
+            |ui| {
+                style::apply(ui, &Theme::default());
+                chart::paint(ui, s, &mut metric);
+            },
+        );
+        if pass == 2 {
+            let mut labels = Vec::new();
+            let mut rects = Vec::new();
+            let mut dots = Vec::new();
+            fn circles(shape: &egui::Shape, dots: &mut Vec<(egui::Pos2, egui::Color32)>) {
+                match shape {
+                    egui::Shape::Vec(shapes) => {
+                        for shape in shapes {
+                            circles(shape, dots);
+                        }
+                    }
+                    egui::Shape::Circle(c) if c.radius == 4.0 => dots.push((c.center, c.fill)),
+                    _ => {}
+                }
+            }
+            for shape in &output.shapes {
+                collect(&shape.shape, shape.clip_rect, &mut labels, &mut rects);
+                circles(&shape.shape, &mut dots);
+            }
+            let colors: Vec<_> = (0..4).map(|i| chart::series_color(s, i)).collect();
+            assert_ne!(colors[0], colors[1]);
+            assert_ne!(colors[2], colors[3]);
+            for (i, model) in s.models.iter().enumerate() {
+                let label = labels
+                    .iter()
+                    .find(|t| t.value.starts_with(&model.label))
+                    .unwrap();
+                assert!(
+                    dots.iter().any(|(pos, color)| *color == colors[i]
+                        && pos.x < label.glyph_bounds.left()
+                        && label.glyph_bounds.left() - pos.x < 30.0
+                        && (pos.y - label.rect.center().y).abs() < 5.0),
+                    "missing legend marker for {}: {dots:?} {label:?}",
+                    model.label
+                );
+                assert!(
+                    rects.iter().any(|(rect, color)| *color == colors[i]
+                        && rect.width() < 40.0
+                        && rect.height() > 10.0),
+                    "missing stack for {}: {rects:?}",
+                    model.label
+                );
+            }
+        }
+        output.textures_delta.clear();
+    }
+}
+
+#[test]
+fn overflowing_history_scrolls_while_navigation_and_close_stay_reachable() {
+    fn frame(
+        window: &mut crate::Window,
+        ctx: &egui::Context,
+        size: egui::Vec2,
+        events: Vec<egui::Event>,
+    ) -> Vec<Text> {
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                events,
+                ..Default::default()
+            },
+            |ui| crate::usage::begin_pass(window, ui),
+        );
+        let mut texts = Vec::new();
+        let mut rects = Vec::new();
+        for shape in &out.shapes {
+            collect(&shape.shape, shape.clip_rect, &mut texts, &mut rects);
+        }
+        out.textures_delta.clear();
+        texts
+    }
+    fn click(window: &mut crate::Window, ctx: &egui::Context, size: egui::Vec2, at: egui::Pos2) {
+        for pressed in [true, false] {
+            frame(
+                window,
+                ctx,
+                size,
+                vec![
+                    egui::Event::PointerMoved(at),
+                    egui::Event::PointerButton {
+                        pos: at,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            );
+        }
+    }
+    for size in [egui::vec2(1100.0, 740.0), egui::vec2(800.0, 480.0)] {
+        let mut window = crate::tests::window_of_tabs([["sleep 30", "sleep 30"]]);
+        window.usage = populated(Page::Daily);
+        window.usage.measuring = true;
+        let ctx = egui::Context::default();
+        ctx.all_styles_mut(|s| s.animation_time = 0.0);
+        crate::fonts::install_bundled(&ctx);
+        for _ in 0..3 {
+            frame(&mut window, &ctx, size, vec![]);
+        }
+        let before = frame(&mut window, &ctx, size, vec![]);
+        let title = before.iter().find(|t| t.value == "AI usage").unwrap().rect;
+        let heading = before
+            .iter()
+            .find(|t| t.value == "Daily usage")
+            .unwrap()
+            .rect;
+        let at = egui::pos2(
+            heading.center().x,
+            (heading.bottom() + 100.0).min(size.y - 40.0),
+        );
+        for _ in 0..20 {
+            frame(
+                &mut window,
+                &ctx,
+                size,
+                vec![
+                    egui::Event::PointerMoved(at),
+                    egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: egui::vec2(0.0, -100.0),
+                        modifiers: egui::Modifiers::NONE,
+                        phase: egui::TouchPhase::Move,
+                    },
+                ],
+            );
+        }
+        let after = frame(&mut window, &ctx, size, vec![]);
+        assert_eq!(
+            after
+                .iter()
+                .find(|t| t.value == "AI usage")
+                .unwrap()
+                .rect
+                .top(),
+            title.top()
+        );
+        assert!(
+            after
+                .iter()
+                .any(|t| t.value.starts_with("API list-rate estimate")),
+            "footer never reached by wheel: {after:?}"
+        );
+        let models = after
+            .iter()
+            .find(|t| t.value == "Models")
+            .unwrap()
+            .rect
+            .center();
+        click(&mut window, &ctx, size, models);
+        let after = frame(&mut window, &ctx, size, vec![]);
+        assert!(after.iter().any(|t| t.value == "Models by estimated cost"));
+        let close = after
+            .iter()
+            .find(|t| t.value.is_empty() && t.rect.top() < title.bottom())
+            .expect("close control")
+            .rect
+            .center();
+        click(&mut window, &ctx, size, close);
+        let closed = frame(&mut window, &ctx, size, vec![]);
+        assert!(
+            closed.iter().all(|t| t.value != "AI usage"),
+            "dialog still painted after close"
+        );
+    }
+}

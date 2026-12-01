@@ -18,18 +18,40 @@ pub(super) fn series_color(s: &Snapshot, index: usize) -> egui::Color32 {
     let Some(model) = s.models.get(index) else {
         return super::style::rgb(0x7d8590);
     };
-    if model.group != GroupKind::Named {
-        return super::style::rgb(0x7d8590);
+    let named = model.group == GroupKind::Named;
+    let ordinal = s.models[..index]
+        .iter()
+        .filter(|m| {
+            if named {
+                m.group == GroupKind::Named && m.provider == model.provider
+            } else {
+                m.group != GroupKind::Named
+            }
+        })
+        .count();
+    if ordinal == 0 {
+        return if !named {
+            super::style::rgb(0x7d8590)
+        } else {
+            match model.provider {
+                usage_core::Provider::Claude => super::style::CLAUDE,
+                usage_core::Provider::Codex => super::style::CODEX,
+            }
+        };
     }
-    match model.provider {
-        usage_core::Provider::Claude if model.label.to_ascii_lowercase().contains("sonnet") => {
-            super::style::rgb(0xf0b99a)
+    let x = ((ordinal - 1) % 7) as u8;
+    let y = ((ordinal - 1) / 7) as u8;
+    if !named {
+        egui::Color32::from_rgb(112 + x * 12, 118 + x * 12, 126 + x * 12)
+    } else {
+        match model.provider {
+            usage_core::Provider::Claude => {
+                egui::Color32::from_rgb(180 + x * 10, 85 + y * 14, 65 + y * 12)
+            }
+            usage_core::Provider::Codex => {
+                egui::Color32::from_rgb(55 + y * 12, 120 + x * 12, 200 + y * 7)
+            }
         }
-        usage_core::Provider::Claude if model.label.to_ascii_lowercase().contains("haiku") => {
-            super::style::rgb(0xc9b8ae)
-        }
-        usage_core::Provider::Claude => super::style::CLAUDE,
-        usage_core::Provider::Codex => super::style::CODEX,
     }
 }
 pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
