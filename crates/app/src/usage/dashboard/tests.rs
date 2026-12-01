@@ -1274,6 +1274,64 @@ fn rows_with_the_same_label_keep_their_own_exact_figures() {
     );
 }
 
+#[test]
+fn every_view_opens_under_the_same_header_without_the_old_scope_line() {
+    let size = egui::vec2(1100.0, 740.0);
+    for page in [
+        Page::Overview,
+        Page::Models,
+        Page::Daily,
+        Page::Hourly,
+        Page::Allowances,
+        Page::Sources,
+    ] {
+        let ctx = egui::Context::default();
+        let mut view = fixture();
+        view.dashboard.page = page;
+        view.snapshot.as_mut().unwrap().enabled = true;
+        view.snapshot.as_mut().unwrap().last_success_at_ms =
+            Some(chrono::Utc::now().timestamp_millis());
+        let painted = settled(&mut view, &ctx, size);
+        for always in ["AI usage", "All", "Claude Code", "Codex"] {
+            find(&painted, always);
+        }
+        if page == Page::Hourly {
+            find(&painted, "Last 7 days · local hours");
+        } else {
+            find(&painted, "Range");
+        }
+        assert_eq!(
+            painted
+                .iter()
+                .filter(|t| t.value.starts_with("Collected "))
+                .count(),
+            1,
+            "{page:?}"
+        );
+        assert!(
+            painted
+                .iter()
+                .all(|t| !t.value.contains("· Model: ") && !t.value.contains(" collected: ")),
+            "{page:?} still paints the old scope or per-provider lines"
+        );
+    }
+}
+
+#[test]
+fn a_daily_row_names_its_iso_date_and_ongoing_day_on_hover() {
+    let size = egui::vec2(1100.0, 740.0);
+    let ctx = egui::Context::default();
+    let mut view = fixture();
+    view.dashboard.page = Page::Daily;
+    let today = Local::now().date_naive();
+    let painted = settled(&mut view, &ctx, size);
+    let label = find(&painted, &format!("{} · today", short(today)))
+        .rect
+        .center();
+    let hover = hovered(&mut view, &ctx, size, label);
+    find(&hover, &format!("{today} · today, ongoing"));
+}
+
 mod cell_formats {
     use super::super::history::cell::*;
     use usage_core::Totals;
