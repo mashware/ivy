@@ -320,6 +320,7 @@ const GLOSSARY_CLEAN_FILES: &[&str] = &[
     "app/src/chrome/gentle_task.rs",
     "app/src/chrome/gentle_task/transport/process/windows.rs",
     "app/src/chrome/gentle.rs",
+    "app/src/chrome/gentle/node_tests.rs",
     "app/src/chrome/menu.rs",
     "app/src/chrome/updates.rs",
     "app/src/chrome/updates/feed.rs",
