@@ -7,15 +7,15 @@ status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-28T22:01:57.804Z'
-updated_at: '2026-11-30T10:32:18.413Z'
-last_verified: '2026-11-30T10:32:18.413Z'
+updated_at: '2026-12-01T17:36:45.592Z'
+last_verified: '2026-12-01T17:36:45.592Z'
 file_paths:
 - crates/app/src/chrome/gentle_task.rs
 - crates/app/src/chrome/gentle_task/conversation_view/tests.rs
 symbols: []
 content_hashes:
   crates/app/src/chrome/gentle_task.rs: sha256:aa155661ffe256f091c24e530b190f69dad2c81065e64856bc04ab3bbe58bd03
-  crates/app/src/chrome/gentle_task/conversation_view/tests.rs: sha256:1c1858b859d0490bf5f0ae4504303ebdc5eeb7dc52f1e2528fc96fc98ab08fda
+  crates/app/src/chrome/gentle_task/conversation_view/tests.rs: sha256:1bc50c27b6c77e59703bbb6e3de5fce42f8d17d7821d5e224b5eb1353f32758c
 tags:
 - testing
 - review
