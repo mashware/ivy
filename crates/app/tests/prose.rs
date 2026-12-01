@@ -592,6 +592,11 @@ const SOURCES: &[(&str, &str, usize)] = &[
         0,
     ),
     (
+        "src/chrome/gentle/node_tests.rs",
+        include_str!("../src/chrome/gentle/node_tests.rs"),
+        1,
+    ),
+    (
         "src/chrome/menu.rs",
         include_str!("../src/chrome/menu.rs"),
         0,
