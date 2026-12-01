@@ -896,22 +896,19 @@ fn every_calendar_range_names_its_scope_and_rejects_late_range_model_or_granular
         let painted = settled(&mut view, &ctx, size);
         find(&painted, &format!("Last {label}"));
         find(&painted, "240");
-        find(
-            &painted,
-            &{
-                use chrono::Datelike;
-                let (first, last) = (local_date(range.start_ms), local_date(range.end_ms - 1));
-                // A range that crosses a year names both years, or 365 days reads `Dec 2 → Dec 1`.
-                let day = |d: chrono::NaiveDate| {
-                    if first.year() == last.year() {
-                        short(d)
-                    } else {
-                        d.format("%b %-d, %Y").to_string()
-                    }
-                };
-                format!("{} → {}", day(first), day(last))
-            },
-        );
+        find(&painted, &{
+            use chrono::Datelike;
+            let (first, last) = (local_date(range.start_ms), local_date(range.end_ms - 1));
+            // A range that crosses a year names both years, or 365 days reads `Dec 2 → Dec 1`.
+            let day = |d: chrono::NaiveDate| {
+                if first.year() == last.year() {
+                    short(d)
+                } else {
+                    d.format("%b %-d, %Y").to_string()
+                }
+            };
+            format!("{} → {}", day(first), day(last))
+        });
         let selected = view.snapshot.clone();
         for mismatch in ["range", "model", "granularity"] {
             view.snapshot = selected.clone();

@@ -123,6 +123,10 @@ use super::super::paint::token_label;
 use eframe::egui;
 use usage_core::{GroupKind, Model, Provider, Snapshot, Status, Totals};
 
+pub(super) fn count_of(n: usize, unit: &str) -> String {
+    format!("{n} {unit}{}", if n == 1 { "" } else { "s" })
+}
+
 /// `Nov 27`, the artboards' date; the ISO date stays on hover.
 pub(super) fn short_date(date: chrono::NaiveDate) -> String {
     date.format("%b %-d").to_string()

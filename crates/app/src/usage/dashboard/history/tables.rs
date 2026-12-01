@@ -131,13 +131,6 @@ fn columns<'a>(
     out
 }
 
-fn cell_rect(row: egui::Rect, (x, width): (f32, f32)) -> egui::Rect {
-    egui::Rect::from_min_size(
-        egui::pos2(row.left() + x, row.top()),
-        egui::vec2(width, row.height()),
-    )
-}
-
 fn header_row(ui: &mut egui::Ui, grid: &Grid, columns: &[Column]) {
     let p = style::palette(ui);
     let (row, _) = ui.allocate_exact_size(
@@ -151,7 +144,7 @@ fn header_row(ui: &mut egui::Ui, grid: &Grid, columns: &[Column]) {
     for (column, place) in columns.iter().zip(&grid.columns) {
         style::paint_text(
             ui,
-            cell_rect(row, *place),
+            style::cell_rect(row, *place),
             column.title,
             egui::FontId::proportional(12.0),
             p.muted,
@@ -175,7 +168,7 @@ fn figure_row(
     let colors = [0x7ee2a8, 0xf09a8a, 0x8cc4ff, 0xf2c879];
     let p = style::palette(ui);
     for (i, figure) in figures(totals).into_iter().enumerate() {
-        let rect = cell_rect(row, grid.columns[i + 1]);
+        let rect = style::cell_rect(row, grid.columns[i + 1]);
         let color = match i {
             0..=3 => style::readable_ink(ui, style::rgb(colors[i])),
             4 => p.ink,
@@ -197,16 +190,6 @@ fn figure_row(
         egui::Stroke::new(1.0, style::rule(ui)),
     );
     row
-}
-
-fn count_of(n: usize, unit: &str) -> String {
-    format!("{n} {unit}{}", if n == 1 { "" } else { "s" })
-}
-
-fn card_bottom(ui: &egui::Ui) -> f32 {
-    let start = ui.cursor().top();
-    let clip = ui.clip_rect();
-    start + (clip.bottom() - start - 16.0).clamp(0.0, (clip.height() - 16.0).max(0.0))
 }
 
 /// The artboards' one-line footer pinned to the card's bottom: caveat left, totals right.
@@ -272,7 +255,7 @@ fn card(
     body: impl FnOnce(&mut egui::Ui),
     after: impl FnOnce(&mut egui::Ui, f32),
 ) {
-    let bottom = card_bottom(ui);
+    let bottom = style::card_bottom(ui);
     style::card(ui).inner_margin(0).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -316,7 +299,7 @@ pub(in crate::usage::dashboard) fn models(
     let mut submitted = false;
     let meta = format!(
         "{} · {} tokens · {}{}{}",
-        count_of(s.models.len(), "model"),
+        super::count_of(s.models.len(), "model"),
         cell::total_tokens(&s.totals).compact,
         cell::cost(&s.totals).compact,
         range_dates(s)
@@ -366,7 +349,7 @@ pub(in crate::usage::dashboard) fn models(
                         .unwrap_or(0);
                     let color = chart::series_color(s, index);
                     let row = figure_row(ui, grid, 53.0, &model.totals, &format!("model-{index}"));
-                    let rect = cell_rect(row, grid.columns[0]);
+                    let rect = style::cell_rect(row, grid.columns[0]);
                     let line = egui::Rect::from_min_size(
                         egui::pos2(rect.left(), rect.top() + 12.0),
                         egui::vec2(rect.width(), 18.0),
@@ -505,7 +488,7 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                 for day in s.daily.iter().rev() {
                     let id = day.date.to_string();
                     let row = figure_row(ui, grid, 36.0, &day.totals, &id);
-                    let date = cell_rect(row, grid.columns[0]);
+                    let date = style::cell_rect(row, grid.columns[0]);
                     style::paint_text(
                         ui,
                         date,
@@ -533,7 +516,7 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                             }
                         ),
                     );
-                    let leader = cell_rect(row, *grid.columns.last().unwrap());
+                    let leader = style::cell_rect(row, *grid.columns.last().unwrap());
                     match prepared.leaders.get(&day.date) {
                         Some(name) => {
                             let index = s.models.iter().position(|m| &m.label == name);
@@ -590,7 +573,7 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                 s,
                 bottom,
                 "A day marked partial had files Ivy could not finish reading.",
-                Some(count_of(s.daily.len(), "day")),
+                Some(super::count_of(s.daily.len(), "day")),
             )
         },
     );
@@ -621,7 +604,7 @@ pub(in crate::usage::dashboard) fn hourly(ui: &mut egui::Ui, s: &Snapshot) {
                 for (n, bucket) in s.buckets.iter().rev().enumerate() {
                     let id = format!("hour-{n}");
                     let row = figure_row(ui, grid, 36.0, &bucket.totals, &id);
-                    let rect = cell_rect(row, grid.columns[0]);
+                    let rect = style::cell_rect(row, grid.columns[0]);
                     style::paint_text(ui, rect, &label(bucket), egui::FontId::monospace(MONO), p.ink, false);
                     style::hover(ui, rect, (&id, "label"), bucket.label.clone());
                 }
@@ -633,7 +616,7 @@ pub(in crate::usage::dashboard) fn hourly(ui: &mut egui::Ui, s: &Snapshot) {
                 s,
                 bottom,
                 "An hour marked partial had files Ivy could not finish reading.",
-                Some(count_of(s.buckets.len(), "hour")),
+                Some(super::count_of(s.buckets.len(), "hour")),
             )
         },
     );

@@ -315,3 +315,16 @@ pub(super) fn hover(
     ui.interact(rect, ui.id().with(id), egui::Sense::hover())
         .on_hover_text(text);
 }
+
+pub(super) fn card_bottom(ui: &egui::Ui) -> f32 {
+    let start = ui.cursor().top();
+    let clip = ui.clip_rect();
+    start + (clip.bottom() - start - 16.0).clamp(0.0, (clip.height() - 16.0).max(0.0))
+}
+
+pub(super) fn cell_rect(row: egui::Rect, (x, width): (f32, f32)) -> egui::Rect {
+    egui::Rect::from_min_size(
+        egui::pos2(row.left() + x, row.top()),
+        egui::vec2(width, row.height()),
+    )
+}

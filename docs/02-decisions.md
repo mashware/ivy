@@ -13051,24 +13051,30 @@ table, headline and Top models figure is painted compact (three significant figu
 K/M/B/T, `$0.00`), and the exact amount, its causes and the pricing caveats move to hover.
 Uncertainty stays visible in the compact form. A partial figure carries `≥` and is
 truncated, never rounded up. A complete positive amount under a cent reads `<$0.01`, and a
-partial one reads `>$0`. An unknown count reads `—`, a missing rate reads `no rate`, and a
-row with partial coverage ends `· partial`. Columns take the artboards' proportions (Models
-`2.2fr`, Daily and Hourly `1.2fr`, `1fr` per figure). Each column keeps at least its widest
-compact cell, every cell is clipped to its own column, and the table scrolls sideways once
-those floors no longer fit.
+partial one reads `>$0`. In the tables an unknown count reads `—` and a missing rate reads
+`no rate`; the headline cards keep `Unavailable`. A coverage-partial row is marked
+`· partial` — after the provider on Models, after the date or hour on Daily and Hourly.
+Columns take the artboards' proportions: the label column is `2.2fr` on Models and `1.2fr` on
+Daily and Hourly, each figure is `1fr`, and Daily's Top model is `0.9fr`. Each figure column
+keeps at least its widest compact cell, and the label columns have a fixed floor. Every cell
+is clipped to its own column, a long model name is cut with `…`, and the table scrolls
+sideways once those floors no longer fit.
 
-All six views share Main's header: the provider filter, `Range` with the exact calendar dates
-on hover, one `Collected` time and Close. The Models and Daily artboards draw a static
-subtitle instead; that is deliberately not followed, because it would leave no way to change
-the scope from those views. The header's single time is the **oldest** successful sweep
-among the in-scope providers that are collecting. It names the day when the sweep was not
+All six views share Main's header: the provider filter, `Range` with the calendar dates on
+hover (years named when the range crosses one), one collected time and Close. Hourly shows
+its fixed `Last 7 days · local hours` in place of `Range`. The Models and Daily artboards draw
+a static subtitle instead; that is deliberately not followed, because it would leave no way
+to change the scope from those views. The header's single time is the **oldest** sweep among
+the in-scope providers whose figures can be on screen, which includes a provider whose
+collection is off but whose retained history is shown. It names the day when the sweep was not
 today, and it reads `Not collected yet` while a collecting provider has never succeeded. This
 replaces the earlier sentence that kept each provider's time in the header: the per-provider
-times are now on hover, and taking the oldest never claims fresher data than one of the
-providers has. The collapsible scope line is removed. The exact-model filter is set from the
-Models card, and once applied it shows as a removable chip in the shared header on every
-historical view. Card titles use the bundled 600-weight face. The artboard's Allowances
-`History` link opens the Allowances view as `Details`, because no allowance history exists.
+times are now on hover, and taking the oldest never claims fresher data than the figures have.
+The collapsible scope line is removed. The exact-model filter is set from the Models card, and
+once applied it shows as a removable chip in the shared header on the historical views it
+scopes, never over Allowances or Sources. Card titles use the bundled 600-weight face. The
+artboard's Allowances `History` link opens the Allowances view as `Details`, because no
+allowance history exists.
 
 **Discarded.** Keeping the measured column widths with shorter text, because the grid would
 still follow the data rather than the artboard. A pure fixed grid, because it clips at 800
