@@ -116,6 +116,11 @@ const SOURCES: &[(&str, &str, usize)] = &[
         0,
     ),
     (
+        "src/usage/dashboard/header.rs",
+        include_str!("../src/usage/dashboard/header.rs"),
+        0,
+    ),
+    (
         "src/usage/dashboard/tests.rs",
         include_str!("../src/usage/dashboard/tests.rs"),
         0,

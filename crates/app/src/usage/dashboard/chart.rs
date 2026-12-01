@@ -69,7 +69,7 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
     ui.set_width(ui.available_width());
     ui.horizontal_wrapped(|ui| {
         ui.vertical(|ui| {
-            ui.strong(match metric { Metric::Tokens => "Tokens per day", Metric::Cost => "Est. cost per day" })
+            super::style::heading(ui, match metric { Metric::Tokens => "Tokens per day", Metric::Cost => "Est. cost per day" }, 15.0)
                 .on_hover_text("Gaps have no observed contribution; missing values are unavailable. Partial estimates are lower bounds.");
             super::style::note(ui, "Stacked by model");
         });
@@ -99,7 +99,7 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
         .filter_map(|d| value(&d.totals, *metric))
         .fold(0.0, f64::max);
     let (area, _) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width(), (ui.clip_rect().bottom() - ui.cursor().min.y - 70.0).clamp(260.0, 480.0)),
+        egui::vec2(ui.available_width(), (ui.clip_rect().bottom() - ui.cursor().min.y - 96.0).clamp(260.0, 480.0)),
         egui::Sense::hover(),
     );
     let step = area.width() / count;
@@ -146,25 +146,61 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
             model.label
         ));
     }
-    ui.horizontal(|ui| {
-        ui.small(first.to_string());
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.small(last.to_string());
-        });
-    });
+    ui.painter().hline(
+        area.x_range(),
+        area.bottom() + 0.5,
+        egui::Stroke::new(1.0, super::style::palette(ui).line),
+    );
+    let (dates, _) =
+        ui.allocate_exact_size(egui::vec2(area.width(), 16.0), egui::Sense::hover());
+    // Labels name the days the bars draw: the bars stop at `count`, and the middle label sits
+    // under its own bar. A range too short for three distinct dates paints only the distinct ones.
+    let days = count as i64;
+    let middle = (days - 1) / 2;
+    let bar_x = |day: i64| area.left() + (day as f32 + 0.5) * step;
+    let mut labels = vec![(0, egui::Align2::LEFT_CENTER, dates.left())];
+    if middle > 0 && middle < days - 1 {
+        labels.push((middle, egui::Align2::CENTER_CENTER, bar_x(middle)));
+    }
+    if days > 1 {
+        labels.push((days - 1, egui::Align2::RIGHT_CENTER, dates.right()));
+    }
+    for (day, align, x) in labels {
+        ui.painter().text(
+            egui::pos2(x, dates.center().y),
+            align,
+            history::short_date(first + chrono::Duration::days(day)),
+            egui::FontId::proportional(12.0),
+            super::style::palette(ui).muted,
+        );
+    }
     ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
         for (index, model) in s.models.iter().enumerate() {
             super::style::dot(ui, colors[index]);
+            // Name the provider only when the label alone would not tell two series apart.
+            let shared = s
+                .models
+                .iter()
+                .filter(|m| m.label == model.label)
+                .count()
+                > 1;
             ui.small(format!(
-                "{}{} · {}",
+                "{}{}{}",
                 model.label,
+                if shared {
+                    format!(" · {}", history::provider(model.provider))
+                } else {
+                    String::new()
+                },
                 if model.group == GroupKind::Other {
                     " (combined remainder)"
                 } else {
                     ""
-                },
-                history::provider(model.provider)
-            ));
+                }
+            ))
+            .on_hover_text(history::provider(model.provider));
+            ui.add_space(10.0);
         }
     });
     });

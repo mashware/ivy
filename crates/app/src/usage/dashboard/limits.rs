@@ -46,7 +46,9 @@ pub(super) fn paint(view: &View, ui: &mut egui::Ui, _theme: &Theme) {
         });
 }
 
-pub(super) fn paint_compact(view: &View, ui: &mut egui::Ui, _theme: &Theme) {
+/// Returns whether "Details" was clicked: there is no allowance history to link to (D138), so the
+/// artboard's "History" link opens the Allowances view instead.
+pub(super) fn paint_compact(view: &View, ui: &mut egui::Ui, _theme: &Theme) -> bool {
     let now = view.epoch();
     let (claude, codex) = chip::selected_sources(view, now);
     if let Some(next) = chip::next_change(&[&claude, &codex], now) {
@@ -55,10 +57,13 @@ pub(super) fn paint_compact(view: &View, ui: &mut egui::Ui, _theme: &Theme) {
     }
     let frame = style::card(ui);
     let width = (ui.available_width() - frame.total_margin().sum().x).max(0.0);
+    let mut open = false;
     frame.show(ui, |ui| {
         ui.set_width(width);
         ui.vertical(|ui| {
-            ui.strong("Allowances");
+            if let Some(link) = style::card_header(ui, "Allowances", Some("Details"), true) {
+                open = link.clicked();
+            }
             compact_provider(
                 ui,
                 chip::Agent::Claude,
@@ -73,12 +78,21 @@ pub(super) fn paint_compact(view: &View, ui: &mut egui::Ui, _theme: &Theme) {
                 view.oauth.codex.source(now).is_some(),
                 now,
             );
-            style::note(
-                ui,
+            ui.add_space(2.0);
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new("Official client readings · account not verified")
+                        .size(11.0)
+                        .color(style::palette(ui).muted),
+                )
+                .truncate(),
+            )
+            .on_hover_text(
                 "Account not verified · subscription windows are not token or dollar balances.",
             );
         });
     });
+    open
 }
 
 fn card(ui: &mut egui::Ui, agent: chip::Agent, source: &chip::Source, sign_in: bool, now: i64) {
@@ -92,7 +106,11 @@ fn card(ui: &mut egui::Ui, agent: chip::Agent, source: &chip::Source, sign_in: b
                 style::CODEX
             },
         );
-        ui.strong(format!("{} · Subscription allowances", agent.name()));
+        style::heading(
+            ui,
+            &format!("{} · Subscription allowances", agent.name()),
+            15.0,
+        );
     });
     if let Some(plan) = source.reading().and_then(|r| r.plan.as_deref()) {
         style::note(ui, format!("Plan: {plan}"));

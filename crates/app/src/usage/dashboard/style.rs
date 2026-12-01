@@ -127,6 +127,12 @@ pub(super) fn palette(ui: &egui::Ui) -> Palette {
     }
 }
 
+/// Row separators sit halfway between the card fill and its border, as the artboard draws them.
+pub(super) fn rule(ui: &egui::Ui) -> Color32 {
+    let p = palette(ui);
+    p.card.lerp_to_gamma(p.line, 0.5)
+}
+
 pub(super) fn readable_ink(ui: &egui::Ui, candidate: Color32) -> Color32 {
     let p = palette(ui);
     if crate::theme::project_ink_contrast(candidate, p.card) >= 4.5 {
@@ -143,6 +149,81 @@ pub(super) fn card(ui: &egui::Ui) -> egui::Frame {
         .stroke(Stroke::new(1.0, p.line))
         .corner_radius(8)
         .inner_margin(16)
+}
+
+/// The artboards' 600-weight titles: egui's `strong()` only brightens the regular face.
+pub(super) fn heading(ui: &mut egui::Ui, text: &str, size: f32) -> egui::Response {
+    let font = FontId::new(size, crate::fonts::ui_weight(ui.ctx(), 600));
+    ui.add(egui::Label::new(egui::RichText::new(text).font(font).color(palette(ui).ink)).truncate())
+}
+
+/// A card title with its muted meta on the right, as every artboard card opens.
+pub(super) fn card_header(
+    ui: &mut egui::Ui,
+    title: &str,
+    meta: Option<&str>,
+    link: bool,
+) -> Option<egui::Response> {
+    let mut meta_response = None;
+    ui.scope(|ui| {
+        // A text row, not a control row: egui's 28-point interact height is not the artboard's.
+        ui.spacing_mut().interact_size.y = 0.0;
+        ui.horizontal(|ui| {
+            let meta_width = meta.map_or(0.0, |m| {
+                ui.painter()
+                    .layout_no_wrap(m.to_owned(), FontId::proportional(12.0), palette(ui).muted)
+                    .size()
+                    .x
+            });
+            let title_width = (ui.available_width() - meta_width - 12.0).max(40.0);
+            ui.allocate_ui_with_layout(
+                egui::vec2(title_width, 0.0),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| heading(ui, title, 15.0),
+            );
+            if let Some(meta) = meta {
+                // Left to right with explicit space: an egui label in a right-to-left layout
+                // paints its text past its own hit box, so a link there cannot be clicked.
+                ui.add_space((ui.available_width() - meta_width).max(0.0));
+                meta_response = Some(if link {
+                    self::link(ui, meta)
+                } else {
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(meta)
+                                .size(12.0)
+                                .color(palette(ui).muted),
+                        )
+                        .truncate(),
+                    )
+                });
+            }
+        });
+    });
+    meta_response
+}
+
+pub(super) fn link(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let p = palette(ui);
+    let label = ui.add(
+        egui::Label::new(egui::RichText::new(text).size(12.0).color(p.muted))
+            .sense(egui::Sense::click()),
+    );
+    // The card header lays text rows at their glyph height; give the click a usable margin.
+    let response = label.clone()
+        | ui.interact(
+            label.rect.expand2(egui::vec2(4.0, 4.0)),
+            label.id.with("target"),
+            egui::Sense::click(),
+        );
+    if response.hovered() {
+        ui.painter().hline(
+            label.rect.x_range(),
+            label.rect.bottom(),
+            Stroke::new(1.0, p.muted),
+        );
+    }
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 pub(super) fn note(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
@@ -173,4 +254,107 @@ pub(super) fn segment(ui: &mut egui::Ui, text: &str, selected: bool) -> egui::Re
 pub(super) fn dot(ui: &mut egui::Ui, color: Color32) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(8.0, 14.0), egui::Sense::hover());
     ui.painter().circle_filled(r.center(), 4.0, color);
+}
+
+pub(super) fn text_width(ui: &egui::Ui, text: &str, font: egui::FontId) -> f32 {
+    ui.painter()
+        .layout_no_wrap(text.to_owned(), font, egui::Color32::WHITE)
+        .size()
+        .x
+        .ceil()
+}
+
+/// Paints `text` inside `rect` and nowhere else; callers attach the full text with `hover`.
+pub(super) fn paint_text(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    text: &str,
+    font: egui::FontId,
+    color: egui::Color32,
+    right: bool,
+) {
+    let galley = ui.painter().layout_no_wrap(text.to_owned(), font, color);
+    let x = if right {
+        rect.right() - galley.size().x
+    } else {
+        rect.left()
+    };
+    ui.painter()
+        .with_clip_rect(rect.intersect(ui.clip_rect()))
+        .galley(
+            egui::pos2(x, rect.center().y - galley.size().y / 2.0),
+            galley,
+            color,
+        );
+}
+
+/// A single-line galley cut with `…` to `width`, so a long model name never runs under the
+/// next column.
+pub(super) fn truncated(
+    ui: &egui::Ui,
+    text: &str,
+    size: f32,
+    color: egui::Color32,
+    width: f32,
+) -> std::sync::Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        text.to_owned(),
+        egui::FontId::proportional(size),
+        color,
+    );
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(0.0));
+    ui.fonts_mut(|f| f.layout_job(job))
+}
+
+pub(super) fn hover(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    text: String,
+) {
+    ui.interact(rect, ui.id().with(id), egui::Sense::hover())
+        .on_hover_text(text);
+}
+
+pub(super) fn card_bottom(ui: &egui::Ui) -> f32 {
+    let start = ui.cursor().top();
+    let clip = ui.clip_rect();
+    start + (clip.bottom() - start - 16.0).clamp(0.0, (clip.height() - 16.0).max(0.0))
+}
+
+pub(super) fn cell_rect(row: egui::Rect, (x, width): (f32, f32)) -> egui::Rect {
+    egui::Rect::from_min_size(
+        egui::pos2(row.left() + x, row.top()),
+        egui::vec2(width, row.height()),
+    )
+}
+
+/// A history card: header with meta, a table that scrolls sideways under its floors, a footer.
+pub(super) fn table_card(
+    ui: &mut egui::Ui,
+    title: &str,
+    meta: &str,
+    meta_hover: String,
+    body: impl FnOnce(&mut egui::Ui),
+    after: impl FnOnce(&mut egui::Ui, f32),
+) {
+    let bottom = card_bottom(ui);
+    card(ui).inner_margin(0).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 0.0;
+        egui::Frame::new()
+            .inner_margin(egui::Margin {
+                left: 16,
+                right: 16,
+                top: 16,
+                bottom: 12,
+            })
+            .show(ui, |ui| {
+                if let Some(meta) = card_header(ui, title, Some(meta), false) {
+                    meta.on_hover_text(meta_hover);
+                }
+            });
+        body(ui);
+        after(ui, bottom);
+    });
 }

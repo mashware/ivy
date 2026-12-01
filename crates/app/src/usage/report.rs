@@ -349,9 +349,18 @@ pub(super) fn observe(view: &mut View, ui: &egui::Ui, start: usize) {
         super::dashboard::Page::Models if has("fixture-model-") => Some(2),
         super::dashboard::Page::Daily
             if text.iter().any(|t| {
-                t.get(..10).is_some_and(|prefix| {
-                    chrono::NaiveDate::parse_from_str(prefix, "%Y-%m-%d").is_ok()
-                })
+                // A painted row label and nothing else: the short date, `Nov 27`, with at most its
+                // marks, so that no other dated text can stand in for a drawn row.
+                let date = t
+                    .trim_end_matches(" · today")
+                    .trim_end_matches(" · partial");
+                let words: Vec<_> = date.split(' ').collect();
+                words.len() == 2
+                    && chrono::NaiveDate::parse_from_str(
+                        &format!("{} {} 2000", words[0], words[1]),
+                        "%b %d %Y",
+                    )
+                    .is_ok()
             }) =>
         {
             Some(3)

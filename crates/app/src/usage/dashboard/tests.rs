@@ -67,6 +67,20 @@ fn settled(view: &mut View, ctx: &egui::Context, size: egui::Vec2) -> Vec<Text> 
     pass(view, ctx, size, vec![]);
     pass(view, ctx, size, vec![])
 }
+/// What a pointer resting at `at` reads: the painted frame including its tooltip.
+fn hovered(view: &mut View, ctx: &egui::Context, size: egui::Vec2, at: egui::Pos2) -> Vec<Text> {
+    ctx.all_styles_mut(|s| {
+        s.interaction.tooltip_delay = 0.0;
+        s.interaction.show_tooltips_only_when_still = false;
+    });
+    for _ in 0..3 {
+        pass(view, ctx, size, vec![egui::Event::PointerMoved(at)]);
+    }
+    pass(view, ctx, size, vec![egui::Event::PointerMoved(at)])
+}
+fn short(date: chrono::NaiveDate) -> String {
+    date.format("%b %-d").to_string()
+}
 fn find<'a>(text: &'a [Text], wanted: &str) -> &'a Text {
     text.iter()
         .find(|t| t.value == wanted)
@@ -204,7 +218,7 @@ fn dashboard_navigation_metric_scroll_and_close_remain_reachable() {
         click(&mut view, &ctx, size, models);
         let painted = settled(&mut view, &ctx, size);
         find(&painted, "Models by estimated cost");
-        find(&painted, "model-alpha · Claude Code");
+        find(&painted, "model-alpha");
         let daily = find(&painted, "Daily").rect.center();
         click(&mut view, &ctx, size, daily);
         let painted = settled(&mut view, &ctx, size);
@@ -290,18 +304,26 @@ fn partial_costs_and_overflow_never_claim_an_exact_leader() {
     prepare(&mut view);
     view.dashboard.page = Page::Daily;
     let ctx = egui::Context::default();
-    let text = settled(&mut view, &ctx, egui::vec2(1100.0, 740.0));
-    find(&text, "Unavailable");
+    let size = egui::vec2(1100.0, 740.0);
+    let text = settled(&mut view, &ctx, size);
+    find(&text, "—");
     assert!(text.iter().all(|t| t.value != "model-alpha"));
-    assert!(text.iter().any(|t| {
+    let summary = text
+        .iter()
+        .find(|t| t.value.contains("est. \u{2265}$2.40"))
+        .unwrap_or_else(|| panic!("footer lower bound: {text:?}"))
+        .rect
+        .center();
+    let hover = hovered(&mut view, &ctx, size, summary);
+    assert!(hover.iter().any(|t| {
         t.value
             .contains("Partial estimate · at least USD 2.400000 · no rate, missing counts")
     }));
     view.dashboard.page = Page::Models;
-    let text = settled(&mut view, &ctx, egui::vec2(1100.0, 740.0));
+    let text = settled(&mut view, &ctx, size);
     assert!(
         text.iter()
-            .any(|t| t.value.starts_with("Incomplete ranking"))
+            .any(|t| t.value.ends_with("· ranking incomplete"))
     );
 }
 
@@ -368,23 +390,28 @@ fn sources_navigation_keeps_all_four_independent_grants_and_ignores_scope_filter
 fn hourly_rows_keep_dst_offsets_and_header_collection_times_are_independent() {
     let mut view = fixture();
     let s = view.snapshot.as_mut().unwrap();
-    s.last_success_at_ms = Some(1_800_000_000_000);
-    s.codex_last_success_at_ms = Some(1_800_003_600_000);
+    s.enabled = true;
+    s.codex_enabled = true;
+    s.last_success_at_ms = Some(1_800_003_600_000);
+    s.codex_last_success_at_ms = Some(1_800_000_000_000);
     let ctx = egui::Context::default();
     let size = egui::vec2(1100.0, 740.0);
     let painted = settled(&mut view, &ctx, size);
-    let claude = painted
+    // The exact wording against a fixed clock is `collected_time_is_the_oldest…`'s job; here,
+    // one label whose hover carries both providers.
+    let labels: Vec<_> = painted
         .iter()
-        .find(|t| t.value.starts_with("Claude Code collected:"))
-        .unwrap();
-    let codex = painted
-        .iter()
-        .find(|t| t.value.starts_with("Codex collected:"))
-        .unwrap();
-    assert_ne!(
-        claude.value.split(": ").nth(1),
-        codex.value.split(": ").nth(1)
-    );
+        .filter(|t| t.value.starts_with("Collected "))
+        .collect();
+    assert_eq!(labels.len(), 1, "{painted:?}");
+    let label = labels[0];
+    let hover = hovered(&mut view, &ctx, size, label.rect.center());
+    for provider in ["Claude Code: collected", "Codex: collected"] {
+        assert!(
+            hover.iter().any(|t| t.value.contains(provider)),
+            "{provider}: {hover:?}"
+        );
+    }
     view.dashboard.page = Page::Hourly;
     view.granularity = Granularity::Hour;
     let range = view.effective_period().range().unwrap();
@@ -545,6 +572,8 @@ fn models_place_complete_named_estimates_before_unranked_partial_and_typed_remai
     let s = view.snapshot.as_mut().unwrap();
     let mut partial = totals(900, 999.0);
     partial.estimate.as_mut().unwrap().partial = true;
+    // Coverage-partial too, so the row carries the same mark a partial day does.
+    partial.partial = true;
     s.models = vec![
         Model {
             provider: Provider::Claude,
@@ -575,17 +604,19 @@ fn models_place_complete_named_estimates_before_unranked_partial_and_typed_remai
     prepare(&mut view);
     let ctx = egui::Context::default();
     let painted = settled(&mut view, &ctx, egui::vec2(1100.0, 740.0));
-    let named = find(&painted, "Other models · Claude Code");
-    let complete = find(&painted, "complete-model · Claude Code");
-    let partial = find(&painted, "partial-model · Claude Code");
-    let remainder = find(&painted, "remainder · Claude Code · combined remainder");
+    let named = find(&painted, "Other models");
+    let complete = find(&painted, "complete-model");
+    let partial = find(&painted, "partial-model");
+    let remainder = find(&painted, "remainder");
+    find(&painted, "Claude Code · combined remainder");
+    find(&painted, "Claude Code · partial");
     assert!(named.rect.top() < complete.rect.top());
     assert!(complete.rect.top() < partial.rect.top());
     assert!(complete.rect.top() < remainder.rect.top());
     assert!(
         painted
             .iter()
-            .any(|t| t.value.starts_with("Incomplete ranking"))
+            .any(|t| t.value.ends_with("· ranking incomplete"))
     );
 }
 
@@ -604,7 +635,7 @@ fn displayed_no_rate_and_measured_zero_are_distinct() {
     t.estimate_causes.missing_rate = true;
     prepare(&mut view);
     let painted = settled(&mut view, &ctx, size);
-    find(&painted, "Estimate unavailable · no rate");
+    find(&painted, "no rate");
     assert!(painted.iter().all(|t| t.value != "$0.00"));
 }
 
@@ -620,8 +651,10 @@ fn positive_sub_microdollar_estimates_never_paint_as_measured_zero() {
         prepare(&mut view);
         let ctx = egui::Context::default();
         let painted = settled(&mut view, &ctx, size);
+        let cell = find(&painted, if partial { ">$0" } else { "<$0.01" });
+        let hover = hovered(&mut view, &ctx, size, cell.rect.center());
         find(
-            &painted,
+            &hover,
             if partial {
                 "Partial estimate · at least USD 0.0000003"
             } else {
@@ -656,16 +689,16 @@ fn range_coverage_does_not_invent_partial_historical_dates() {
         let ctx = egui::Context::default();
         let painted = settled(&mut view, &ctx, size);
         find(&painted, status_label(status));
-        find(&painted, &date.to_string());
+        find(&painted, &short(date));
         assert!(
             painted
                 .iter()
-                .all(|t| t.value != format!("{date} · partial coverage"))
+                .all(|t| t.value != format!("{} · partial", short(date)))
         );
         view.snapshot.as_mut().unwrap().daily[0].totals.partial = true;
         prepare(&mut view);
         let painted = settled(&mut view, &ctx, size);
-        find(&painted, &format!("{date} · partial coverage"));
+        find(&painted, &format!("{} · partial", short(date)));
     }
 }
 
@@ -704,11 +737,11 @@ fn daily_leader_requires_known_complete_and_untied_competition() {
         prepare(&mut view);
         let ctx = egui::Context::default();
         let painted = settled(&mut view, &ctx, size);
-        find(&painted, &format!("{day} · today, ongoing"));
+        find(&painted, &format!("{} · today", short(day)));
         if case == "complete" {
             find(&painted, "model-alpha");
         } else {
-            find(&painted, "Unavailable");
+            find(&painted, "—");
             assert!(
                 painted.iter().all(|t| t.value != "model-alpha"),
                 "a {case} competitor prevents a proven leader"
@@ -720,30 +753,33 @@ fn daily_leader_requires_known_complete_and_untied_competition() {
 #[test]
 fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible() {
     let size = egui::vec2(1100.0, 740.0);
-    for provider in [None, Some(Provider::Claude), Some(Provider::Codex)] {
+    for (provider, expected) in [
+        (None, "Not collected yet"),
+        (Some(Provider::Claude), "Collected "),
+        (Some(Provider::Codex), "Not collected yet"),
+    ] {
         let mut view = fixture();
         view.provider = provider;
         let s = view.snapshot.as_mut().unwrap();
         s.provider = provider;
+        s.enabled = true;
+        s.codex_enabled = true;
         s.last_success_at_ms = Some(1_800_000_000_000);
         s.codex_last_success_at_ms = None;
         let ctx = egui::Context::default();
         let painted = settled(&mut view, &ctx, size);
+        assert!(
+            painted.iter().any(|t| t.value.starts_with(expected)),
+            "{expected}: {painted:?}"
+        );
         assert_eq!(
             painted
                 .iter()
-                .any(|t| t.value.starts_with("Claude Code collected:")),
-            provider != Some(Provider::Codex)
+                .filter(|t| t.value.starts_with("Collected") || t.value == "Not collected yet")
+                .count(),
+            1,
+            "one collected time for {provider:?}"
         );
-        assert_eq!(
-            painted.iter().any(|t| t.value == "Codex collected: -"),
-            provider != Some(Provider::Claude)
-        );
-        if provider != Some(Provider::Codex) {
-            assert!(painted.iter().any(|t| {
-                t.value.starts_with("Claude Code collected:") && !t.value.ends_with('-')
-            }));
-        }
         for status in [Status::Partial, Status::Limit] {
             let s = view.snapshot.as_mut().unwrap();
             s.last_success_at_ms = None;
@@ -751,13 +787,100 @@ fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible
             view.hide_result = true;
             let painted = settled(&mut view, &ctx, size);
             find(&painted, status_label(status));
-            if provider != Some(Provider::Codex) {
-                find(&painted, "Claude Code collected: -");
-            }
+            find(&painted, "Not collected yet");
             find(&painted, "Updating selected scope...");
             assert!(painted.iter().all(|t| t.value != "240"));
         }
     }
+}
+
+#[test]
+fn collected_time_is_the_oldest_collecting_source_and_names_an_earlier_day() {
+    let now = 1_800_000_000_000;
+    let local = |ms| {
+        chrono::DateTime::from_timestamp_millis(ms)
+            .unwrap()
+            .with_timezone(&Local)
+    };
+    let hour = 3_600_000;
+    let (label, detail) = collected_text(
+        None,
+        [
+            (Provider::Claude, true, Some(now - hour)),
+            (Provider::Codex, true, Some(now - 2 * hour)),
+        ],
+        now,
+    );
+    let oldest = local(now - 2 * hour);
+    let expected = if oldest.date_naive() == local(now).date_naive() {
+        oldest.format("Collected %H:%M").to_string()
+    } else {
+        oldest.format("Collected %b %-d %H:%M").to_string()
+    };
+    assert_eq!(label, expected);
+    assert!(detail.contains("Claude Code: collected") && detail.contains("Codex: collected"));
+    let days = 86_400_000;
+    // A provider whose collection is off still has its retained history on screen, so its last
+    // sweep counts: an older one sets the time even though the collecting provider is newer.
+    let (label, detail) = collected_text(
+        None,
+        [
+            (Provider::Claude, true, Some(now)),
+            (Provider::Codex, false, Some(now - 5 * days)),
+        ],
+        now,
+    );
+    assert_eq!(
+        label,
+        local(now - 5 * days)
+            .format("Collected %b %-d %H:%M · off")
+            .to_string()
+    );
+    assert!(detail.contains("Codex: collection off, last collected"));
+    // A sweep from another year names it, so a year-old reading never passes for this week's.
+    let (label, _) = collected_text(
+        None,
+        [
+            (Provider::Claude, true, Some(now)),
+            (Provider::Codex, false, Some(now - 400 * days)),
+        ],
+        now,
+    );
+    assert_eq!(
+        label,
+        local(now - 400 * days)
+            .format("Collected %b %-d, %Y %H:%M · off")
+            .to_string()
+    );
+    // Off and never collected contributes nothing, and is not "never collected" either.
+    let (label, _) = collected_text(
+        None,
+        [
+            (Provider::Claude, true, Some(now)),
+            (Provider::Codex, false, None),
+        ],
+        now,
+    );
+    assert_eq!(label, local(now).format("Collected %H:%M").to_string());
+    let (label, detail) = collected_text(
+        None,
+        [
+            (Provider::Claude, false, None),
+            (Provider::Codex, false, None),
+        ],
+        now,
+    );
+    assert_eq!(label, "Collection off");
+    assert!(detail.contains("Codex: collection off"));
+    let (label, _) = collected_text(
+        Some(Provider::Claude),
+        [
+            (Provider::Claude, true, Some(now)),
+            (Provider::Codex, true, None),
+        ],
+        now,
+    );
+    assert_eq!(label, local(now).format("Collected %H:%M").to_string());
 }
 
 #[test]
@@ -787,14 +910,19 @@ fn every_calendar_range_names_its_scope_and_rejects_late_range_model_or_granular
         let painted = settled(&mut view, &ctx, size);
         find(&painted, &format!("Last {label}"));
         find(&painted, "240");
-        find(
-            &painted,
-            &format!(
-                "All providers · {} - {} · Model: All models",
-                local_date(range.start_ms).format("%b %d, %Y"),
-                local_date(range.end_ms - 1).format("%b %d, %Y")
-            ),
-        );
+        find(&painted, &{
+            use chrono::Datelike;
+            let (first, last) = (local_date(range.start_ms), local_date(range.end_ms - 1));
+            // A range that crosses a year names both years, or 365 days reads `Dec 2 → Dec 1`.
+            let day = |d: chrono::NaiveDate| {
+                if first.year() == last.year() {
+                    short(d)
+                } else {
+                    d.format("%b %-d, %Y").to_string()
+                }
+            };
+            format!("{} → {}", day(first), day(last))
+        });
         let selected = view.snapshot.clone();
         for mismatch in ["range", "model", "granularity"] {
             view.snapshot = selected.clone();
@@ -857,8 +985,8 @@ fn component_tables_preserve_authoritative_totals_and_daily_dates_are_newest_fir
         }
         assert!(painted.iter().all(|t| t.value != "1010"));
         if page == Page::Daily {
-            let newest = find(&painted, &format!("{today} · today, ongoing"));
-            let older = find(&painted, &yesterday.to_string());
+            let newest = find(&painted, &format!("{} · today", short(today)));
+            let older = find(&painted, &short(yesterday));
             assert!(newest.rect.top() < older.rect.top());
         }
     }
@@ -1011,10 +1139,294 @@ fn compact_cost_keeps_partial_lower_bounds_and_positive_values_distinct() {
         totals.estimate.as_mut().unwrap().partial = partial;
         prepare(&mut view);
         let ctx = egui::Context::default();
-        let painted = settled(&mut view, &ctx, egui::vec2(1100.0, 740.0));
-        find(&painted, expected);
-        if partial {
-            find(&painted, "Partial estimate");
+        let size = egui::vec2(1100.0, 740.0);
+        let painted = settled(&mut view, &ctx, size);
+        let figure = find(&painted, expected).rect.center();
+        let hover = hovered(&mut view, &ctx, size, figure);
+        assert_eq!(
+            hover
+                .iter()
+                .any(|t| t.value.starts_with("Partial estimate · at least")),
+            partial,
+            "{expected}: {hover:?}"
+        );
+    }
+}
+
+#[test]
+fn overview_links_open_their_views_and_the_limit_banner_opens_sources() {
+    let size = egui::vec2(1100.0, 740.0);
+    for (link, page) in [("All models", Page::Models), ("Details", Page::Allowances)] {
+        let ctx = egui::Context::default();
+        let mut view = fixture();
+        let painted = settled(&mut view, &ctx, size);
+        click(&mut view, &ctx, size, find(&painted, link).rect.center());
+        assert_eq!(view.dashboard.page, page, "{link}");
+    }
+    let ctx = egui::Context::default();
+    let mut view = fixture();
+    view.snapshot.as_mut().unwrap().status = Status::Limit;
+    let painted = settled(&mut view, &ctx, size);
+    find(&painted, status_label(Status::Limit));
+    assert!(
+        painted
+            .iter()
+            .any(|t| t.value.starts_with("Figures cover "))
+    );
+    let tab = find(&painted, "Sources").rect;
+    let banner = painted
+        .iter()
+        .find(|t| t.value == "Sources" && t.rect.top() > tab.bottom())
+        .expect("banner link");
+    click(&mut view, &ctx, size, banner.rect.center());
+    assert_eq!(view.dashboard.page, Page::Sources);
+}
+
+#[test]
+fn a_model_filter_set_in_models_shows_in_the_header_and_clears_there() {
+    let size = egui::vec2(1100.0, 740.0);
+    let ctx = egui::Context::default();
+    let mut view = fixture();
+    view.dashboard.page = Page::Models;
+    let painted = settled(&mut view, &ctx, size);
+    let field = find(&painted, "Filter by exact model name").rect.center();
+    click(&mut view, &ctx, size, field);
+    pass(
+        &mut view,
+        &ctx,
+        size,
+        vec![egui::Event::Text("model-alpha".into())],
+    );
+    pass(
+        &mut view,
+        &ctx,
+        size,
+        vec![egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    assert_eq!(view.applied_model.as_deref(), Some("model-alpha"));
+    assert!(view.hide_result, "a new filter asks for a new comparison");
+    view.dashboard.page = Page::Daily;
+    let painted = settled(&mut view, &ctx, size);
+    find(&painted, "Model: model-alpha");
+    click(&mut view, &ctx, size, find(&painted, "Clear").rect.center());
+    assert_eq!(view.applied_model, None);
+    let painted = settled(&mut view, &ctx, size);
+    assert!(painted.iter().all(|t| t.value != "Model: model-alpha"));
+}
+
+#[test]
+fn a_long_model_filter_never_pushes_close_out_of_reach() {
+    // 932 is just inside the wide layout, with a collected time that names its day: the case
+    // where the chip has no room in the first row at all and has to move below it.
+    for size in [
+        egui::vec2(932.0, 640.0),
+        egui::vec2(960.0, 640.0),
+        egui::vec2(1100.0, 740.0),
+    ] {
+        let ctx = egui::Context::default();
+        let mut view = fixture();
+        view.applied_model = Some("m".repeat(120));
+        let s = view.snapshot.as_mut().unwrap();
+        s.enabled = true;
+        s.last_success_at_ms = Some(chrono::Utc::now().timestamp_millis() - 3 * 86_400_000);
+        let painted = settled(&mut view, &ctx, size);
+        // Present is not enough: a chip squeezed to nothing still carries its text.
+        let chip = painted
+            .iter()
+            .find(|t| t.value.starts_with("Model: "))
+            .unwrap_or_else(|| panic!("the applied filter vanished at {size:?}"));
+        assert!(
+            chip.rect.width() >= 60.0,
+            "the chip is squeezed to {:?} at {size:?}",
+            chip.rect
+        );
+        let title = find(&painted, "AI usage").rect;
+        let close = painted
+            .iter()
+            .find(|t| t.value.is_empty() && t.rect.top() < title.bottom())
+            .expect("close control")
+            .rect;
+        assert!(close.right() <= size.x - 16.0, "{close:?} at {size:?}");
+        click(&mut view, &ctx, size, close.center());
+        assert!(!view.open, "Close did not close at {size:?}");
+    }
+}
+
+#[test]
+fn the_model_chip_shows_only_over_views_it_scopes() {
+    let size = egui::vec2(1100.0, 740.0);
+    let ctx = egui::Context::default();
+    let mut view = fixture();
+    view.applied_model = Some("model-alpha".into());
+    for (page, shown) in [
+        (Page::Daily, true),
+        (Page::Allowances, false),
+        (Page::Sources, false),
+    ] {
+        view.dashboard.page = page;
+        view.hide_result = false;
+        let painted = settled(&mut view, &ctx, size);
+        assert_eq!(
+            painted.iter().any(|t| t.value == "Model: model-alpha"),
+            shown,
+            "{page:?}"
+        );
+    }
+}
+
+#[test]
+fn rows_with_the_same_label_keep_their_own_exact_figures() {
+    let size = egui::vec2(1100.0, 740.0);
+    let mut view = fixture();
+    view.dashboard.page = Page::Models;
+    let s = view.snapshot.as_mut().unwrap();
+    s.models = [(Provider::Claude, 1_234_567), (Provider::Codex, 7_654_321)]
+        .into_iter()
+        .map(|(provider, tokens)| Model {
+            provider,
+            label: "Unknown model".into(),
+            group: GroupKind::Unknown,
+            totals: totals(tokens, 1.0),
+        })
+        .collect();
+    prepare(&mut view);
+    let ctx = egui::Context::default();
+    let painted = settled(&mut view, &ctx, size);
+    let cell = find(&painted, "7.65M").rect.center();
+    let hover = hovered(&mut view, &ctx, size, cell);
+    find(&hover, "7654321");
+    assert!(
+        hover.iter().all(|t| t.value != "1234567"),
+        "another row's figure on hover: {hover:?}"
+    );
+}
+
+#[test]
+fn every_view_opens_under_the_same_header_without_the_old_scope_line() {
+    let size = egui::vec2(1100.0, 740.0);
+    for page in [
+        Page::Overview,
+        Page::Models,
+        Page::Daily,
+        Page::Hourly,
+        Page::Allowances,
+        Page::Sources,
+    ] {
+        let ctx = egui::Context::default();
+        let mut view = fixture();
+        view.dashboard.page = page;
+        view.snapshot.as_mut().unwrap().enabled = true;
+        view.snapshot.as_mut().unwrap().last_success_at_ms =
+            Some(chrono::Utc::now().timestamp_millis());
+        let painted = settled(&mut view, &ctx, size);
+        for always in ["AI usage", "All", "Claude Code", "Codex"] {
+            find(&painted, always);
         }
+        if page == Page::Hourly {
+            find(&painted, "Last 7 days · local hours");
+        } else {
+            find(&painted, "Range");
+        }
+        assert_eq!(
+            painted
+                .iter()
+                .filter(|t| t.value.starts_with("Collected "))
+                .count(),
+            1,
+            "{page:?}"
+        );
+        assert!(
+            painted
+                .iter()
+                .all(|t| !t.value.contains("· Model: ") && !t.value.contains(" collected: ")),
+            "{page:?} still paints the old scope or per-provider lines"
+        );
+    }
+}
+
+#[test]
+fn a_daily_row_names_its_iso_date_and_ongoing_day_on_hover() {
+    let size = egui::vec2(1100.0, 740.0);
+    let ctx = egui::Context::default();
+    let mut view = fixture();
+    view.dashboard.page = Page::Daily;
+    let today = Local::now().date_naive();
+    let painted = settled(&mut view, &ctx, size);
+    let label = find(&painted, &format!("{} · today", short(today)))
+        .rect
+        .center();
+    let hover = hovered(&mut view, &ctx, size, label);
+    find(&hover, &format!("{today} · today, ongoing"));
+}
+
+mod cell_formats {
+    use super::super::history::cell::*;
+    use usage_core::Totals;
+
+    #[test]
+    fn complete_tokens_round_to_three_significant_figures() {
+        for (value, expected) in [
+            (0, "0"),
+            (999, "999"),
+            (1_234_567, "1.23M"),
+            (41_049_999, "41.0M"),
+            (812_400_000, "812M"),
+            (1_284_000_000, "1.28B"),
+            (999_999, "1.00M"),
+            (9_996, "10.0K"),
+            (99_960, "100K"),
+        ] {
+            assert_eq!(number(value, false), expected, "{value}");
+        }
+    }
+
+    #[test]
+    fn partial_tokens_truncate_and_say_they_are_a_lower_bound() {
+        for (value, expected) in [
+            (1_999, "≥1.99K"),
+            (999, "≥999"),
+            (999_999, "≥999K"),
+            (1_999_999, "≥1.99M"),
+            (19_999_999, "≥19.9M"),
+        ] {
+            assert_eq!(tokens(value, true, true).compact, expected, "{value}");
+        }
+        let unknown = tokens(5, false, true);
+        assert_eq!((unknown.compact.as_str(), unknown.partial), ("—", false));
+    }
+
+    fn priced(usd: f64, partial: bool) -> Totals {
+        Totals {
+            tokens_known: true,
+            estimate: Some(usage_core::Cost { usd, partial }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn costs_keep_zero_tiny_partial_and_missing_apart() {
+        let mut no_rate = Totals::default();
+        no_rate.estimate_causes.missing_rate = true;
+        for (totals, expected) in [
+            (priced(293.104, false), "$293.10"),
+            (priced(2.395, true), "≥$2.39"),
+            (priced(0.0000003, false), "<$0.01"),
+            (priced(0.0000003, true), ">$0"),
+            (priced(0.0, false), "$0.00"),
+            (no_rate, "no rate"),
+            (Totals::default(), "—"),
+        ] {
+            assert_eq!(cost(&totals).compact, expected, "{:?}", totals.estimate);
+        }
+        let mut whole_partial = priced(2.395, false);
+        whole_partial.partial = true;
+        assert_eq!(cost(&whole_partial).compact, "≥$2.39");
+        assert!(cost(&priced(293.104, false)).exact.contains("293.104"));
     }
 }

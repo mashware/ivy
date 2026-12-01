@@ -1,298 +1,606 @@
 use super::super::{chart, style};
+use super::cell::{self, Cell};
 use super::*;
 
-fn table_widths<'a>(
-    ui: &egui::Ui,
-    totals: impl Iterator<Item = &'a Totals>,
-    leader: bool,
-) -> [f32; 6] {
-    let mut widths = [85.0_f32; 6];
-    for t in totals {
-        let values = [
-            count(t.uncached_input, t.uncached_input_known, t.partial),
-            count(t.output, t.output_known, t.partial),
-            count(t.cache_read, t.cache_read_known, t.partial),
-            count(t.cache_write, t.cache_write_known, t.partial),
-            token_label(t),
-            price(t),
-        ];
-        for (width, value) in widths.iter_mut().zip(values) {
-            let measured = ui
-                .painter()
-                .layout_no_wrap(
-                    value,
-                    egui::FontId::monospace(13.0),
-                    ui.visuals().text_color(),
-                )
-                .size()
-                .x;
-            *width = width.max(measured + 4.0);
-        }
-    }
-    // Grid rounds each cell's position independently; reserve its cumulative pixel slack.
-    let spare = (ui.available_width()
-        - 4.0
-        - 220.0
-        - widths.iter().sum::<f32>()
-        - 6.0 * 8.0
-        - if leader { 168.0 } else { 0.0 })
-    .max(0.0);
-    for width in &mut widths {
-        *width += spare / 6.0;
-    }
-    widths
-}
-fn numeric_cell(ui: &mut egui::Ui, width: f32, text: egui::RichText) {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 28.0), egui::Sense::hover());
-    let galley = egui::WidgetText::from(text).into_galley(
-        ui,
-        Some(egui::TextWrapMode::Extend),
-        width,
-        egui::TextStyle::Body,
-    );
-    let at = egui::pos2(
-        rect.right() - galley.size().x,
-        rect.center().y - galley.size().y / 2.0,
-    );
-    ui.painter()
-        .galley(at, galley.clone(), ui.visuals().text_color());
-    response.on_hover_text(galley.text());
+const PAD: f32 = 16.0;
+const GAP: f32 = 8.0;
+const HEADER_HEIGHT: f32 = 33.0;
+const FOOTER_HEIGHT: f32 = 41.0;
+const MONO: f32 = 13.0;
+
+/// One column: its artboard share (`fr`) and the narrowest it may get before the table scrolls.
+struct Column {
+    title: &'static str,
+    fr: f32,
+    min: f32,
+    numeric: bool,
 }
 
-fn table(
+/// Column rectangles relative to the row's left edge, and the row's full width.
+struct Grid {
+    columns: Vec<(f32, f32)>,
+    width: f32,
+}
+
+/// The artboards' `fr` proportions with a per-column floor: a column too narrow for its widest
+/// figure keeps that width and the others share what is left; when the floors alone do not fit,
+/// the table keeps them and scrolls sideways.
+fn grid(available: f32, columns: &[Column]) -> Grid {
+    let inner = available - 2.0 * PAD - GAP * (columns.len() - 1) as f32;
+    let mut widths: Vec<f32> = columns.iter().map(|c| c.min).collect();
+    if widths.iter().sum::<f32>() < inner {
+        let mut fixed = vec![false; columns.len()];
+        loop {
+            let free = inner
+                - (0..columns.len())
+                    .filter(|&i| fixed[i])
+                    .map(|i| widths[i])
+                    .sum::<f32>();
+            let share: f32 = (0..columns.len())
+                .filter(|&i| !fixed[i])
+                .map(|i| columns[i].fr)
+                .sum();
+            let unit = free / share;
+            let mut changed = false;
+            for (i, column) in columns.iter().enumerate() {
+                if !fixed[i] && column.fr * unit < column.min {
+                    fixed[i] = true;
+                    changed = true;
+                }
+            }
+            if !changed {
+                for (i, column) in columns.iter().enumerate() {
+                    if !fixed[i] {
+                        widths[i] = column.fr * unit;
+                    }
+                }
+                break;
+            }
+        }
+    }
+    let mut x = PAD;
+    let mut placed = Vec::with_capacity(widths.len());
+    for width in widths {
+        placed.push((x, width));
+        x += width + GAP;
+    }
+    Grid {
+        columns: placed,
+        width: x - GAP + PAD,
+    }
+}
+
+/// The six figures of a row: four token kinds, the total and the estimate.
+fn figures(t: &Totals) -> [Cell; 6] {
+    [
+        cell::tokens(t.uncached_input, t.uncached_input_known, t.partial),
+        cell::tokens(t.output, t.output_known, t.partial),
+        cell::tokens(t.cache_read, t.cache_read_known, t.partial),
+        cell::tokens(t.cache_write, t.cache_write_known, t.partial),
+        cell::total_tokens(t),
+        cell::cost(t),
+    ]
+}
+
+const FIGURES: [&str; 6] = [
+    "Input",
+    "Output",
+    "Cache read",
+    "Cache write",
+    "Total",
+    "Est. cost",
+];
+
+fn columns<'a>(
+    ui: &egui::Ui,
+    label: (&'static str, f32, f32),
+    rows: impl Iterator<Item = &'a Totals>,
+    trailing: Option<(&'static str, f32, f32)>,
+) -> Vec<Column> {
+    let mut mins =
+        FIGURES.map(|title| style::text_width(ui, title, egui::FontId::proportional(12.0)));
+    for t in rows {
+        for (min, figure) in mins.iter_mut().zip(figures(t)) {
+            *min = min.max(style::text_width(
+                ui,
+                &figure.compact,
+                egui::FontId::monospace(MONO),
+            ));
+        }
+    }
+    let mut out = vec![Column {
+        title: label.0,
+        fr: label.1,
+        min: label.2,
+        numeric: false,
+    }];
+    out.extend(FIGURES.iter().zip(mins).map(|(title, min)| Column {
+        title,
+        fr: 1.0,
+        min,
+        numeric: true,
+    }));
+    if let Some((title, fr, min)) = trailing {
+        out.push(Column {
+            title,
+            fr,
+            min,
+            numeric: true,
+        });
+    }
+    out
+}
+
+fn header_row(ui: &mut egui::Ui, grid: &Grid, columns: &[Column]) {
+    let p = style::palette(ui);
+    let (row, _) = ui.allocate_exact_size(
+        egui::vec2(grid.width.max(ui.available_width()), HEADER_HEIGHT),
+        egui::Sense::hover(),
+    );
+    let stroke = egui::Stroke::new(1.0, p.line);
+    ui.painter().hline(row.x_range(), row.top() + 0.5, stroke);
+    ui.painter()
+        .hline(row.x_range(), row.bottom() - 0.5, stroke);
+    for (column, place) in columns.iter().zip(&grid.columns) {
+        style::paint_text(
+            ui,
+            style::cell_rect(row, *place),
+            column.title,
+            egui::FontId::proportional(12.0),
+            p.muted,
+            column.numeric,
+        );
+    }
+}
+
+/// Allocates one body row, paints its six figures and returns its rectangle for the label cells.
+fn figure_row(
     ui: &mut egui::Ui,
+    grid: &Grid,
+    height: f32,
+    totals: &Totals,
     id: &str,
-    leader: bool,
-    widths: &[f32; 6],
-    mut rows: impl FnMut(&mut egui::Ui),
-) {
+) -> egui::Rect {
+    let (row, _) = ui.allocate_exact_size(
+        egui::vec2(grid.width.max(ui.available_width()), height),
+        egui::Sense::hover(),
+    );
+    let colors = [0x7ee2a8, 0xf09a8a, 0x8cc4ff, 0xf2c879];
+    let p = style::palette(ui);
+    for (i, figure) in figures(totals).into_iter().enumerate() {
+        let rect = style::cell_rect(row, grid.columns[i + 1]);
+        let color = match i {
+            0..=3 => style::readable_ink(ui, style::rgb(colors[i])),
+            4 => p.ink,
+            _ => style::readable_ink(ui, p.green),
+        };
+        style::paint_text(
+            ui,
+            rect,
+            &figure.compact,
+            egui::FontId::monospace(MONO),
+            color,
+            true,
+        );
+        style::hover(ui, rect, (id, i), figure.exact);
+    }
+    ui.painter().hline(
+        row.x_range(),
+        row.bottom() - 0.5,
+        egui::Stroke::new(1.0, style::rule(ui)),
+    );
+    row
+}
+
+/// The artboards' one-line footer pinned to the card's bottom: caveat left, totals right.
+fn footer(ui: &mut egui::Ui, s: &Snapshot, bottom: f32, caveat: &str, count: Option<String>) {
+    ui.add_space((bottom - 1.0 - FOOTER_HEIGHT - ui.cursor().top()).max(0.0));
+    let p = style::palette(ui);
+    let (row, _) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), FOOTER_HEIGHT),
+        egui::Sense::hover(),
+    );
+    ui.painter().hline(
+        row.x_range(),
+        row.top() + 0.5,
+        egui::Stroke::new(1.0, p.line),
+    );
+    let inner = row.shrink2(egui::vec2(PAD, 0.0));
+    let mut summary_width = 0.0;
+    if let Some(count) = count {
+        let mono = |color| egui::TextFormat::simple(egui::FontId::monospace(12.0), color);
+        let mut job = egui::text::LayoutJob::default();
+        job.append(
+            &format!("{} tokens · est. ", cell::total_tokens(&s.totals).compact),
+            0.0,
+            mono(p.ink),
+        );
+        job.append(
+            &cell::cost(&s.totals).compact,
+            0.0,
+            mono(style::readable_ink(ui, p.green)),
+        );
+        job.append(&format!(" · {count}"), 0.0, mono(p.ink));
+        let galley = ui.fonts_mut(|f| f.layout_job(job));
+        summary_width = galley.size().x;
+        let at = egui::pos2(
+            inner.right() - galley.size().x,
+            inner.center().y - galley.size().y / 2.0,
+        );
+        let rect = egui::Rect::from_min_size(at, galley.size());
+        ui.painter().galley(at, galley, p.ink);
+        style::hover(ui, rect, "usage-footer-summary", super::caveats(s, false));
+    }
+    let left = egui::Rect::from_min_max(
+        inner.min,
+        egui::pos2(inner.right() - summary_width - 16.0, inner.bottom()),
+    );
+    style::paint_text(
+        ui,
+        left,
+        caveat,
+        egui::FontId::proportional(12.0),
+        p.muted,
+        false,
+    );
+    style::hover(ui, left, "usage-footer-caveat", caveat.to_owned());
+}
+
+fn table(ui: &mut egui::Ui, id: &str, columns: &[Column], rows: impl FnOnce(&mut egui::Ui, &Grid)) {
     egui::ScrollArea::horizontal()
         .id_salt((id, "horizontal"))
         .show(ui, |ui| {
-            egui::Grid::new(id)
-                .min_col_width(0.0)
-                .spacing([8.0, 12.0])
-                .show(ui, |ui| {
-                    let (heading, _) =
-                        ui.allocate_exact_size(egui::vec2(220.0, 28.0), egui::Sense::hover());
-                    ui.painter().text(
-                        heading.left_center(),
-                        egui::Align2::LEFT_CENTER,
-                        "Model / local date",
-                        egui::FontId::proportional(12.0),
-                        style::palette(ui).muted,
-                    );
-                    for (name, width) in [
-                        "Input",
-                        "Output",
-                        "Cache read",
-                        "Cache write",
-                        "Total",
-                        "Est. cost",
-                    ]
-                    .into_iter()
-                    .zip(widths)
-                    {
-                        numeric_cell(
-                            ui,
-                            *width,
-                            egui::RichText::new(name)
-                                .size(12.0)
-                                .color(style::palette(ui).muted),
-                        );
-                    }
-                    if leader {
-                        numeric_cell(
-                            ui,
-                            160.0,
-                            egui::RichText::new("Top model · tokens")
-                                .size(12.0)
-                                .color(style::palette(ui).muted),
-                        );
-                    }
-                    end_table_row(ui);
-                    rows(ui);
-                });
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let grid = grid(ui.available_width(), columns);
+            ui.vertical(|ui| {
+                header_row(ui, &grid, columns);
+                rows(ui, &grid);
+            });
         });
 }
-fn end_table_row(ui: &mut egui::Ui) {
-    ui.end_row();
-    let y = ui.cursor().top() - 4.5;
-    let clip = ui.clip_rect();
-    ui.painter().line_segment(
-        [egui::pos2(clip.left(), y), egui::pos2(clip.right(), y)],
-        egui::Stroke::new(1.0, style::palette(ui).line),
-    );
-}
-fn cells(ui: &mut egui::Ui, totals: &Totals, widths: &[f32; 6]) {
-    let colors = [0x7ee2a8, 0xf09a8a, 0x8cc4ff, 0xf2c879];
-    for (i, ((value, known), color)) in [
-        (totals.uncached_input, totals.uncached_input_known),
-        (totals.output, totals.output_known),
-        (totals.cache_read, totals.cache_read_known),
-        (totals.cache_write, totals.cache_write_known),
-    ]
-    .into_iter()
-    .zip(colors)
-    .enumerate()
-    {
-        numeric_cell(
-            ui,
-            widths[i],
-            egui::RichText::new(count(value, known, totals.partial))
-                .monospace()
-                .color(style::readable_ink(ui, style::rgb(color))),
-        );
-    }
-    numeric_cell(
-        ui,
-        widths[4],
-        egui::RichText::new(token_label(totals)).monospace(),
-    );
-    numeric_cell(
-        ui,
-        widths[5],
-        egui::RichText::new(price(totals))
-            .monospace()
-            .color(style::readable_ink(ui, style::palette(ui).green)),
-    );
-}
-fn card_bottom(ui: &egui::Ui) -> f32 {
-    let start = ui.cursor().top();
-    let clip = ui.clip_rect();
-    start + (clip.bottom() - start - 16.0).clamp(0.0, (clip.height() - 16.0).max(0.0))
-}
 
-fn bottom_footer(ui: &mut egui::Ui, s: &Snapshot, bottom: f32) {
-    let mut measuring = ui.new_child(
-        egui::UiBuilder::new()
-            .id_salt("usage-footer-size")
-            .max_rect(egui::Rect::from_min_size(
-                ui.cursor().min,
-                egui::vec2(ui.available_width(), 0.0),
-            ))
-            .layout(egui::Layout::top_down(egui::Align::Min))
-            .sizing_pass()
-            .invisible(),
+/// Returns `true` when the exact-model filter field was submitted.
+pub(in crate::usage::dashboard) fn models(
+    ui: &mut egui::Ui,
+    s: &Snapshot,
+    prepared: &Prepared,
+    filter: &mut String,
+) -> bool {
+    let mut submitted = false;
+    let meta = format!(
+        "{} · {} tokens · {}{}{}",
+        super::count_of(s.models.len(), "model"),
+        cell::total_tokens(&s.totals).compact,
+        cell::cost(&s.totals).compact,
+        range_dates(s)
+            .map(|d| format!(" · {d}"))
+            .unwrap_or_default(),
+        if complete_rank(s) {
+            ""
+        } else {
+            " · ranking incomplete"
+        }
     );
-    footer(&mut measuring, s);
-    let gap = (bottom - 16.0 - ui.cursor().top() - measuring.min_rect().height()).max(0.0);
-    ui.add_space(gap);
-    footer(ui, s);
-}
-
-pub(in crate::usage::dashboard) fn models(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {
-    let bottom = card_bottom(ui);
-    style::card(ui).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.heading("Models by estimated cost");
-        rank_note(ui, s);
-        let widths = table_widths(ui, s.models.iter().map(|m| &m.totals), false);
-        table(ui, "usage-model-detail", false, &widths, |ui| {
-            for model in ranked(s, prepared) {
-                ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
-                        let index = s
-                            .models
-                            .iter()
-                            .position(|m| std::ptr::eq(m, model))
-                            .unwrap_or(0);
-                        style::dot(ui, chart::series_color(s, index));
-                        ui.label(format!(
-                            "{} · {}{}",
-                            model.label,
-                            provider(model.provider),
-                            match model.group {
-                                GroupKind::Other => " · combined remainder",
-                                GroupKind::Unknown => " · unknown model group",
-                                GroupKind::Named => "",
-                            }
-                        ));
-                    });
-                    if coverage(s)
-                        && model.totals.tokens_known
-                        && !model.totals.partial
-                        && s.totals.tokens_known
-                        && s.totals.tokens > 0
-                    {
-                        let (rect, _) =
-                            ui.allocate_exact_size(egui::vec2(180.0, 4.0), egui::Sense::hover());
-                        ui.painter().rect_filled(rect, 2.0, style::palette(ui).line);
-                        let fraction = (model.totals.tokens as f64 / s.totals.tokens as f64)
-                            .clamp(0.0, 1.0) as f32;
-                        let index = s
-                            .models
-                            .iter()
-                            .position(|m| std::ptr::eq(m, model))
-                            .unwrap_or(0);
+    style::table_card(
+        ui,
+        "Models by estimated cost",
+        &meta,
+        caveats(s, true),
+        |ui| {
+            egui::Frame::new()
+                .inner_margin(egui::Margin {
+                    left: 16,
+                    right: 16,
+                    top: 0,
+                    bottom: 10,
+                })
+                .show(ui, |ui| {
+                    let input = ui.add(
+                        egui::TextEdit::singleline(filter)
+                            .hint_text("Filter by exact model name")
+                            .char_limit(128)
+                            .desired_width(220.0),
+                    );
+                    submitted = input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                });
+            let columns = columns(
+                ui,
+                ("Model", 2.2, 170.0),
+                s.models.iter().map(|m| &m.totals),
+                None,
+            );
+            table(ui, "usage-model-detail", &columns, |ui, grid| {
+                let p = style::palette(ui);
+                for model in ranked(s, prepared) {
+                    let index = s
+                        .models
+                        .iter()
+                        .position(|m| std::ptr::eq(m, model))
+                        .unwrap_or(0);
+                    let color = chart::series_color(s, index);
+                    let row = figure_row(ui, grid, 53.0, &model.totals, &format!("model-{index}"));
+                    let rect = style::cell_rect(row, grid.columns[0]);
+                    let line = egui::Rect::from_min_size(
+                        egui::pos2(rect.left(), rect.top() + 12.0),
+                        egui::vec2(rect.width(), 18.0),
+                    );
+                    ui.painter().circle_filled(
+                        egui::pos2(line.left() + 4.0, line.center().y),
+                        4.0,
+                        color,
+                    );
+                    let note = match model.group {
+                        GroupKind::Other => " · combined remainder",
+                        GroupKind::Unknown => " · unknown model group",
+                        GroupKind::Named => "",
+                    };
+                    let name_rect = egui::Rect::from_min_max(
+                        egui::pos2(line.left() + 16.0, line.top()),
+                        egui::pos2(rect.right(), line.bottom()),
+                    );
+                    let name = style::truncated(ui, &model.label, 13.0, p.ink, name_rect.width());
+                    let name_width = name.size().x;
+                    ui.painter()
+                        .with_clip_rect(rect.intersect(ui.clip_rect()))
+                        .galley(
+                            egui::pos2(name_rect.left(), line.center().y - name.size().y / 2.0),
+                            name,
+                            p.ink,
+                        );
+                    let rest = egui::Rect::from_min_max(
+                        egui::pos2(name_rect.left() + name_width + 8.0, line.top()),
+                        name_rect.max,
+                    );
+                    if rest.width() > 0.0 {
+                        let galley = style::truncated(
+                            ui,
+                            &format!(
+                                "{}{note}{}",
+                                provider(model.provider),
+                                if model.totals.partial {
+                                    " · partial"
+                                } else {
+                                    ""
+                                }
+                            ),
+                            13.0,
+                            p.muted,
+                            rest.width(),
+                        );
+                        ui.painter()
+                            .with_clip_rect(rest.intersect(ui.clip_rect()))
+                            .galley(
+                                egui::pos2(rest.left(), line.center().y - galley.size().y / 2.0),
+                                galley,
+                                p.muted,
+                            );
+                    }
+                    let bar = egui::Rect::from_min_size(
+                        egui::pos2(rect.left(), line.bottom() + 6.0),
+                        egui::vec2(rect.width(), 4.0),
+                    );
+                    if let Some(share) = complete_share(s, &model.totals) {
+                        ui.painter().rect_filled(bar, 2.0, style::rule(ui));
                         ui.painter().rect_filled(
                             egui::Rect::from_min_size(
-                                rect.min,
-                                egui::vec2(rect.width() * fraction, 4.0),
+                                bar.min,
+                                egui::vec2(bar.width() * share, 4.0),
                             ),
                             2.0,
-                            chart::series_color(s, index),
+                            color,
                         );
                     }
-                });
-                cells(ui, &model.totals, &widths);
-                end_table_row(ui);
-            }
-        });
-        bottom_footer(ui, s, bottom);
-    });
+                    style::hover(
+                        ui,
+                        rect,
+                        ("usage-model-name", index),
+                        format!(
+                            "{} · {}{note}{}",
+                            model.label,
+                            provider(model.provider),
+                            if model.totals.partial {
+                                " · partial coverage"
+                            } else {
+                                ""
+                            }
+                        ),
+                    );
+                }
+            });
+        },
+        |ui, bottom| {
+            footer(
+                ui,
+                s,
+                bottom,
+                "Estimated at API list rates. A model with no bundled rate shows its tokens and \"no rate\" instead of a cost.",
+                None,
+            )
+        },
+    );
+    submitted
 }
+
+fn day_label(day: &usage_core::Day) -> String {
+    format!(
+        "{}{}{}",
+        short_date(day.date),
+        if day.totals.partial {
+            " · partial"
+        } else {
+            ""
+        },
+        if day.date == chrono::Local::now().date_naive() {
+            " · today"
+        } else {
+            ""
+        }
+    )
+}
+
 pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {
-    let bottom = card_bottom(ui);
-    style::card(ui).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.heading("Daily usage");
-        ui.small("Newest first · unavailable leaders include ties or incomplete competition");
-        let widths = table_widths(ui, s.daily.iter().map(|d| &d.totals), true);
-        table(ui, "usage-day-detail", true, &widths, |ui| {
-            for day in s.daily.iter().rev() {
-                ui.label(format!(
-                    "{}{}{}",
-                    day.date,
-                    if day.totals.partial {
-                        " · partial coverage"
-                    } else {
-                        ""
-                    },
-                    if day.date == chrono::Local::now().date_naive() {
-                        " · today, ongoing"
-                    } else {
-                        ""
-                    }
-                ));
-                cells(ui, &day.totals, &widths);
-                ui.label(
-                    prepared
+    let meta = format!(
+        "{}newest first",
+        range_dates(s)
+            .map(|d| format!("{d} · "))
+            .unwrap_or_default()
+    );
+    style::table_card(
+        ui,
+        "Daily usage",
+        &meta,
+        "Sorted by date · unavailable leaders include ties or incomplete competition".into(),
+        |ui| {
+            let label_min = s
+                .daily
+                .iter()
+                .map(|d| style::text_width(ui, &day_label(d), egui::FontId::monospace(MONO)))
+                .fold(60.0, f32::max);
+            let columns = columns(
+                ui,
+                ("Date", 1.2, label_min),
+                s.daily.iter().map(|d| &d.totals),
+                Some(("Top model", 0.9, 90.0)),
+            );
+            table(ui, "usage-day-detail", &columns, |ui, grid| {
+                let p = style::palette(ui);
+                for day in s.daily.iter().rev() {
+                    let id = day.date.to_string();
+                    let row = figure_row(ui, grid, 36.0, &day.totals, &id);
+                    let date = style::cell_rect(row, grid.columns[0]);
+                    style::paint_text(
+                        ui,
+                        date,
+                        &day_label(day),
+                        egui::FontId::monospace(MONO),
+                        p.ink,
+                        false,
+                    );
+                    style::hover(
+                        ui,
+                        date,
+                        (&id, "date"),
+                        format!(
+                            "{}{}{}",
+                            day.date,
+                            if day.totals.partial {
+                                " · partial coverage"
+                            } else {
+                                ""
+                            },
+                            if day.date == chrono::Local::now().date_naive() {
+                                " · today, ongoing"
+                            } else {
+                                ""
+                            }
+                        ),
+                    );
+                    let leader = style::cell_rect(row, *grid.columns.last().unwrap());
+                    match prepared
                         .leaders
                         .get(&day.date)
-                        .map(String::as_str)
-                        .unwrap_or("Unavailable"),
-                );
-                end_table_row(ui);
-            }
-        });
-        bottom_footer(ui, s, bottom);
-    });
+                        .and_then(|&i| Some((i, s.models.get(i)?)))
+                    {
+                        Some((index, model)) => {
+                            let name = &model.label;
+                            let width =
+                                style::text_width(ui, name, egui::FontId::proportional(12.0))
+                                    .min(leader.width() - 14.0);
+                            let text = egui::Rect::from_min_max(
+                                egui::pos2(leader.right() - width, leader.top()),
+                                leader.max,
+                            );
+                            ui.painter().circle_filled(
+                                egui::pos2(text.left() - 10.0, leader.center().y),
+                                4.0,
+                                chart::series_color(s, index),
+                            );
+                            style::paint_text(
+                                ui,
+                                text,
+                                name,
+                                egui::FontId::proportional(12.0),
+                                p.ink,
+                                false,
+                            );
+                            style::hover(
+                                ui,
+                                leader,
+                                (&id, "leader"),
+                                format!("{name} · {} · most tokens", provider(model.provider)),
+                            );
+                        }
+                        None => {
+                            style::paint_text(
+                                ui,
+                                leader,
+                                "—",
+                                egui::FontId::proportional(12.0),
+                                p.muted,
+                                true,
+                            );
+                            style::hover(
+                                ui,
+                                leader,
+                                (&id, "leader"),
+                                "Unavailable · a tie or incomplete competition".into(),
+                            );
+                        }
+                    }
+                }
+            });
+        },
+        |ui, bottom| {
+            footer(
+                ui,
+                s,
+                bottom,
+                "A day marked partial had files Ivy could not finish reading.",
+                Some(super::count_of(s.daily.len(), "day")),
+            )
+        },
+    );
 }
+
 pub(in crate::usage::dashboard) fn hourly(ui: &mut egui::Ui, s: &Snapshot) {
-    let bottom = card_bottom(ui);
-    style::card(ui).show(ui, |ui| {
-    ui.set_width(ui.available_width());
-    ui.heading("Hourly usage");
-    ui.small("Individual active hours · local time · newest first · repeated hours retain their UTC offset");
-    let widths = table_widths(ui, s.buckets.iter().map(|b| &b.totals), false);
-    table(ui, "usage-hour-detail", false, &widths, |ui| {
-        for bucket in s.buckets.iter().rev() {
-            ui.label(&bucket.label);
-            cells(ui, &bucket.totals, &widths);
-            end_table_row(ui);
-        }
-    });
-    bottom_footer(ui, s, bottom);
-    });
+    let label = |b: &usage_core::Bucket| {
+        format!(
+            "{}{}",
+            b.label,
+            if b.totals.partial { " · partial" } else { "" }
+        )
+    };
+    style::table_card(
+        ui,
+        "Hourly usage",
+        "local time · newest first",
+        "Individual active hours · local time · newest first · repeated hours retain their UTC offset".into(),
+        |ui| {
+            let label_min = s
+                .buckets
+                .iter()
+                .map(|b| style::text_width(ui, &label(b), egui::FontId::monospace(MONO)))
+                .fold(60.0, f32::max);
+            let columns = columns(ui, ("Hour", 1.2, label_min), s.buckets.iter().map(|b| &b.totals), None);
+            table(ui, "usage-hour-detail", &columns, |ui, grid| {
+                let p = style::palette(ui);
+                for (n, bucket) in s.buckets.iter().rev().enumerate() {
+                    let id = format!("hour-{n}");
+                    let row = figure_row(ui, grid, 36.0, &bucket.totals, &id);
+                    let rect = style::cell_rect(row, grid.columns[0]);
+                    style::paint_text(ui, rect, &label(bucket), egui::FontId::monospace(MONO), p.ink, false);
+                    style::hover(ui, rect, (&id, "label"), bucket.label.clone());
+                }
+            });
+        },
+        |ui, bottom| {
+            footer(
+                ui,
+                s,
+                bottom,
+                "An hour marked partial had files Ivy could not finish reading.",
+                Some(super::count_of(s.buckets.len(), "hour")),
+            )
+        },
+    );
 }
