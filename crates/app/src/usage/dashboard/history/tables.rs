@@ -70,14 +70,6 @@ fn grid(available: f32, columns: &[Column]) -> Grid {
     }
 }
 
-fn text_width(ui: &egui::Ui, text: &str, font: egui::FontId) -> f32 {
-    ui.painter()
-        .layout_no_wrap(text.to_owned(), font, egui::Color32::WHITE)
-        .size()
-        .x
-        .ceil()
-}
-
 /// The six figures of a row: four token kinds, the total and the estimate.
 fn figures(t: &Totals) -> [Cell; 6] {
     [
@@ -105,10 +97,11 @@ fn columns<'a>(
     rows: impl Iterator<Item = &'a Totals>,
     trailing: Option<(&'static str, f32, f32)>,
 ) -> Vec<Column> {
-    let mut mins = FIGURES.map(|title| text_width(ui, title, egui::FontId::proportional(12.0)));
+    let mut mins =
+        FIGURES.map(|title| style::text_width(ui, title, egui::FontId::proportional(12.0)));
     for t in rows {
         for (min, figure) in mins.iter_mut().zip(figures(t)) {
-            *min = min.max(text_width(
+            *min = min.max(style::text_width(
                 ui,
                 &figure.compact,
                 egui::FontId::monospace(MONO),
@@ -145,58 +138,6 @@ fn cell_rect(row: egui::Rect, (x, width): (f32, f32)) -> egui::Rect {
     )
 }
 
-/// Paints `text` inside `rect` and nowhere else; the full text is the hover.
-fn paint_text(
-    ui: &egui::Ui,
-    rect: egui::Rect,
-    text: &str,
-    font: egui::FontId,
-    color: egui::Color32,
-    right: bool,
-) {
-    let galley = ui.painter().layout_no_wrap(text.to_owned(), font, color);
-    let x = if right {
-        rect.right() - galley.size().x
-    } else {
-        rect.left()
-    };
-    ui.painter()
-        .with_clip_rect(rect.intersect(ui.clip_rect()))
-        .galley(
-            egui::pos2(x, rect.center().y - galley.size().y / 2.0),
-            galley,
-            color,
-        );
-}
-
-/// A single-line galley cut with `…` to `width`, so a long model name never runs under the
-/// next column.
-pub(in crate::usage::dashboard) fn truncated(
-    ui: &egui::Ui,
-    text: &str,
-    size: f32,
-    color: egui::Color32,
-    width: f32,
-) -> std::sync::Arc<egui::Galley> {
-    let mut job = egui::text::LayoutJob::simple_singleline(
-        text.to_owned(),
-        egui::FontId::proportional(size),
-        color,
-    );
-    job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(0.0));
-    ui.fonts_mut(|f| f.layout_job(job))
-}
-
-fn hover(
-    ui: &egui::Ui,
-    rect: egui::Rect,
-    id: impl std::hash::Hash + std::fmt::Debug,
-    text: String,
-) {
-    ui.interact(rect, ui.id().with(id), egui::Sense::hover())
-        .on_hover_text(text);
-}
-
 fn header_row(ui: &mut egui::Ui, grid: &Grid, columns: &[Column]) {
     let p = style::palette(ui);
     let (row, _) = ui.allocate_exact_size(
@@ -208,7 +149,7 @@ fn header_row(ui: &mut egui::Ui, grid: &Grid, columns: &[Column]) {
     ui.painter()
         .hline(row.x_range(), row.bottom() - 0.5, stroke);
     for (column, place) in columns.iter().zip(&grid.columns) {
-        paint_text(
+        style::paint_text(
             ui,
             cell_rect(row, *place),
             column.title,
@@ -240,7 +181,7 @@ fn figure_row(
             4 => p.ink,
             _ => style::readable_ink(ui, p.green),
         };
-        paint_text(
+        style::paint_text(
             ui,
             rect,
             &figure.compact,
@@ -248,7 +189,7 @@ fn figure_row(
             color,
             true,
         );
-        hover(ui, rect, (id, i), figure.exact);
+        style::hover(ui, rect, (id, i), figure.exact);
     }
     ui.painter().hline(
         row.x_range(),
@@ -305,13 +246,13 @@ fn footer(ui: &mut egui::Ui, s: &Snapshot, bottom: f32, caveat: &str, count: Opt
         );
         let rect = egui::Rect::from_min_size(at, galley.size());
         ui.painter().galley(at, galley, p.ink);
-        hover(ui, rect, "usage-footer-summary", super::caveats(s, false));
+        style::hover(ui, rect, "usage-footer-summary", super::caveats(s, false));
     }
     let left = egui::Rect::from_min_max(
         inner.min,
         egui::pos2(inner.right() - summary_width - 16.0, inner.bottom()),
     );
-    paint_text(
+    style::paint_text(
         ui,
         left,
         caveat,
@@ -319,7 +260,7 @@ fn footer(ui: &mut egui::Ui, s: &Snapshot, bottom: f32, caveat: &str, count: Opt
         p.muted,
         false,
     );
-    hover(ui, left, "usage-footer-caveat", caveat.to_owned());
+    style::hover(ui, left, "usage-footer-caveat", caveat.to_owned());
 }
 
 /// A history card: header with meta, a table that scrolls sideways under its floors, a footer.
@@ -444,7 +385,7 @@ pub(in crate::usage::dashboard) fn models(
                         egui::pos2(line.left() + 16.0, line.top()),
                         egui::pos2(rect.right(), line.bottom()),
                     );
-                    let name = truncated(ui, &model.label, 13.0, p.ink, name_rect.width());
+                    let name = style::truncated(ui, &model.label, 13.0, p.ink, name_rect.width());
                     let name_width = name.size().x;
                     ui.painter()
                         .with_clip_rect(rect.intersect(ui.clip_rect()))
@@ -458,7 +399,7 @@ pub(in crate::usage::dashboard) fn models(
                         name_rect.max,
                     );
                     if rest.width() > 0.0 {
-                        let galley = truncated(
+                        let galley = style::truncated(
                             ui,
                             &format!("{}{note}", provider(model.provider)),
                             13.0,
@@ -488,7 +429,7 @@ pub(in crate::usage::dashboard) fn models(
                             color,
                         );
                     }
-                    hover(
+                    style::hover(
                         ui,
                         rect,
                         ("usage-model-name", index),
@@ -502,7 +443,7 @@ pub(in crate::usage::dashboard) fn models(
                 ui,
                 s,
                 bottom,
-                "Estimated at API list rates. A model with no bundled rate shows its tokens and «no rate» instead of a cost.",
+                "Estimated at API list rates. A model with no bundled rate shows its tokens and \"no rate\" instead of a cost.",
                 None,
             )
         },
@@ -537,7 +478,7 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
             let label_min = s
                 .daily
                 .iter()
-                .map(|d| text_width(ui, &day_label(d), egui::FontId::monospace(MONO)))
+                .map(|d| style::text_width(ui, &day_label(d), egui::FontId::monospace(MONO)))
                 .fold(60.0, f32::max);
             let columns = columns(
                 ui,
@@ -551,7 +492,7 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                     let id = day.date.to_string();
                     let row = figure_row(ui, grid, 36.0, &day.totals, &id);
                     let date = cell_rect(row, grid.columns[0]);
-                    paint_text(
+                    style::paint_text(
                         ui,
                         date,
                         &day_label(day),
@@ -559,7 +500,7 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                         p.ink,
                         false,
                     );
-                    hover(
+                    style::hover(
                         ui,
                         date,
                         (&id, "date"),
@@ -582,8 +523,9 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                     match prepared.leaders.get(&day.date) {
                         Some(name) => {
                             let index = s.models.iter().position(|m| &m.label == name);
-                            let width = text_width(ui, name, egui::FontId::proportional(12.0))
-                                .min(leader.width() - 14.0);
+                            let width =
+                                style::text_width(ui, name, egui::FontId::proportional(12.0))
+                                    .min(leader.width() - 14.0);
                             let text = egui::Rect::from_min_max(
                                 egui::pos2(leader.right() - width, leader.top()),
                                 leader.max,
@@ -593,7 +535,7 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                                 4.0,
                                 index.map_or(p.muted, |i| chart::series_color(s, i)),
                             );
-                            paint_text(
+                            style::paint_text(
                                 ui,
                                 text,
                                 name,
@@ -601,10 +543,15 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                                 p.ink,
                                 false,
                             );
-                            hover(ui, leader, (&id, "leader"), format!("{name} · most tokens"));
+                            style::hover(
+                                ui,
+                                leader,
+                                (&id, "leader"),
+                                format!("{name} · most tokens"),
+                            );
                         }
                         None => {
-                            paint_text(
+                            style::paint_text(
                                 ui,
                                 leader,
                                 "—",
@@ -612,7 +559,7 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                                 p.muted,
                                 true,
                             );
-                            hover(
+                            style::hover(
                                 ui,
                                 leader,
                                 (&id, "leader"),
@@ -652,7 +599,7 @@ pub(in crate::usage::dashboard) fn hourly(ui: &mut egui::Ui, s: &Snapshot) {
             let label_min = s
                 .buckets
                 .iter()
-                .map(|b| text_width(ui, &label(b), egui::FontId::monospace(MONO)))
+                .map(|b| style::text_width(ui, &label(b), egui::FontId::monospace(MONO)))
                 .fold(60.0, f32::max);
             let columns = columns(ui, ("Hour", 1.2, label_min), s.buckets.iter().map(|b| &b.totals), None);
             table(ui, "usage-hour-detail", &columns, |ui, grid| {
@@ -661,8 +608,8 @@ pub(in crate::usage::dashboard) fn hourly(ui: &mut egui::Ui, s: &Snapshot) {
                     let id = format!("hour-{n}");
                     let row = figure_row(ui, grid, 36.0, &bucket.totals, &id);
                     let rect = cell_rect(row, grid.columns[0]);
-                    paint_text(ui, rect, &label(bucket), egui::FontId::monospace(MONO), p.ink, false);
-                    hover(ui, rect, (&id, "label"), bucket.label.clone());
+                    style::paint_text(ui, rect, &label(bucket), egui::FontId::monospace(MONO), p.ink, false);
+                    style::hover(ui, rect, (&id, "label"), bucket.label.clone());
                 }
             });
         },

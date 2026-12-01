@@ -310,7 +310,7 @@ fn partial_costs_and_overflow_never_claim_an_exact_leader() {
     assert!(text.iter().all(|t| t.value != "model-alpha"));
     let summary = text
         .iter()
-        .find(|t| t.value.contains("est. ≥$2.40"))
+        .find(|t| t.value.contains("est. \u{2265}$2.40"))
         .unwrap_or_else(|| panic!("footer lower bound: {text:?}"))
         .rect
         .center();
@@ -755,9 +755,9 @@ fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible
         .format("Collected %b %-d %H:%M")
         .to_string();
     for (provider, expected) in [
-        (None, "Collected —"),
+        (None, "Not collected yet"),
         (Some(Provider::Claude), claude.as_str()),
-        (Some(Provider::Codex), "Collected —"),
+        (Some(Provider::Codex), "Not collected yet"),
     ] {
         let mut view = fixture();
         view.provider = provider;
@@ -773,7 +773,7 @@ fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible
         assert_eq!(
             painted
                 .iter()
-                .filter(|t| t.value.starts_with("Collected"))
+                .filter(|t| t.value.starts_with("Collected") || t.value == "Not collected yet")
                 .count(),
             1,
             "one collected time for {provider:?}"
@@ -785,7 +785,7 @@ fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible
             view.hide_result = true;
             let painted = settled(&mut view, &ctx, size);
             find(&painted, status_label(status));
-            find(&painted, "Collected —");
+            find(&painted, "Not collected yet");
             find(&painted, "Updating selected scope...");
             assert!(painted.iter().all(|t| t.value != "240"));
         }
@@ -1133,7 +1133,11 @@ fn overview_links_open_their_views_and_the_limit_banner_opens_sources() {
     view.snapshot.as_mut().unwrap().status = Status::Limit;
     let painted = settled(&mut view, &ctx, size);
     find(&painted, status_label(Status::Limit));
-    assert!(painted.iter().any(|t| t.value.starts_with("Figures cover ")));
+    assert!(
+        painted
+            .iter()
+            .any(|t| t.value.starts_with("Figures cover "))
+    );
     let tab = find(&painted, "Sources").rect;
     let banner = painted
         .iter()

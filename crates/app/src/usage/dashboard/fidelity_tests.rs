@@ -493,7 +493,10 @@ fn card_and_dialog_titles_use_the_semibold_face() {
     let semibold = crate::fonts::ui_weight(&ctx, 600);
     assert_ne!(semibold, egui::FontFamily::Proportional);
     for (page, titles) in [
-        (Page::Overview, &["AI usage", "Tokens per day", "Allowances", "Top models"][..]),
+        (
+            Page::Overview,
+            &["AI usage", "Tokens per day", "Allowances", "Top models"][..],
+        ),
         (Page::Models, &["Models by estimated cost"][..]),
         (Page::Daily, &["Daily usage"][..]),
         (Page::Hourly, &["Hourly usage"][..]),

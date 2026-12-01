@@ -504,7 +504,7 @@ pub(super) fn top(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) -> bool 
                     .x
                     + 6.0
             });
-            let name = tables::truncated(
+            let name = super::style::truncated(
                 ui,
                 &model.label,
                 13.0,
@@ -548,7 +548,7 @@ pub(super) fn top(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) -> bool 
         ui.add_space(2.0);
         super::style::note(
             ui,
-            "Est. cost at bundled API list rates — not what your plan charges.",
+            "Est. cost at bundled API list rates · not what your plan charges.",
         )
         .on_hover_text(caveats(s, false));
     });

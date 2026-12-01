@@ -314,7 +314,7 @@ fn range_control(view: &mut View, ui: &mut egui::Ui) {
     });
 }
 
-/// One `Collected` time for the providers in scope: the oldest successful sweep among those
+/// One "Collected" time for the providers in scope: the oldest successful sweep among those
 /// collecting, so the header never claims fresher data than one of them has (D138 amended).
 pub(super) fn collected_text(
     scope: Option<Provider>,
@@ -346,7 +346,7 @@ pub(super) fn collected_text(
     }
     let label = match (collecting, never, oldest.and_then(local), local(now_ms)) {
         (false, _, _, _) => "Collection off".to_owned(),
-        (true, true, _, _) | (true, false, None, _) => "Collected —".to_owned(),
+        (true, true, _, _) | (true, false, None, _) => "Not collected yet".to_owned(),
         (true, false, Some(at), Some(now)) if at.date_naive() == now.date_naive() => {
             format!("Collected {}", at.format("%H:%M"))
         }
@@ -357,7 +357,7 @@ pub(super) fn collected_text(
 
 fn collected(view: &View) -> (String, String) {
     let Some(s) = view.snapshot.as_ref() else {
-        return ("Collected —".into(), "Not collected yet".into());
+        return ("Not collected yet".into(), "Not collected yet".into());
     };
     collected_text(
         view.provider,

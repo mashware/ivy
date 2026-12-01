@@ -46,8 +46,8 @@ pub(super) fn paint(view: &View, ui: &mut egui::Ui, _theme: &Theme) {
         });
 }
 
-/// Returns whether `Details` was clicked: there is no allowance history to link to (D138), so the
-/// artboard's `History` link opens the Allowances view instead.
+/// Returns whether "Details" was clicked: there is no allowance history to link to (D138), so the
+/// artboard's "History" link opens the Allowances view instead.
 pub(super) fn paint_compact(view: &View, ui: &mut egui::Ui, _theme: &Theme) -> bool {
     let now = view.epoch();
     let (claude, codex) = chip::selected_sources(view, now);

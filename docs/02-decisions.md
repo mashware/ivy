@@ -13042,3 +13042,36 @@ compact visual language even though they have no separate reference artboards.
 all dark themes overwrites deliberate customization; a new rendering surface adds runtime
 and input integration work without changing the product outcome. Mockup figures are never
 substituted for real observations. Existing unavailable, partial and stale semantics remain.
+
+**Second visual amendment, December 2026 — compact figures, one header (#320).** The first
+amendment restyled cards around the same exact-detail text, so tables still painted
+`465000` and `Partial estimate · at least USD 0.272250 · no rate`, and their columns were
+sized by those sentences. That is why they never lined up with the artboards. Now every
+table, headline and Top models figure is painted compact (three significant figures with
+K/M/B/T, `$0.00`), and the exact amount, its causes and the pricing caveats move to hover.
+Uncertainty stays visible in the compact form. A partial figure carries `≥` and is
+truncated, never rounded up. A complete positive amount under a cent reads `<$0.01`, and a
+partial one reads `>$0`. An unknown count reads `—`, a missing rate reads `no rate`, and a
+row with partial coverage ends `· partial`. Columns take the artboards' proportions (Models
+`2.2fr`, Daily and Hourly `1.2fr`, `1fr` per figure). Each column keeps at least its widest
+compact cell, every cell is clipped to its own column, and the table scrolls sideways once
+those floors no longer fit.
+
+All six views share Main's header: the provider filter, `Range` with the exact calendar dates
+on hover, one `Collected` time and Close. The Models and Daily artboards draw a static
+subtitle instead; that is deliberately not followed, because it would leave no way to change
+the scope from those views. The header's single time is the **oldest** successful sweep
+among the in-scope providers that are collecting. It names the day when the sweep was not
+today, and it reads `Not collected yet` while a collecting provider has never succeeded. This
+replaces the earlier sentence that kept each provider's time in the header: the per-provider
+times are now on hover, and taking the oldest never claims fresher data than one of the
+providers has. The collapsible scope line is removed. The exact-model filter is set from the
+Models card, and once applied it shows as a removable chip in the shared header on every
+historical view. Card titles use the bundled 600-weight face. The artboard's Allowances
+`History` link opens the Allowances view as `Details`, because no allowance history exists.
+
+**Discarded.** Keeping the measured column widths with shorter text, because the grid would
+still follow the data rather than the artboard. A pure fixed grid, because it clips at 800
+points. The newest collected time, because it overstates freshness. Keeping one time per
+provider, because it does not fit the artboard's single slot. Marking partiality only on the
+row, because a scanned or copied cell would then read as complete.

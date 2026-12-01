@@ -190,7 +190,9 @@ pub(super) fn card_header(
                 } else {
                     ui.add(
                         egui::Label::new(
-                            egui::RichText::new(meta).size(12.0).color(palette(ui).muted),
+                            egui::RichText::new(meta)
+                                .size(12.0)
+                                .color(palette(ui).muted),
                         )
                         .truncate(),
                     )
@@ -245,4 +247,64 @@ pub(super) fn segment(ui: &mut egui::Ui, text: &str, selected: bool) -> egui::Re
 pub(super) fn dot(ui: &mut egui::Ui, color: Color32) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(8.0, 14.0), egui::Sense::hover());
     ui.painter().circle_filled(r.center(), 4.0, color);
+}
+
+pub(super) fn text_width(ui: &egui::Ui, text: &str, font: egui::FontId) -> f32 {
+    ui.painter()
+        .layout_no_wrap(text.to_owned(), font, egui::Color32::WHITE)
+        .size()
+        .x
+        .ceil()
+}
+
+/// Paints `text` inside `rect` and nowhere else; the full text is the hover.
+pub(super) fn paint_text(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    text: &str,
+    font: egui::FontId,
+    color: egui::Color32,
+    right: bool,
+) {
+    let galley = ui.painter().layout_no_wrap(text.to_owned(), font, color);
+    let x = if right {
+        rect.right() - galley.size().x
+    } else {
+        rect.left()
+    };
+    ui.painter()
+        .with_clip_rect(rect.intersect(ui.clip_rect()))
+        .galley(
+            egui::pos2(x, rect.center().y - galley.size().y / 2.0),
+            galley,
+            color,
+        );
+}
+
+/// A single-line galley cut with `…` to `width`, so a long model name never runs under the
+/// next column.
+pub(super) fn truncated(
+    ui: &egui::Ui,
+    text: &str,
+    size: f32,
+    color: egui::Color32,
+    width: f32,
+) -> std::sync::Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        text.to_owned(),
+        egui::FontId::proportional(size),
+        color,
+    );
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(0.0));
+    ui.fonts_mut(|f| f.layout_job(job))
+}
+
+pub(super) fn hover(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    text: String,
+) {
+    ui.interact(rect, ui.id().with(id), egui::Sense::hover())
+        .on_hover_text(text);
 }
