@@ -233,7 +233,7 @@ fn collected_labels(view: &View) -> Vec<(String, String)> {
         let at = timestamp.and_then(chrono::DateTime::from_timestamp_millis);
         let brief = at
             .map(|at| at.with_timezone(&Local).format("%H:%M").to_string())
-            .unwrap_or_else(|| "—".into());
+            .unwrap_or_else(|| "-".into());
         let full = at
             .map(|at| {
                 at.with_timezone(&Local)

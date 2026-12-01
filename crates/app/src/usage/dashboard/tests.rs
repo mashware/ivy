@@ -736,12 +736,12 @@ fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible
             provider != Some(Provider::Codex)
         );
         assert_eq!(
-            painted.iter().any(|t| t.value == "Codex collected: —"),
+            painted.iter().any(|t| t.value == "Codex collected: -"),
             provider != Some(Provider::Claude)
         );
         if provider != Some(Provider::Codex) {
             assert!(painted.iter().any(|t| {
-                t.value.starts_with("Claude Code collected:") && !t.value.ends_with("—")
+                t.value.starts_with("Claude Code collected:") && !t.value.ends_with('-')
             }));
         }
         for status in [Status::Partial, Status::Limit] {
@@ -752,7 +752,7 @@ fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible
             let painted = settled(&mut view, &ctx, size);
             find(&painted, status_label(status));
             if provider != Some(Provider::Codex) {
-                find(&painted, "Claude Code collected: —");
+                find(&painted, "Claude Code collected: -");
             }
             find(&painted, "Updating selected scope...");
             assert!(painted.iter().all(|t| t.value != "240"));
