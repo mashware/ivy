@@ -496,6 +496,10 @@ mod tests {
         let position = |wanted: &str| painted.iter().position(|text| text == wanted);
         let status = position(status_label(Status::Limit)).expect("status in the first view");
         let summary = position("Unavailable").expect("figures in the first view");
+        assert!(
+            painted.iter().any(|t| t.starts_with("Figures cover ")),
+            "the import limit says what the figures cover: {painted:?}"
+        );
         assert!(status < summary, "{painted:?}");
         drop(view);
         let _ = std::fs::remove_dir_all(cache);

@@ -82,7 +82,7 @@ fn paint(
 fn partial_compact_tokens_never_round_above_known_amount() {
     for (amount, expected) in [
         (1999, "≥1.99K"),
-        (999_999, "≥999.99K"),
+        (999_999, "≥999K"),
         (1_999_999, "≥1.99M"),
         (1_999_999_999, "≥1.99B"),
     ] {
@@ -139,14 +139,7 @@ fn model_numeric_cells_are_readable_on_the_painted_card() {
         t.estimate.as_mut().unwrap().usd = 139.5;
         prepare(&mut view);
         let (texts, rects) = paint(&mut view, &theme, egui::vec2(1160.0, 900.0));
-        for value in [
-            "11111111",
-            "22222222",
-            "33333333",
-            "44444444",
-            "177777777",
-            "USD 139.500000",
-        ] {
+        for value in ["11.1M", "22.2M", "33.3M", "44.4M", "178M", "$139.50"] {
             let text = texts
                 .iter()
                 .find(|t| t.value == value)
@@ -171,10 +164,10 @@ fn model_numeric_cells_are_readable_on_the_painted_card() {
 #[test]
 fn short_history_cards_and_their_footers_reach_the_viewport_bottom() {
     for size in [egui::vec2(1100.0, 740.0), egui::vec2(800.0, 480.0)] {
-        for (page, heading) in [
-            (Page::Models, "Models by estimated cost"),
-            (Page::Daily, "Daily usage"),
-            (Page::Hourly, "Hourly usage"),
+        for (page, heading, caveat) in [
+            (Page::Models, "Models by estimated cost", "Estimated at API list rates"),
+            (Page::Daily, "Daily usage", "A day marked partial"),
+            (Page::Hourly, "Hourly usage", "An hour marked partial"),
         ] {
             let mut view = populated(page);
             let snapshot = view.snapshot.as_mut().unwrap();
@@ -201,7 +194,7 @@ fn short_history_cards_and_their_footers_reach_the_viewport_bottom() {
                 .0;
             let footer = texts
                 .iter()
-                .find(|t| t.value.starts_with("API list-rate estimate"))
+                .find(|t| t.value.starts_with(caveat))
                 .unwrap_or_else(|| panic!("missing footer: {texts:?}"));
             assert!(
                 card.bottom() > size.y - 100.0,
@@ -416,7 +409,7 @@ fn overflowing_history_scrolls_while_navigation_and_close_stay_reachable() {
         assert!(
             after
                 .iter()
-                .any(|t| t.value.starts_with("API list-rate estimate")),
+                .any(|t| t.value.starts_with("A day marked partial")),
             "footer never reached by wheel: {after:?}"
         );
         let models = after

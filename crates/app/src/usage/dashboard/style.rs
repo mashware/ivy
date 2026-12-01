@@ -127,6 +127,12 @@ pub(super) fn palette(ui: &egui::Ui) -> Palette {
     }
 }
 
+/// Row separators sit between card and border: `#22262a` on the default artboard.
+pub(super) fn rule(ui: &egui::Ui) -> Color32 {
+    let p = palette(ui);
+    p.card.lerp_to_gamma(p.line, 0.5)
+}
+
 pub(super) fn readable_ink(ui: &egui::Ui, candidate: Color32) -> Color32 {
     let p = palette(ui);
     if crate::theme::project_ink_contrast(candidate, p.card) >= 4.5 {
@@ -143,6 +149,71 @@ pub(super) fn card(ui: &egui::Ui) -> egui::Frame {
         .stroke(Stroke::new(1.0, p.line))
         .corner_radius(8)
         .inner_margin(16)
+}
+
+/// The artboards' 600-weight titles: egui's `strong()` only brightens the regular face.
+pub(super) fn heading(ui: &mut egui::Ui, text: &str, size: f32) -> egui::Response {
+    let font = FontId::new(size, crate::fonts::ui_weight(ui.ctx(), 600));
+    ui.add(egui::Label::new(egui::RichText::new(text).font(font).color(palette(ui).ink)).truncate())
+}
+
+/// A card title with its muted meta on the right, as every artboard card opens.
+pub(super) fn card_header(
+    ui: &mut egui::Ui,
+    title: &str,
+    meta: Option<&str>,
+    link: bool,
+) -> Option<egui::Response> {
+    let mut meta_response = None;
+    ui.scope(|ui| {
+        // A text row, not a control row: egui's 28-point interact height is not the artboard's.
+        ui.spacing_mut().interact_size.y = 0.0;
+        ui.horizontal(|ui| {
+        let meta_width = meta.map_or(0.0, |m| {
+            ui.painter()
+                .layout_no_wrap(m.to_owned(), FontId::proportional(12.0), palette(ui).muted)
+                .size()
+                .x
+        });
+        let title_width = (ui.available_width() - meta_width - 12.0).max(40.0);
+        ui.allocate_ui_with_layout(
+            egui::vec2(title_width, 0.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| heading(ui, title, 15.0),
+        );
+        if let Some(meta) = meta {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                meta_response = Some(if link {
+                    self::link(ui, meta)
+                } else {
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(meta).size(12.0).color(palette(ui).muted),
+                        )
+                        .truncate(),
+                    )
+                });
+            });
+        }
+        });
+    });
+    meta_response
+}
+
+pub(super) fn link(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let p = palette(ui);
+    let response = ui.add(
+        egui::Label::new(egui::RichText::new(text).size(12.0).color(p.muted))
+            .sense(egui::Sense::click()),
+    );
+    if response.hovered() {
+        ui.painter().hline(
+            response.rect.x_range(),
+            response.rect.bottom(),
+            Stroke::new(1.0, p.muted),
+        );
+    }
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 pub(super) fn note(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {

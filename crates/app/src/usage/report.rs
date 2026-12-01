@@ -349,9 +349,14 @@ pub(super) fn observe(view: &mut View, ui: &egui::Ui, start: usize) {
         super::dashboard::Page::Models if has("fixture-model-") => Some(2),
         super::dashboard::Page::Daily
             if text.iter().any(|t| {
-                t.get(..10).is_some_and(|prefix| {
-                    chrono::NaiveDate::parse_from_str(prefix, "%Y-%m-%d").is_ok()
-                })
+                // A painted row label: the table's short date, `Nov 27`, alone or with its mark.
+                let date: Vec<_> = t.split(' ').take(2).collect();
+                date.len() == 2
+                    && chrono::NaiveDate::parse_from_str(
+                        &format!("{} {} 2000", date[0], date[1]),
+                        "%b %d %Y",
+                    )
+                    .is_ok()
             }) =>
         {
             Some(3)

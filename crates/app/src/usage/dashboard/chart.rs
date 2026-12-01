@@ -69,7 +69,7 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
     ui.set_width(ui.available_width());
     ui.horizontal_wrapped(|ui| {
         ui.vertical(|ui| {
-            ui.strong(match metric { Metric::Tokens => "Tokens per day", Metric::Cost => "Est. cost per day" })
+            super::style::heading(ui, match metric { Metric::Tokens => "Tokens per day", Metric::Cost => "Est. cost per day" }, 15.0)
                 .on_hover_text("Gaps have no observed contribution; missing values are unavailable. Partial estimates are lower bounds.");
             super::style::note(ui, "Stacked by model");
         });
@@ -99,7 +99,7 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
         .filter_map(|d| value(&d.totals, *metric))
         .fold(0.0, f64::max);
     let (area, _) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width(), (ui.clip_rect().bottom() - ui.cursor().min.y - 70.0).clamp(260.0, 480.0)),
+        egui::vec2(ui.available_width(), (ui.clip_rect().bottom() - ui.cursor().min.y - 96.0).clamp(260.0, 480.0)),
         egui::Sense::hover(),
     );
     let step = area.width() / count;
@@ -146,25 +146,47 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
             model.label
         ));
     }
-    ui.horizontal(|ui| {
-        ui.small(first.to_string());
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.small(last.to_string());
-        });
-    });
+    ui.painter().hline(
+        area.x_range(),
+        area.bottom() + 0.5,
+        egui::Stroke::new(1.0, super::style::palette(ui).line),
+    );
+    let (dates, _) =
+        ui.allocate_exact_size(egui::vec2(area.width(), 16.0), egui::Sense::hover());
+    let middle = first + chrono::Duration::days((last - first).num_days() / 2);
+    for (date, align) in [
+        (first, egui::Align2::LEFT_CENTER),
+        (middle, egui::Align2::CENTER_CENTER),
+        (last, egui::Align2::RIGHT_CENTER),
+    ] {
+        let x = match align {
+            egui::Align2::LEFT_CENTER => dates.left(),
+            egui::Align2::RIGHT_CENTER => dates.right(),
+            _ => dates.center().x,
+        };
+        ui.painter().text(
+            egui::pos2(x, dates.center().y),
+            align,
+            history::short_date(date),
+            egui::FontId::proportional(12.0),
+            super::style::palette(ui).muted,
+        );
+    }
     ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
         for (index, model) in s.models.iter().enumerate() {
             super::style::dot(ui, colors[index]);
             ui.small(format!(
-                "{}{} · {}",
+                "{}{}",
                 model.label,
                 if model.group == GroupKind::Other {
                     " (combined remainder)"
                 } else {
                     ""
-                },
-                history::provider(model.provider)
-            ));
+                }
+            ))
+            .on_hover_text(history::provider(model.provider));
+            ui.add_space(10.0);
         }
     });
     });

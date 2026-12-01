@@ -446,7 +446,7 @@ fn overview_compact_allowances_and_model_prices_remain_separate() {
             for name in ["Claude Sonnet 4.6", "Claude Haiku 4.5", "GPT-5.3 Codex"] {
                 let model = labels
                     .iter()
-                    .find(|(t, r)| t == name && r.top() > top.bottom())
+                    .find(|(t, r)| t == name && r.top() > top.bottom() && r.left() > 700.0)
                     .unwrap_or_else(|| panic!("missing sidebar model {name}: {labels:?}"))
                     .1;
                 let prices: Vec<_> = labels
@@ -545,15 +545,15 @@ fn large_model_table_cells_align_without_overlap_and_daily_leader_is_visible() {
                         .unwrap_or_else(|| panic!("missing or clipped {wanted}: {painted:?}"))
                 };
                 if page == Page::Models {
-                    let model = find("GPT-5.3 Codex · Codex").1;
+                    let model = find("GPT-5.3 Codex").1;
                     let mut previous = model;
                     for (header, value) in [
-                        ("Input", "11111111"),
-                        ("Output", "22222222"),
-                        ("Cache read", "33333333"),
-                        ("Cache write", "44444444"),
-                        ("Total", "177777777"),
-                        ("Est. cost", "USD 139.500000"),
+                        ("Input", "11.1M"),
+                        ("Output", "22.2M"),
+                        ("Cache read", "33.3M"),
+                        ("Cache write", "44.4M"),
+                        ("Total", "178M"),
+                        ("Est. cost", "$139.50"),
                     ] {
                         let heading = find(header).1;
                         let cell = find(value).1;
@@ -573,7 +573,7 @@ fn large_model_table_cells_align_without_overlap_and_daily_leader_is_visible() {
                         previous = cell;
                     }
                 } else {
-                    let heading = find("Top model · tokens").1;
+                    let heading = find("Top model").1;
                     let leader = find("GPT-5.3 Codex").1;
                     assert!(leader.top() > heading.bottom());
                     assert!(leader.left() >= heading.left() - 160.0);
