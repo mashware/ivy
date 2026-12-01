@@ -85,6 +85,7 @@ pub(super) fn header(view: &mut View, ui: &mut egui::Ui) -> bool {
         .fill(p.card)
         .inner_margin(egui::Margin::symmetric(24, 16))
         .show(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 16.0;
                 style::heading(ui, "AI usage", 18.0);
