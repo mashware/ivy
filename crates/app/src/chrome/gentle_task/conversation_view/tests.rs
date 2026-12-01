@@ -154,7 +154,7 @@ fn native_transcript_composer_and_neighbor_console_own_their_input_under_flood()
     fs::create_dir_all(&root.0).unwrap();
     let exe = root.0.join("client");
     fs::write(&exe, r#"#!/usr/bin/env python3
-import json, pathlib, sys
+import json, pathlib, sys, time
 send=lambda v: print(json.dumps(v),flush=True)
 prompt=json.loads(sys.stdin.readline())
 send(dict(type="response",id=prompt["id"],command="prompt",success=True,data={}))
@@ -175,6 +175,9 @@ for line in sys.stdin:
   pathlib.Path("answer").write_text(v["value"])
   send(dict(type="agent_settled",aborted=False))
  elif v["type"]=="get_commands":
+  if prompt["message"]=="quiet":
+   pathlib.Path("helpers-requested").touch()
+   while not pathlib.Path("release-helpers").exists(): time.sleep(.005)
   send(dict(type="response",id=v["id"],command="get_commands",success=True,data=dict(commands=[])))
 "#).unwrap();
     fs::set_permissions(&exe, fs::Permissions::from_mode(0o700)).unwrap();
@@ -206,6 +209,20 @@ for line in sys.stdin:
         labels.iter().any(|(s, _)| s == "quiet"),
         "initial submitted user text must be visible"
     );
+    // Settle the selected client's layout before measuring pointer targets; do not
+    // hold its helper request across the independently bounded flood checks.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !root.0.join("quiet/helpers-requested").exists() {
+        frame(&mut window, &ctx, vec![]);
+        assert!(
+            Instant::now() < deadline,
+            "quiet client never requested helpers"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(window.chrome.gentle_task.sessions[&1].helpers.is_none());
+    fs::write(root.0.join("quiet/release-helpers"), "").unwrap();
+    wait(&mut window, &ctx, "Helper list unavailable.");
     let deadline = Instant::now() + Duration::from_secs(10);
     while !window.chrome.gentle_task.sessions[&2].transcript.gap
         || window.chrome.gentle_task.sessions[&2].dialogs.is_empty()
