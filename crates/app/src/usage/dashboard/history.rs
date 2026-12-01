@@ -47,7 +47,14 @@ pub(super) mod cell {
                 )
             };
         }
-        let text = format!("{:.*}", decimals as usize, value as f64 / unit as f64);
+        // Decimals are chosen before rounding, so a carry (9.996K -> 10.00K) can add a fourth
+        // figure: drop a decimal until three remain.
+        let mut decimals = decimals as usize;
+        let mut text = format!("{:.*}", decimals, value as f64 / unit as f64);
+        while decimals > 0 && text.split('.').next().map_or(0, str::len) + decimals > 3 {
+            decimals -= 1;
+            text = format!("{:.*}", decimals, value as f64 / unit as f64);
+        }
         // Rounding 999.6K up reaches the next unit; say it in that unit instead of `1000K`.
         if text.starts_with("1000") && at > 0 {
             return number(UNITS[at - 1].0, false);
@@ -121,18 +128,28 @@ pub(super) fn short_date(date: chrono::NaiveDate) -> String {
     date.format("%b %-d").to_string()
 }
 
-/// The selected range as local calendar dates, `Nov 2 – Dec 1`.
+/// The selected range as local calendar dates, `Nov 2 – Dec 1`; with the years when the range
+/// crosses one, so a 365-day range never reads as `Dec 2 – Dec 1`.
 pub(super) fn range_dates(s: &Snapshot) -> Option<String> {
-    let r = s.range?;
+    dates_of(s.range?)
+}
+
+pub(super) fn dates_of(r: usage_core::DateRange) -> Option<String> {
     let day = |ms| {
         chrono::DateTime::from_timestamp_millis(ms)
             .map(|d| d.with_timezone(&chrono::Local).date_naive())
     };
-    Some(format!(
-        "{} – {}",
-        short_date(day(r.start_ms)?),
-        short_date(day(r.end_ms - 1)?)
-    ))
+    let (first, last) = (day(r.start_ms)?, day(r.end_ms - 1)?);
+    use chrono::Datelike;
+    Some(if first.year() == last.year() {
+        format!("{} – {}", short_date(first), short_date(last))
+    } else {
+        format!(
+            "{} – {}",
+            first.format("%b %-d, %Y"),
+            last.format("%b %-d, %Y")
+        )
+    })
 }
 
 /// A model's share of all tokens, only when both are complete; the share bar and Top models
@@ -310,7 +327,13 @@ pub(super) fn overview(ui: &mut egui::Ui, s: &Snapshot) {
     let exact_cost = price(&s.totals);
     let cost_cell = cell::cost(&s.totals);
     let partial_cost = cost_cell.partial;
-    let cost = if s.totals.estimate.is_some() {
+    // The same test `cell::cost` applies: a non-finite estimate is no estimate.
+    let estimated = s
+        .totals
+        .estimate
+        .as_ref()
+        .is_some_and(|c| c.usd.is_finite());
+    let cost = if estimated {
         cost_cell.compact
     } else {
         "Unavailable".into()
@@ -368,12 +391,12 @@ pub(super) fn overview(ui: &mut egui::Ui, s: &Snapshot) {
         (
             "Est. cost",
             cost,
-            // The `≥` on the figure already says lower bound; the line says what it covers.
-            match (&s.totals.estimate, &dates) {
-                (None, _) => "Unavailable".to_owned(),
-                (Some(_), Some(dates)) => dates.clone(),
-                (Some(_), None) if partial_cost => "Partial estimate".to_owned(),
-                (Some(_), None) => "API list rate".to_owned(),
+            // The `≥` or `>` on the figure already says lower bound; the line says what it covers.
+            match (estimated, &dates) {
+                (false, _) => "Unavailable".to_owned(),
+                (true, Some(dates)) => dates.clone(),
+                (true, None) if partial_cost => "Partial estimate".to_owned(),
+                (true, None) => "API list rate".to_owned(),
             },
             exact_cost,
         ),
@@ -404,7 +427,9 @@ pub(super) fn overview(ui: &mut egui::Ui, s: &Snapshot) {
         (
             "Busiest day",
             busiest
-                .map(|d| cell::number(d.totals.tokens, false))
+                .map(|d| {
+                    cell::tokens(d.totals.tokens, d.totals.tokens_known, d.totals.partial).compact
+                })
                 .unwrap_or_else(|| "Unavailable".into()),
             busiest
                 .map(|d| format!("{} · tokens", short_date(d.date)))

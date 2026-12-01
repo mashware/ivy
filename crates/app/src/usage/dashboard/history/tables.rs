@@ -315,8 +315,8 @@ pub(in crate::usage::dashboard) fn models(
 ) -> bool {
     let mut submitted = false;
     let meta = format!(
-        "{} models · {} tokens · {}{}{}",
-        s.models.len(),
+        "{} · {} tokens · {}{}{}",
+        count_of(s.models.len(), "model"),
         cell::total_tokens(&s.totals).compact,
         cell::cost(&s.totals).compact,
         range_dates(s)
@@ -365,7 +365,7 @@ pub(in crate::usage::dashboard) fn models(
                         .position(|m| std::ptr::eq(m, model))
                         .unwrap_or(0);
                     let color = chart::series_color(s, index);
-                    let row = figure_row(ui, grid, 53.0, &model.totals, &model.label);
+                    let row = figure_row(ui, grid, 53.0, &model.totals, &format!("model-{index}"));
                     let rect = cell_rect(row, grid.columns[0]);
                     let line = egui::Rect::from_min_size(
                         egui::pos2(rect.left(), rect.top() + 12.0),
@@ -401,7 +401,15 @@ pub(in crate::usage::dashboard) fn models(
                     if rest.width() > 0.0 {
                         let galley = style::truncated(
                             ui,
-                            &format!("{}{note}", provider(model.provider)),
+                            &format!(
+                                "{}{note}{}",
+                                provider(model.provider),
+                                if model.totals.partial {
+                                    " · partial"
+                                } else {
+                                    ""
+                                }
+                            ),
                             13.0,
                             p.muted,
                             rest.width(),
@@ -452,14 +460,20 @@ pub(in crate::usage::dashboard) fn models(
 }
 
 fn day_label(day: &usage_core::Day) -> String {
-    let mark = if day.totals.partial {
-        " · partial"
-    } else if day.date == chrono::Local::now().date_naive() {
-        " · today"
-    } else {
-        ""
-    };
-    format!("{}{mark}", short_date(day.date))
+    format!(
+        "{}{}{}",
+        short_date(day.date),
+        if day.totals.partial {
+            " · partial"
+        } else {
+            ""
+        },
+        if day.date == chrono::Local::now().date_naive() {
+            " · today"
+        } else {
+            ""
+        }
+    )
 }
 
 pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {

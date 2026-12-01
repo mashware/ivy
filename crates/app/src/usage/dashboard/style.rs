@@ -127,7 +127,7 @@ pub(super) fn palette(ui: &egui::Ui) -> Palette {
     }
 }
 
-/// Row separators sit between card and border: `#22262a` on the default artboard.
+/// Row separators sit halfway between the card fill and its border, as the artboard draws them.
 pub(super) fn rule(ui: &egui::Ui) -> Color32 {
     let p = palette(ui);
     p.card.lerp_to_gamma(p.line, 0.5)
@@ -205,10 +205,17 @@ pub(super) fn card_header(
 
 pub(super) fn link(ui: &mut egui::Ui, text: &str) -> egui::Response {
     let p = palette(ui);
-    let response = ui.add(
+    let label = ui.add(
         egui::Label::new(egui::RichText::new(text).size(12.0).color(p.muted))
             .sense(egui::Sense::click()),
     );
+    // The card header lays text rows at their glyph height; give the click a usable margin.
+    let response = label.clone()
+        | ui.interact(
+            label.rect.expand2(egui::vec2(4.0, 4.0)),
+            label.id.with("target"),
+            egui::Sense::click(),
+        );
     if response.hovered() {
         ui.painter().hline(
             response.rect.x_range(),
@@ -257,7 +264,7 @@ pub(super) fn text_width(ui: &egui::Ui, text: &str, font: egui::FontId) -> f32 {
         .ceil()
 }
 
-/// Paints `text` inside `rect` and nowhere else; the full text is the hover.
+/// Paints `text` inside `rect` and nowhere else; callers attach the full text with `hover`.
 pub(super) fn paint_text(
     ui: &egui::Ui,
     rect: egui::Rect,

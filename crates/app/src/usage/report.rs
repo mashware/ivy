@@ -349,11 +349,15 @@ pub(super) fn observe(view: &mut View, ui: &egui::Ui, start: usize) {
         super::dashboard::Page::Models if has("fixture-model-") => Some(2),
         super::dashboard::Page::Daily
             if text.iter().any(|t| {
-                // A painted row label: the table's short date, `Nov 27`, alone or with its mark.
-                let date: Vec<_> = t.split(' ').take(2).collect();
-                date.len() == 2
+                // A painted row label and nothing else: the short date, `Nov 27`, with at most its
+                // marks. The card's meta also starts with a date, and is painted with no rows.
+                let date = t
+                    .trim_end_matches(" · today")
+                    .trim_end_matches(" · partial");
+                let words: Vec<_> = date.split(' ').collect();
+                words.len() == 2
                     && chrono::NaiveDate::parse_from_str(
-                        &format!("{} {} 2000", date[0], date[1]),
+                        &format!("{} {} 2000", words[0], words[1]),
                         "%b %d %Y",
                     )
                     .is_ok()

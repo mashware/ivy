@@ -90,12 +90,16 @@ pub(super) fn header(view: &mut View, ui: &mut egui::Ui) -> bool {
                 ui.spacing_mut().item_spacing.x = 16.0;
                 style::heading(ui, "AI usage", 18.0);
                 provider_segments(view, ui);
-                filter_chip(view, ui);
                 let right_width = if wide {
-                    collected_width(ui, &collected) + range_width(view, ui) + 32.0 + 2.0 * 16.0
+                    style::text_width(ui, &collected, egui::FontId::proportional(12.0))
+                        + range_width(view, ui)
+                        + 32.0
+                        + 2.0 * 16.0
                 } else {
                     32.0
                 };
+                // Reserved before the chip: a long model name must never push Close out.
+                filter_chip(view, ui, ui.available_width() - right_width - 16.0);
                 ui.add_space((ui.available_width() - right_width).max(0.0));
                 if wide {
                     range_control(view, ui);
@@ -199,12 +203,11 @@ fn provider_segments(view: &mut View, ui: &mut egui::Ui) {
                     (Some(Provider::Codex), "Codex", style::CODEX),
                 ] {
                     let selected = view.provider == provider;
-                    let text =
-                        egui::RichText::new(label).color(if selected { p.ink } else { p.muted });
+                    let ink = if selected { p.ink } else { p.muted };
                     let galley = ui.painter().layout_no_wrap(
                         label.to_owned(),
                         egui::FontId::proportional(13.0),
-                        p.ink,
+                        ink,
                     );
                     let size = egui::vec2(12.0 + 8.0 + 6.0 + galley.size().x + 12.0, 28.0);
                     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
@@ -216,13 +219,9 @@ fn provider_segments(view: &mut View, ui: &mut egui::Ui) {
                         4.0,
                         color,
                     );
-                    ui.painter().text(
-                        egui::pos2(rect.left() + 26.0, rect.center().y),
-                        egui::Align2::LEFT_CENTER,
-                        text.text(),
-                        egui::FontId::proportional(13.0),
-                        if selected { p.ink } else { p.muted },
-                    );
+                    let at =
+                        egui::pos2(rect.left() + 26.0, rect.center().y - galley.size().y / 2.0);
+                    ui.painter().galley(at, galley, ink);
                     if response
                         .on_hover_cursor(egui::CursorIcon::PointingHand)
                         .clicked()
@@ -235,12 +234,18 @@ fn provider_segments(view: &mut View, ui: &mut egui::Ui) {
 }
 
 /// An applied exact-model filter scopes every historical view, so it stays visible and removable
-/// in the shared header; it is set from the Models card.
-fn filter_chip(view: &mut View, ui: &mut egui::Ui) {
+/// in the shared header on those views; it is set from the Models card. Allowances and Sources
+/// are not scoped by it, so it is not shown over them.
+fn filter_chip(view: &mut View, ui: &mut egui::Ui, max_width: f32) {
     let Some(model) = view.applied_model.clone() else {
         return;
     };
+    if !view.dashboard.page.historical() {
+        return;
+    }
     let p = style::palette(ui);
+    let clear = style::text_width(ui, "Clear", egui::FontId::proportional(12.0));
+    let label_width = (max_width - 16.0 - 6.0 - clear).max(40.0);
     egui::Frame::new()
         .fill(p.base)
         .stroke(egui::Stroke::new(1.0, p.line))
@@ -249,14 +254,11 @@ fn filter_chip(view: &mut View, ui: &mut egui::Ui) {
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             ui.horizontal(|ui| {
-                ui.add(
-                    egui::Label::new(
-                        egui::RichText::new(format!("Model: {model}"))
-                            .size(12.0)
-                            .color(p.ink),
-                    )
-                    .truncate(),
-                );
+                let text = format!("Model: {model}");
+                let galley = style::truncated(ui, &text, 12.0, p.ink, label_width);
+                let (rect, response) = ui.allocate_exact_size(galley.size(), egui::Sense::hover());
+                ui.painter().galley(rect.min, galley, p.ink);
+                response.on_hover_text(text);
                 if style::link(ui, "Clear")
                     .on_hover_text("Clear model filter")
                     .clicked()
@@ -270,14 +272,11 @@ fn filter_chip(view: &mut View, ui: &mut egui::Ui) {
 
 fn range_width(view: &View, ui: &egui::Ui) -> f32 {
     if view.dashboard.page == Page::Hourly {
-        ui.painter()
-            .layout_no_wrap(
-                "Last 7 days · local hours".into(),
-                egui::FontId::proportional(12.0),
-                egui::Color32::WHITE,
-            )
-            .size()
-            .x
+        style::text_width(
+            ui,
+            "Last 7 days · local hours",
+            egui::FontId::proportional(12.0),
+        )
     } else {
         40.0 + 8.0 + ui.spacing().combo_width + 24.0
     }
@@ -288,10 +287,12 @@ fn range_control(view: &mut View, ui: &mut egui::Ui) {
         style::note(ui, "Last 7 days · local hours");
         return;
     }
+    // From the requested period, not the snapshot: while a new range loads, the snapshot still
+    // describes the previous one.
     let dates = view
-        .snapshot
-        .as_ref()
-        .and_then(history::range_dates)
+        .effective_period()
+        .range()
+        .and_then(history::dates_of)
         .unwrap_or_else(|| "Date range unavailable".into());
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
@@ -315,8 +316,10 @@ fn range_control(view: &mut View, ui: &mut egui::Ui) {
     });
 }
 
-/// One "Collected" time for the providers in scope: the oldest successful sweep among those
-/// collecting, so the header never claims fresher data than one of them has (D138 amended).
+/// One "Collected" time for the providers in scope: the oldest successful sweep among those whose
+/// figures can be on screen, so the header never claims fresher data than one of them has (D138
+/// amended). A provider whose collection is off still counts when it has a sweep: its retained
+/// history is still in the figures.
 pub(super) fn collected_text(
     scope: Option<Provider>,
     sources: [(Provider, bool, Option<i64>); 2],
@@ -327,26 +330,44 @@ pub(super) fn collected_text(
         .into_iter()
         .filter(|(provider, _, _)| scope.is_none_or(|s| s == *provider));
     let mut detail = Vec::new();
-    let mut collecting = false;
+    let mut counted = false;
     let mut never = false;
+    let mut unreadable = false;
     let mut oldest: Option<i64> = None;
     for (provider, enabled, at) in in_scope {
         let name = history::provider(provider);
-        detail.push(match (enabled, at.and_then(local)) {
-            (false, _) => format!("{name}: collection off"),
-            (true, Some(at)) => format!("{name}: collected {}", at.format("%b %d %H:%M %Z")),
+        let when = at.map(|ms| {
+            local(ms)
+                .map(|at| at.format("%b %d %H:%M %Z").to_string())
+                .unwrap_or_else(|| "at an unreadable time".into())
+        });
+        detail.push(match (enabled, &when) {
+            (false, Some(when)) => format!("{name}: collection off, last collected {when}"),
+            (false, None) => format!("{name}: collection off"),
+            (true, Some(when)) => format!("{name}: collected {when}"),
             (true, None) => format!("{name}: not collected yet"),
         });
-        if enabled {
-            collecting = true;
-            match at {
-                Some(at) => oldest = Some(oldest.map_or(at, |o| o.min(at))),
-                None => never = true,
+        match at {
+            Some(ms) => {
+                counted = true;
+                unreadable |= local(ms).is_none();
+                oldest = Some(oldest.map_or(ms, |o| o.min(ms)));
             }
+            None if enabled => {
+                counted = true;
+                never = true;
+            }
+            None => {}
         }
     }
-    let label = match (collecting, never, oldest.and_then(local), local(now_ms)) {
+    let label = match (
+        counted,
+        never || unreadable,
+        oldest.and_then(local),
+        local(now_ms),
+    ) {
         (false, _, _, _) => "Collection off".to_owned(),
+        (true, true, _, _) if unreadable => "Collected time unreadable".to_owned(),
         (true, true, _, _) | (true, false, None, _) => "Not collected yet".to_owned(),
         (true, false, Some(at), Some(now)) if at.date_naive() == now.date_naive() => {
             format!("Collected {}", at.format("%H:%M"))
@@ -358,7 +379,8 @@ pub(super) fn collected_text(
 
 fn collected(view: &View) -> (String, String) {
     let Some(s) = view.snapshot.as_ref() else {
-        return ("Not collected yet".into(), "Not collected yet".into());
+        // Nothing has been read yet: say that, not something about collection.
+        return ("Waiting for history".into(), "Waiting for history".into());
     };
     collected_text(
         view.provider,
@@ -368,17 +390,6 @@ fn collected(view: &View) -> (String, String) {
         ],
         chrono::Utc::now().timestamp_millis(),
     )
-}
-
-fn collected_width(ui: &egui::Ui, label: &str) -> f32 {
-    ui.painter()
-        .layout_no_wrap(
-            label.to_owned(),
-            egui::FontId::proportional(12.0),
-            egui::Color32::WHITE,
-        )
-        .size()
-        .x
 }
 
 fn collected_label(ui: &mut egui::Ui, label: &str, detail: &str) {

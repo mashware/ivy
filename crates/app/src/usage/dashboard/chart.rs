@@ -153,21 +153,23 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
     );
     let (dates, _) =
         ui.allocate_exact_size(egui::vec2(area.width(), 16.0), egui::Sense::hover());
-    let middle = first + chrono::Duration::days((last - first).num_days() / 2);
-    for (date, align) in [
-        (first, egui::Align2::LEFT_CENTER),
-        (middle, egui::Align2::CENTER_CENTER),
-        (last, egui::Align2::RIGHT_CENTER),
-    ] {
-        let x = match align {
-            egui::Align2::LEFT_CENTER => dates.left(),
-            egui::Align2::RIGHT_CENTER => dates.right(),
-            _ => dates.center().x,
-        };
+    // Labels name the days the bars draw: the bars stop at `count`, and the middle label sits
+    // under its own bar. A range too short for three distinct dates paints only the distinct ones.
+    let days = count as i64;
+    let middle = (days - 1) / 2;
+    let bar_x = |day: i64| area.left() + (day as f32 + 0.5) * step;
+    let mut labels = vec![(0, egui::Align2::LEFT_CENTER, dates.left())];
+    if middle > 0 && middle < days - 1 {
+        labels.push((middle, egui::Align2::CENTER_CENTER, bar_x(middle)));
+    }
+    if days > 1 {
+        labels.push((days - 1, egui::Align2::RIGHT_CENTER, dates.right()));
+    }
+    for (day, align, x) in labels {
         ui.painter().text(
             egui::pos2(x, dates.center().y),
             align,
-            history::short_date(date),
+            history::short_date(first + chrono::Duration::days(day)),
             egui::FontId::proportional(12.0),
             super::style::palette(ui).muted,
         );
@@ -176,9 +178,22 @@ pub(super) fn paint(ui: &mut egui::Ui, s: &Snapshot, metric: &mut Metric) {
         ui.spacing_mut().item_spacing.x = 6.0;
         for (index, model) in s.models.iter().enumerate() {
             super::style::dot(ui, colors[index]);
+            // Each provider has its own "Unknown model" and "Other models": name the provider
+            // when the label alone would not tell two series apart.
+            let shared = s
+                .models
+                .iter()
+                .filter(|m| m.label == model.label)
+                .count()
+                > 1;
             ui.small(format!(
-                "{}{}",
+                "{}{}{}",
                 model.label,
+                if shared {
+                    format!(" · {}", history::provider(model.provider))
+                } else {
+                    String::new()
+                },
                 if model.group == GroupKind::Other {
                     " (combined remainder)"
                 } else {

@@ -571,6 +571,8 @@ fn models_place_complete_named_estimates_before_unranked_partial_and_typed_remai
     let s = view.snapshot.as_mut().unwrap();
     let mut partial = totals(900, 999.0);
     partial.estimate.as_mut().unwrap().partial = true;
+    // Coverage-partial too, so the row carries the same mark a partial day does.
+    partial.partial = true;
     s.models = vec![
         Model {
             provider: Provider::Claude,
@@ -606,6 +608,7 @@ fn models_place_complete_named_estimates_before_unranked_partial_and_typed_remai
     let partial = find(&painted, "partial-model");
     let remainder = find(&painted, "remainder");
     find(&painted, "Claude Code · combined remainder");
+    find(&painted, "Claude Code · partial");
     assert!(named.rect.top() < complete.rect.top());
     assert!(complete.rect.top() < partial.rect.top());
     assert!(complete.rect.top() < remainder.rect.top());
@@ -818,24 +821,37 @@ fn collected_time_is_the_oldest_collecting_source_and_names_an_earlier_day() {
     assert_eq!(label, expected);
     assert!(detail.contains("Claude Code: collected") && detail.contains("Codex: collected"));
     let days = 86_400_000;
-    let (label, _) = collected_text(
+    // A provider whose collection is off still has its retained history on screen, so its last
+    // sweep counts: an older one sets the time even though the collecting provider is newer.
+    let (label, detail) = collected_text(
         None,
         [
-            (Provider::Claude, true, Some(now - 3 * days)),
-            (Provider::Codex, false, Some(now)),
+            (Provider::Claude, true, Some(now)),
+            (Provider::Codex, false, Some(now - 5 * days)),
         ],
         now,
     );
     assert_eq!(
         label,
-        local(now - 3 * days)
+        local(now - 5 * days)
             .format("Collected %b %-d %H:%M")
             .to_string()
     );
+    assert!(detail.contains("Codex: collection off, last collected"));
+    // Off and never collected contributes nothing, and is not "never collected" either.
+    let (label, _) = collected_text(
+        None,
+        [
+            (Provider::Claude, true, Some(now)),
+            (Provider::Codex, false, None),
+        ],
+        now,
+    );
+    assert_eq!(label, local(now).format("Collected %H:%M").to_string());
     let (label, detail) = collected_text(
         None,
         [
-            (Provider::Claude, false, Some(now)),
+            (Provider::Claude, false, None),
             (Provider::Codex, false, None),
         ],
         now,
@@ -882,11 +898,19 @@ fn every_calendar_range_names_its_scope_and_rejects_late_range_model_or_granular
         find(&painted, "240");
         find(
             &painted,
-            &format!(
-                "{} → {}",
-                short(local_date(range.start_ms)),
-                short(local_date(range.end_ms - 1))
-            ),
+            &{
+                use chrono::Datelike;
+                let (first, last) = (local_date(range.start_ms), local_date(range.end_ms - 1));
+                // A range that crosses a year names both years, or 365 days reads `Dec 2 → Dec 1`.
+                let day = |d: chrono::NaiveDate| {
+                    if first.year() == last.year() {
+                        short(d)
+                    } else {
+                        d.format("%b %-d, %Y").to_string()
+                    }
+                };
+                format!("{} → {}", day(first), day(last))
+            },
         );
         let selected = view.snapshot.clone();
         for mismatch in ["range", "model", "granularity"] {
@@ -1185,6 +1209,74 @@ fn a_model_filter_set_in_models_shows_in_the_header_and_clears_there() {
     assert!(painted.iter().all(|t| t.value != "Model: model-alpha"));
 }
 
+#[test]
+fn a_long_model_filter_never_pushes_close_out_of_reach() {
+    for size in [egui::vec2(960.0, 640.0), egui::vec2(1100.0, 740.0)] {
+        let ctx = egui::Context::default();
+        let mut view = fixture();
+        view.applied_model = Some("m".repeat(120));
+        let painted = settled(&mut view, &ctx, size);
+        let title = find(&painted, "AI usage").rect;
+        let close = painted
+            .iter()
+            .find(|t| t.value.is_empty() && t.rect.top() < title.bottom())
+            .expect("close control")
+            .rect;
+        assert!(close.right() <= size.x - 16.0, "{close:?} at {size:?}");
+        click(&mut view, &ctx, size, close.center());
+        assert!(!view.open, "Close did not close at {size:?}");
+    }
+}
+
+#[test]
+fn the_model_chip_shows_only_over_views_it_scopes() {
+    let size = egui::vec2(1100.0, 740.0);
+    let ctx = egui::Context::default();
+    let mut view = fixture();
+    view.applied_model = Some("model-alpha".into());
+    for (page, shown) in [
+        (Page::Daily, true),
+        (Page::Allowances, false),
+        (Page::Sources, false),
+    ] {
+        view.dashboard.page = page;
+        view.hide_result = false;
+        let painted = settled(&mut view, &ctx, size);
+        assert_eq!(
+            painted.iter().any(|t| t.value == "Model: model-alpha"),
+            shown,
+            "{page:?}"
+        );
+    }
+}
+
+#[test]
+fn rows_with_the_same_label_keep_their_own_exact_figures() {
+    let size = egui::vec2(1100.0, 740.0);
+    let mut view = fixture();
+    view.dashboard.page = Page::Models;
+    let s = view.snapshot.as_mut().unwrap();
+    s.models = [(Provider::Claude, 1_234_567), (Provider::Codex, 7_654_321)]
+        .into_iter()
+        .map(|(provider, tokens)| Model {
+            provider,
+            label: "Unknown model".into(),
+            group: GroupKind::Unknown,
+            totals: totals(tokens, 1.0),
+        })
+        .collect();
+    prepare(&mut view);
+    let ctx = egui::Context::default();
+    let painted = settled(&mut view, &ctx, size);
+    let cell = find(&painted, "7.65M").rect.center();
+    let hover = hovered(&mut view, &ctx, size, cell);
+    find(&hover, "7654321");
+    assert!(
+        hover.iter().all(|t| t.value != "1234567"),
+        "another row's figure on hover: {hover:?}"
+    );
+}
+
 mod cell_formats {
     use super::super::history::cell::*;
     use usage_core::Totals;
@@ -1199,6 +1291,8 @@ mod cell_formats {
             (812_400_000, "812M"),
             (1_284_000_000, "1.28B"),
             (999_999, "1.00M"),
+            (9_996, "10.0K"),
+            (99_960, "100K"),
         ] {
             assert_eq!(number(value, false), expected, "{value}");
         }
