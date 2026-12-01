@@ -228,8 +228,10 @@ fn chart_and_legend_paint_distinct_colors_for_each_same_provider_model() {
     let s = view.snapshot.as_mut().unwrap();
     let day = Local::now().date_naive();
     s.models = [
+        (Provider::Claude, "Claude Opus 4.7"),
         (Provider::Claude, "Claude Sonnet 4.5"),
         (Provider::Claude, "Claude Sonnet 4.6"),
+        (Provider::Claude, "Claude Haiku 4.5"),
         (Provider::Codex, "GPT-5.3 Codex"),
         (Provider::Codex, "GPT-5.4 Codex"),
     ]
@@ -243,9 +245,9 @@ fn chart_and_legend_paint_distinct_colors_for_each_same_provider_model() {
     .collect();
     s.daily = vec![Day {
         date: day,
-        totals: super::tests::totals(400, 4.0),
+        totals: super::tests::totals(600, 6.0),
     }];
-    s.day_models = (0..4)
+    s.day_models = (0..6)
         .map(|group_index| DayModel {
             date: day,
             group_index,
@@ -288,9 +290,13 @@ fn chart_and_legend_paint_distinct_colors_for_each_same_provider_model() {
                 collect(&shape.shape, shape.clip_rect, &mut labels, &mut rects);
                 circles(&shape.shape, &mut dots);
             }
-            let colors: Vec<_> = (0..4).map(|i| chart::series_color(s, i)).collect();
-            assert_ne!(colors[0], colors[1]);
-            assert_ne!(colors[2], colors[3]);
+            let colors: Vec<_> = (0..6).map(|i| chart::series_color(s, i)).collect();
+            assert_eq!(colors[0], style::rgb(0xd97757));
+            assert_eq!(colors[1], style::rgb(0xf0b99a));
+            assert_eq!(colors[3], style::rgb(0xc9b8ae));
+            assert_eq!(colors[4], style::rgb(0x4ea1ff));
+            assert_ne!(colors[1], colors[2]);
+            assert_ne!(colors[4], colors[5]);
             for (i, model) in s.models.iter().enumerate() {
                 let label = labels
                     .iter()

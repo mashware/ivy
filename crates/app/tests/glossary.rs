@@ -474,6 +474,10 @@ const GLOSSARY_PENDING_FILES: &[&str] = &[
 /// What *can* be enforced here is a **file** name, and [`no_retired_file_name_is_still_cited`] reads
 /// this file for exactly that — it found two.
 const CITATIONS_CHECKED: &[(&str, &str)] = &[
+    ("app/src/usage/dashboard/style.rs", "app"),
+    ("app/src/usage/dashboard/fidelity_tests.rs", "app"),
+    ("app/src/usage/dashboard/history/tables.rs", "app"),
+    ("app/src/usage/dashboard/visual_tests.rs", "app"),
     ("app/src/usage/dashboard.rs", "app"),
     ("app/src/usage/dashboard/chart.rs", "app"),
     ("app/src/usage/dashboard/history.rs", "app"),
