@@ -8,7 +8,7 @@ use super::wire::{self, Incoming};
 use super::{Answer, Dialogs, Event, HelperList, HelperMailbox, Inbox, Initial, Message, helpers};
 use serde_json::{Value, json};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
@@ -139,7 +139,8 @@ pub(super) fn run(
     if stopped.try_recv().is_ok() {
         return Ok(());
     }
-    let mut command = Command::new(program);
+    let mut command =
+        super::super::super::gentle::command(&program).map_err(|error| error.to_string())?;
     command
         .args(["--mode", "rpc"])
         .current_dir(cwd)
@@ -618,4 +619,43 @@ mod tests {
         assert_eq!(feed.take(0), [None, None]);
         assert_eq!(feed.take(1), [Some(json!({"seq":1,"owner":"B"})), None]);
     }
+}
+
+// Linux's exact env-node form and interpreter candidates are intentionally platform scoped.
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn rpc_env_node_launch_reaches_the_selected_script() {
+    use super::Session;
+    use crate::chrome::gentle::node_tests;
+    node_tests::isolated(
+        "chrome::gentle_task::transport::process::rpc_env_node_launch_reaches_the_selected_script",
+        |root, case| {
+            let mut session = Session::start_installed(
+                root.join("project with spaces;literal"),
+                "literal task ; $(do not execute)".into(),
+                Arc::new(|| {}),
+            )
+            .unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                match session.try_event() {
+                    Some(Event::Handled) if !node_tests::missing(case) => break,
+                    Some(Event::Closed(reason)) if node_tests::missing(case) => {
+                        assert!(reason.contains("requires Node"));
+                        assert!(!root.join("node-observed").exists());
+                        return;
+                    }
+                    Some(Event::Closed(reason)) => panic!("{reason}"),
+                    _ => {}
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "no receipt from the selected script"
+                );
+                thread::sleep(Duration::from_millis(5));
+            }
+            node_tests::verify(root, case, true);
+            drop(session);
+        },
+    );
 }
