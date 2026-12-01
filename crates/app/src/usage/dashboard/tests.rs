@@ -400,7 +400,10 @@ fn hourly_rows_keep_dst_offsets_and_header_collection_times_are_independent() {
     let oldest = chrono::DateTime::from_timestamp_millis(1_800_000_000_000)
         .unwrap()
         .with_timezone(&Local);
-    let label = find(&painted, &format!("Collected {}", oldest.format("%b %-d %H:%M")));
+    let label = find(
+        &painted,
+        &format!("Collected {}", oldest.format("%b %-d %H:%M")),
+    );
     let hover = hovered(&mut view, &ctx, size, label.rect.center());
     for provider in ["Claude Code: collected", "Codex: collected"] {
         assert!(
@@ -768,7 +771,10 @@ fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible
         let painted = settled(&mut view, &ctx, size);
         find(&painted, expected);
         assert_eq!(
-            painted.iter().filter(|t| t.value.starts_with("Collected")).count(),
+            painted
+                .iter()
+                .filter(|t| t.value.starts_with("Collected"))
+                .count(),
             1,
             "one collected time for {provider:?}"
         );
@@ -822,7 +828,9 @@ fn collected_time_is_the_oldest_collecting_source_and_names_an_earlier_day() {
     );
     assert_eq!(
         label,
-        local(now - 3 * days).format("Collected %b %-d %H:%M").to_string()
+        local(now - 3 * days)
+            .format("Collected %b %-d %H:%M")
+            .to_string()
     );
     let (label, detail) = collected_text(
         None,
@@ -1110,10 +1118,72 @@ fn compact_cost_keeps_partial_lower_bounds_and_positive_values_distinct() {
     }
 }
 
+#[test]
+fn overview_links_open_their_views_and_the_limit_banner_opens_sources() {
+    let size = egui::vec2(1100.0, 740.0);
+    for (link, page) in [("All models", Page::Models), ("Details", Page::Allowances)] {
+        let ctx = egui::Context::default();
+        let mut view = fixture();
+        let painted = settled(&mut view, &ctx, size);
+        click(&mut view, &ctx, size, find(&painted, link).rect.center());
+        assert_eq!(view.dashboard.page, page, "{link}");
+    }
+    let ctx = egui::Context::default();
+    let mut view = fixture();
+    view.snapshot.as_mut().unwrap().status = Status::Limit;
+    let painted = settled(&mut view, &ctx, size);
+    find(&painted, status_label(Status::Limit));
+    assert!(painted.iter().any(|t| t.value.starts_with("Figures cover ")));
+    let tab = find(&painted, "Sources").rect;
+    let banner = painted
+        .iter()
+        .find(|t| t.value == "Sources" && t.rect.top() > tab.bottom())
+        .expect("banner link");
+    click(&mut view, &ctx, size, banner.rect.center());
+    assert_eq!(view.dashboard.page, Page::Sources);
+}
+
+#[test]
+fn a_model_filter_set_in_models_shows_in_the_header_and_clears_there() {
+    let size = egui::vec2(1100.0, 740.0);
+    let ctx = egui::Context::default();
+    let mut view = fixture();
+    view.dashboard.page = Page::Models;
+    let painted = settled(&mut view, &ctx, size);
+    let field = find(&painted, "Filter by exact model name").rect.center();
+    click(&mut view, &ctx, size, field);
+    pass(
+        &mut view,
+        &ctx,
+        size,
+        vec![egui::Event::Text("model-alpha".into())],
+    );
+    pass(
+        &mut view,
+        &ctx,
+        size,
+        vec![egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    assert_eq!(view.applied_model.as_deref(), Some("model-alpha"));
+    assert!(view.hide_result, "a new filter asks for a new comparison");
+    view.dashboard.page = Page::Daily;
+    let painted = settled(&mut view, &ctx, size);
+    find(&painted, "Model: model-alpha");
+    click(&mut view, &ctx, size, find(&painted, "Clear").rect.center());
+    assert_eq!(view.applied_model, None);
+    let painted = settled(&mut view, &ctx, size);
+    assert!(painted.iter().all(|t| t.value != "Model: model-alpha"));
+}
+
 mod cell_formats {
     use super::super::history::cell::*;
     use usage_core::Totals;
-
 
     #[test]
     fn complete_tokens_round_to_three_significant_figures() {

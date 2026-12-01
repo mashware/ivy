@@ -108,7 +108,11 @@ fn columns<'a>(
     let mut mins = FIGURES.map(|title| text_width(ui, title, egui::FontId::proportional(12.0)));
     for t in rows {
         for (min, figure) in mins.iter_mut().zip(figures(t)) {
-            *min = min.max(text_width(ui, &figure.compact, egui::FontId::monospace(MONO)));
+            *min = min.max(text_width(
+                ui,
+                &figure.compact,
+                egui::FontId::monospace(MONO),
+            ));
         }
     }
     let mut out = vec![Column {
@@ -135,7 +139,10 @@ fn columns<'a>(
 }
 
 fn cell_rect(row: egui::Rect, (x, width): (f32, f32)) -> egui::Rect {
-    egui::Rect::from_min_size(egui::pos2(row.left() + x, row.top()), egui::vec2(width, row.height()))
+    egui::Rect::from_min_size(
+        egui::pos2(row.left() + x, row.top()),
+        egui::vec2(width, row.height()),
+    )
 }
 
 /// Paints `text` inside `rect` and nowhere else; the full text is the hover.
@@ -180,7 +187,12 @@ pub(in crate::usage::dashboard) fn truncated(
     ui.fonts_mut(|f| f.layout_job(job))
 }
 
-fn hover(ui: &egui::Ui, rect: egui::Rect, id: impl std::hash::Hash + std::fmt::Debug, text: String) {
+fn hover(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    text: String,
+) {
     ui.interact(rect, ui.id().with(id), egui::Sense::hover())
         .on_hover_text(text);
 }
@@ -193,7 +205,8 @@ fn header_row(ui: &mut egui::Ui, grid: &Grid, columns: &[Column]) {
     );
     let stroke = egui::Stroke::new(1.0, p.line);
     ui.painter().hline(row.x_range(), row.top() + 0.5, stroke);
-    ui.painter().hline(row.x_range(), row.bottom() - 0.5, stroke);
+    ui.painter()
+        .hline(row.x_range(), row.bottom() - 0.5, stroke);
     for (column, place) in columns.iter().zip(&grid.columns) {
         paint_text(
             ui,
@@ -207,7 +220,13 @@ fn header_row(ui: &mut egui::Ui, grid: &Grid, columns: &[Column]) {
 }
 
 /// Allocates one body row, paints its six figures and returns its rectangle for the label cells.
-fn figure_row(ui: &mut egui::Ui, grid: &Grid, height: f32, totals: &Totals, id: &str) -> egui::Rect {
+fn figure_row(
+    ui: &mut egui::Ui,
+    grid: &Grid,
+    height: f32,
+    totals: &Totals,
+    id: &str,
+) -> egui::Rect {
     let (row, _) = ui.allocate_exact_size(
         egui::vec2(grid.width.max(ui.available_width()), height),
         egui::Sense::hover(),
@@ -221,7 +240,14 @@ fn figure_row(ui: &mut egui::Ui, grid: &Grid, height: f32, totals: &Totals, id: 
             4 => p.ink,
             _ => style::readable_ink(ui, p.green),
         };
-        paint_text(ui, rect, &figure.compact, egui::FontId::monospace(MONO), color, true);
+        paint_text(
+            ui,
+            rect,
+            &figure.compact,
+            egui::FontId::monospace(MONO),
+            color,
+            true,
+        );
         hover(ui, rect, (id, i), figure.exact);
     }
     ui.painter().hline(
@@ -250,8 +276,11 @@ fn footer(ui: &mut egui::Ui, s: &Snapshot, bottom: f32, caveat: &str, count: Opt
         egui::vec2(ui.available_width(), FOOTER_HEIGHT),
         egui::Sense::hover(),
     );
-    ui.painter()
-        .hline(row.x_range(), row.top() + 0.5, egui::Stroke::new(1.0, p.line));
+    ui.painter().hline(
+        row.x_range(),
+        row.top() + 0.5,
+        egui::Stroke::new(1.0, p.line),
+    );
     let inner = row.shrink2(egui::vec2(PAD, 0.0));
     let mut summary_width = 0.0;
     if let Some(count) = count {
@@ -349,8 +378,14 @@ pub(in crate::usage::dashboard) fn models(
         s.models.len(),
         cell::total_tokens(&s.totals).compact,
         cell::cost(&s.totals).compact,
-        range_dates(s).map(|d| format!(" · {d}")).unwrap_or_default(),
-        if complete_rank(s) { "" } else { " · ranking incomplete" }
+        range_dates(s)
+            .map(|d| format!(" · {d}"))
+            .unwrap_or_default(),
+        if complete_rank(s) {
+            ""
+        } else {
+            " · ranking incomplete"
+        }
     );
     card(
         ui,
@@ -372,10 +407,14 @@ pub(in crate::usage::dashboard) fn models(
                             .char_limit(128)
                             .desired_width(220.0),
                     );
-                    submitted =
-                        input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    submitted = input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 });
-            let columns = columns(ui, ("Model", 2.2, 170.0), s.models.iter().map(|m| &m.totals), None);
+            let columns = columns(
+                ui,
+                ("Model", 2.2, 170.0),
+                s.models.iter().map(|m| &m.totals),
+                None,
+            );
             table(ui, "usage-model-detail", &columns, |ui, grid| {
                 let p = style::palette(ui);
                 for model in ranked(s, prepared) {
@@ -407,11 +446,13 @@ pub(in crate::usage::dashboard) fn models(
                     );
                     let name = truncated(ui, &model.label, 13.0, p.ink, name_rect.width());
                     let name_width = name.size().x;
-                    ui.painter().with_clip_rect(rect.intersect(ui.clip_rect())).galley(
-                        egui::pos2(name_rect.left(), line.center().y - name.size().y / 2.0),
-                        name,
-                        p.ink,
-                    );
+                    ui.painter()
+                        .with_clip_rect(rect.intersect(ui.clip_rect()))
+                        .galley(
+                            egui::pos2(name_rect.left(), line.center().y - name.size().y / 2.0),
+                            name,
+                            p.ink,
+                        );
                     let rest = egui::Rect::from_min_max(
                         egui::pos2(name_rect.left() + name_width + 8.0, line.top()),
                         name_rect.max,
@@ -424,11 +465,13 @@ pub(in crate::usage::dashboard) fn models(
                             p.muted,
                             rest.width(),
                         );
-                        ui.painter().with_clip_rect(rest.intersect(ui.clip_rect())).galley(
-                            egui::pos2(rest.left(), line.center().y - galley.size().y / 2.0),
-                            galley,
-                            p.muted,
-                        );
+                        ui.painter()
+                            .with_clip_rect(rest.intersect(ui.clip_rect()))
+                            .galley(
+                                egui::pos2(rest.left(), line.center().y - galley.size().y / 2.0),
+                                galley,
+                                p.muted,
+                            );
                     }
                     let bar = egui::Rect::from_min_size(
                         egui::pos2(rect.left(), line.bottom() + 6.0),
@@ -437,7 +480,10 @@ pub(in crate::usage::dashboard) fn models(
                     if let Some(share) = complete_share(s, &model.totals) {
                         ui.painter().rect_filled(bar, 2.0, style::rule(ui));
                         ui.painter().rect_filled(
-                            egui::Rect::from_min_size(bar.min, egui::vec2(bar.width() * share, 4.0)),
+                            egui::Rect::from_min_size(
+                                bar.min,
+                                egui::vec2(bar.width() * share, 4.0),
+                            ),
                             2.0,
                             color,
                         );
@@ -478,7 +524,9 @@ fn day_label(day: &usage_core::Day) -> String {
 pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) {
     let meta = format!(
         "{}newest first",
-        range_dates(s).map(|d| format!("{d} · ")).unwrap_or_default()
+        range_dates(s)
+            .map(|d| format!("{d} · "))
+            .unwrap_or_default()
     );
     card(
         ui,
@@ -503,7 +551,14 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                     let id = day.date.to_string();
                     let row = figure_row(ui, grid, 36.0, &day.totals, &id);
                     let date = cell_rect(row, grid.columns[0]);
-                    paint_text(ui, date, &day_label(day), egui::FontId::monospace(MONO), p.ink, false);
+                    paint_text(
+                        ui,
+                        date,
+                        &day_label(day),
+                        egui::FontId::monospace(MONO),
+                        p.ink,
+                        false,
+                    );
                     hover(
                         ui,
                         date,
@@ -511,7 +566,11 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                         format!(
                             "{}{}{}",
                             day.date,
-                            if day.totals.partial { " · partial coverage" } else { "" },
+                            if day.totals.partial {
+                                " · partial coverage"
+                            } else {
+                                ""
+                            },
                             if day.date == chrono::Local::now().date_naive() {
                                 " · today, ongoing"
                             } else {
@@ -534,11 +593,25 @@ pub(in crate::usage::dashboard) fn daily(ui: &mut egui::Ui, s: &Snapshot, prepar
                                 4.0,
                                 index.map_or(p.muted, |i| chart::series_color(s, i)),
                             );
-                            paint_text(ui, text, name, egui::FontId::proportional(12.0), p.ink, false);
+                            paint_text(
+                                ui,
+                                text,
+                                name,
+                                egui::FontId::proportional(12.0),
+                                p.ink,
+                                false,
+                            );
                             hover(ui, leader, (&id, "leader"), format!("{name} · most tokens"));
                         }
                         None => {
-                            paint_text(ui, leader, "—", egui::FontId::proportional(12.0), p.muted, true);
+                            paint_text(
+                                ui,
+                                leader,
+                                "—",
+                                egui::FontId::proportional(12.0),
+                                p.muted,
+                                true,
+                            );
                             hover(
                                 ui,
                                 leader,

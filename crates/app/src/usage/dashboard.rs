@@ -198,7 +198,8 @@ fn provider_segments(view: &mut View, ui: &mut egui::Ui) {
                     (Some(Provider::Codex), "Codex", style::CODEX),
                 ] {
                     let selected = view.provider == provider;
-                    let text = egui::RichText::new(label).color(if selected { p.ink } else { p.muted });
+                    let text =
+                        egui::RichText::new(label).color(if selected { p.ink } else { p.muted });
                     let galley = ui.painter().layout_no_wrap(
                         label.to_owned(),
                         egui::FontId::proportional(13.0),
@@ -209,8 +210,11 @@ fn provider_segments(view: &mut View, ui: &mut egui::Ui) {
                     if selected {
                         ui.painter().rect_filled(rect, 6.0, p.line);
                     }
-                    ui.painter()
-                        .circle_filled(egui::pos2(rect.left() + 16.0, rect.center().y), 4.0, color);
+                    ui.painter().circle_filled(
+                        egui::pos2(rect.left() + 16.0, rect.center().y),
+                        4.0,
+                        color,
+                    );
                     ui.painter().text(
                         egui::pos2(rect.left() + 26.0, rect.center().y),
                         egui::Align2::LEFT_CENTER,
@@ -218,7 +222,10 @@ fn provider_segments(view: &mut View, ui: &mut egui::Ui) {
                         egui::FontId::proportional(13.0),
                         if selected { p.ink } else { p.muted },
                     );
-                    if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    if response
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .clicked()
+                    {
                         view.provider = provider;
                     }
                 }
@@ -249,7 +256,10 @@ fn filter_chip(view: &mut View, ui: &mut egui::Ui) {
                     )
                     .truncate(),
                 );
-                if style::link(ui, "Clear").on_hover_text("Clear model filter").clicked() {
+                if style::link(ui, "Clear")
+                    .on_hover_text("Clear model filter")
+                    .clicked()
+                {
                     view.model_filter.clear();
                     view.applied_model = None;
                 }
@@ -411,7 +421,8 @@ fn banner(view: &mut View, ui: &mut egui::Ui) {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 12.0;
-                let (icon, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
+                let (icon, _) =
+                    ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
                 let stroke = egui::Stroke::new(1.5, ink);
                 ui.painter().add(egui::Shape::closed_line(
                     vec![
@@ -422,7 +433,10 @@ fn banner(view: &mut View, ui: &mut egui::Ui) {
                     stroke,
                 ));
                 ui.painter().line_segment(
-                    [icon.center() - egui::vec2(0.0, 2.0), icon.center() + egui::vec2(0.0, 1.5)],
+                    [
+                        icon.center() - egui::vec2(0.0, 2.0),
+                        icon.center() + egui::vec2(0.0, 1.5),
+                    ],
                     stroke,
                 );
                 ui.painter()
@@ -438,13 +452,18 @@ fn banner(view: &mut View, ui: &mut egui::Ui) {
                         }
                     },
                 );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let link = ui.add(
-                        egui::Label::new(egui::RichText::new("Sources").color(ink).underline())
-                            .sense(egui::Sense::click()),
-                    );
-                    open = link.on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
-                });
+                // Left to right with explicit space, as in `style::card_header`.
+                let link = egui::RichText::new("Sources").color(ink).underline();
+                let link_width = ui
+                    .painter()
+                    .layout_no_wrap("Sources".into(), egui::FontId::proportional(13.0), ink)
+                    .size()
+                    .x;
+                ui.add_space((ui.available_width() - link_width).max(0.0));
+                open = ui
+                    .add(egui::Label::new(link).sense(egui::Sense::click()))
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .clicked();
             });
         });
     if open {
@@ -490,7 +509,10 @@ pub(super) fn body(
         }
         Page::Allowances => {
             style::heading(ui, "Current subscription windows", 15.0);
-            style::note(ui, "Independent of the history date range · no allowance history is stored.");
+            style::note(
+                ui,
+                "Independent of the history date range · no allowance history is stored.",
+            );
             limits::paint(view, ui, theme);
             if ui.button("Manage in Sources").clicked() {
                 go = Some(Page::Sources);

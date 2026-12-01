@@ -106,7 +106,11 @@ fn card(ui: &mut egui::Ui, agent: chip::Agent, source: &chip::Source, sign_in: b
                 style::CODEX
             },
         );
-        style::heading(ui, &format!("{} · Subscription allowances", agent.name()), 15.0);
+        style::heading(
+            ui,
+            &format!("{} · Subscription allowances", agent.name()),
+            15.0,
+        );
     });
     if let Some(plan) = source.reading().and_then(|r| r.plan.as_deref()) {
         style::note(ui, format!("Plan: {plan}"));

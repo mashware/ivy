@@ -6,7 +6,7 @@ pub(super) mod cell {
     // form is truncated and carries `≥`, never rounded up past the evidence (D138).
 
     use super::{count, price, token_label};
-        use usage_core::Totals;
+    use usage_core::Totals;
 
     pub(in crate::usage::dashboard) struct Cell {
         pub compact: String,
@@ -47,11 +47,7 @@ pub(super) mod cell {
                 )
             };
         }
-        let text = format!(
-            "{:.*}",
-            decimals as usize,
-            value as f64 / unit as f64
-        );
+        let text = format!("{:.*}", decimals as usize, value as f64 / unit as f64);
         // Rounding 999.6K up reaches the next unit; say it in that unit instead of `1000K`.
         if text.starts_with("1000") && at > 0 {
             return number(UNITS[at - 1].0, false);
@@ -62,7 +58,11 @@ pub(super) mod cell {
     pub(in crate::usage::dashboard) fn tokens(value: u128, known: bool, partial: bool) -> Cell {
         Cell {
             compact: if known {
-                format!("{}{}", if partial { "≥" } else { "" }, number(value, partial))
+                format!(
+                    "{}{}",
+                    if partial { "≥" } else { "" },
+                    number(value, partial)
+                )
             } else {
                 "—".into()
             },
@@ -346,11 +346,9 @@ pub(super) fn overview(ui: &mut egui::Ui, s: &Snapshot) {
         s.daily.len().to_string()
     };
     let dates = range_dates(s).map(|d| d.replace(" – ", " → "));
-    let cache_share = (complete
-        && s.totals.tokens_known
-        && s.totals.cache_read_known
-        && s.totals.tokens > 0)
-        .then(|| s.totals.cache_read * 100 / s.totals.tokens);
+    let cache_share =
+        (complete && s.totals.tokens_known && s.totals.cache_read_known && s.totals.tokens > 0)
+            .then(|| s.totals.cache_read * 100 / s.totals.tokens);
     let streak = complete.then(|| {
         let mut longest = 0;
         let mut run = 0;
@@ -480,21 +478,16 @@ pub(super) fn top(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) -> bool 
                 .position(|m| std::ptr::eq(m, model))
                 .unwrap_or(0);
             let cost = cell::cost(&model.totals);
-            let (row, response) = ui.allocate_exact_size(
-                egui::vec2(ui.available_width(), 32.0),
-                egui::Sense::hover(),
-            );
+            let (row, response) = ui
+                .allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::hover());
             let painter = ui.painter_at(row);
             painter.circle_filled(
                 egui::pos2(row.left() + 4.0, row.center().y),
                 4.0,
                 super::chart::series_color(s, index),
             );
-            let cost_galley = painter.layout_no_wrap(
-                cost.compact.clone(),
-                egui::FontId::monospace(13.0),
-                green,
-            );
+            let cost_galley =
+                painter.layout_no_wrap(cost.compact.clone(), egui::FontId::monospace(13.0), green);
             let cost_left = row.right() - cost_galley.size().x;
             painter.galley(
                 egui::pos2(cost_left, row.center().y - cost_galley.size().y / 2.0),
@@ -502,8 +495,8 @@ pub(super) fn top(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) -> bool 
                 green,
             );
             let name_left = row.left() + 18.0;
-            let share = complete_share(s, &model.totals)
-                .map(|share| format!("{:.0}%", share * 100.0));
+            let share =
+                complete_share(s, &model.totals).map(|share| format!("{:.0}%", share * 100.0));
             let share_width = share.as_ref().map_or(0.0, |share| {
                 painter
                     .layout_no_wrap(share.clone(), egui::FontId::proportional(13.0), p.muted)
@@ -533,7 +526,11 @@ pub(super) fn top(ui: &mut egui::Ui, s: &Snapshot, prepared: &Prepared) -> bool 
                     p.muted,
                 );
             }
-            painter.hline(row.x_range(), row.bottom() - 0.5, egui::Stroke::new(1.0, rule));
+            painter.hline(
+                row.x_range(),
+                row.bottom() - 0.5,
+                egui::Stroke::new(1.0, rule),
+            );
             response.on_hover_text(format!(
                 "{} · {} · {}",
                 model.label,

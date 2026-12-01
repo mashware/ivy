@@ -165,7 +165,11 @@ fn model_numeric_cells_are_readable_on_the_painted_card() {
 fn short_history_cards_and_their_footers_reach_the_viewport_bottom() {
     for size in [egui::vec2(1100.0, 740.0), egui::vec2(800.0, 480.0)] {
         for (page, heading, caveat) in [
-            (Page::Models, "Models by estimated cost", "Estimated at API list rates"),
+            (
+                Page::Models,
+                "Models by estimated cost",
+                "Estimated at API list rates",
+            ),
             (Page::Daily, "Daily usage", "A day marked partial"),
             (Page::Hourly, "Hourly usage", "An hour marked partial"),
         ] {
@@ -432,6 +436,144 @@ fn overflowing_history_scrolls_while_navigation_and_close_stay_reachable() {
         assert!(
             closed.iter().all(|t| t.value != "AI usage"),
             "dialog still painted after close"
+        );
+    }
+}
+
+fn families(view: &mut View, size: egui::Vec2) -> Vec<(String, egui::FontFamily)> {
+    let ctx = egui::Context::default();
+    ctx.all_styles_mut(|s| s.animation_time = 0.0);
+    crate::fonts::install_bundled(&ctx);
+    let mut found = Vec::new();
+    for _ in 0..4 {
+        #[cfg(target_os = "linux")]
+        let mut launch = None;
+        let mut out = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                ..Default::default()
+            },
+            |ui| {
+                super::super::show(
+                    view,
+                    ui.ctx(),
+                    &Theme::default(),
+                    #[cfg(target_os = "linux")]
+                    &mut launch,
+                )
+            },
+        );
+        fn walk(shape: &egui::Shape, out: &mut Vec<(String, egui::FontFamily)>) {
+            match shape {
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| walk(s, out)),
+                egui::Shape::Text(t) => out.push((
+                    t.galley.text().into(),
+                    t.galley.job.sections[0].format.font_id.family.clone(),
+                )),
+                _ => {}
+            }
+        }
+        found.clear();
+        for shape in &out.shapes {
+            walk(&shape.shape, &mut found);
+        }
+        out.textures_delta.clear();
+    }
+    found
+}
+
+#[test]
+fn card_and_dialog_titles_use_the_semibold_face() {
+    let ctx = egui::Context::default();
+    crate::fonts::install_bundled(&ctx);
+    // egui has no fonts to ask about until a pass has run.
+    ctx.run_ui(egui::RawInput::default(), |_| {})
+        .textures_delta
+        .clear();
+    let semibold = crate::fonts::ui_weight(&ctx, 600);
+    assert_ne!(semibold, egui::FontFamily::Proportional);
+    for (page, titles) in [
+        (Page::Overview, &["AI usage", "Tokens per day", "Allowances", "Top models"][..]),
+        (Page::Models, &["Models by estimated cost"][..]),
+        (Page::Daily, &["Daily usage"][..]),
+        (Page::Hourly, &["Hourly usage"][..]),
+    ] {
+        let found = families(&mut populated(page), egui::vec2(1160.0, 900.0));
+        for title in titles {
+            let family = found
+                .iter()
+                .filter(|(text, _)| text == title)
+                .map(|(_, family)| family)
+                .next_back()
+                .unwrap_or_else(|| panic!("missing {title}: {found:?}"));
+            assert_eq!(*family, semibold, "{title}");
+        }
+    }
+}
+
+#[test]
+fn a_long_model_name_is_cut_inside_its_column() {
+    let mut view = populated(Page::Models);
+    let label = "claude-a-very-long-model-name-for-a-narrow-column-v1";
+    view.snapshot.as_mut().unwrap().models[0].label = label.into();
+    prepare(&mut view);
+    let (texts, _) = paint(&mut view, &Theme::default(), egui::vec2(800.0, 480.0));
+    let input = texts
+        .iter()
+        .find(|t| t.value == "Input")
+        .expect("Input header");
+    // A truncated galley keeps its whole text; what it paints is what is cut.
+    let name = texts
+        .iter()
+        .find(|t| t.value == label && t.rect.top() > input.rect.bottom())
+        .unwrap_or_else(|| panic!("model row: {texts:?}"));
+    assert!(
+        name.glyph_bounds.right() < input.glyph_bounds.left() - 30.0,
+        "{name:?} runs into {input:?}"
+    );
+}
+
+#[test]
+fn chart_names_its_first_middle_and_last_dates() {
+    let mut view = populated(Page::Overview);
+    let (texts, _) = paint(&mut view, &Theme::default(), egui::vec2(1160.0, 900.0));
+    let today = Local::now().date_naive();
+    let first = today - chrono::Duration::days(29);
+    let dates: Vec<_> = [first, first + chrono::Duration::days(14), today]
+        .into_iter()
+        .map(|d| {
+            let wanted = d.format("%b %-d").to_string();
+            texts
+                .iter()
+                .filter(|t| t.value == wanted)
+                .max_by(|a, b| a.rect.top().total_cmp(&b.rect.top()))
+                .unwrap_or_else(|| panic!("missing {wanted}: {texts:?}"))
+                .rect
+        })
+        .collect();
+    assert!(dates[0].center().x < dates[1].center().x);
+    assert!(dates[1].center().x < dates[2].center().x);
+    assert!((dates[0].center().y - dates[2].center().y).abs() < 1.0);
+}
+
+#[test]
+fn top_models_show_each_complete_share() {
+    let mut view = populated(Page::Overview);
+    let (texts, _) = paint(&mut view, &Theme::default(), egui::vec2(1160.0, 900.0));
+    for (name, share) in [
+        ("GPT-5.3 Codex", "50%"),
+        ("Claude Haiku 4.5", "33%"),
+        ("Claude Sonnet 4.6", "17%"),
+    ] {
+        let row = texts
+            .iter()
+            .find(|t| t.value == name && t.rect.left() > 700.0)
+            .unwrap_or_else(|| panic!("missing {name}"));
+        assert!(
+            texts.iter().any(|t| t.value == share
+                && t.rect.left() > row.rect.right()
+                && (t.rect.center().y - row.rect.center().y).abs() < 2.0),
+            "{name} lacks {share}: {texts:?}"
         );
     }
 }

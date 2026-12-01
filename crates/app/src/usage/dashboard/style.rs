@@ -169,20 +169,22 @@ pub(super) fn card_header(
         // A text row, not a control row: egui's 28-point interact height is not the artboard's.
         ui.spacing_mut().interact_size.y = 0.0;
         ui.horizontal(|ui| {
-        let meta_width = meta.map_or(0.0, |m| {
-            ui.painter()
-                .layout_no_wrap(m.to_owned(), FontId::proportional(12.0), palette(ui).muted)
-                .size()
-                .x
-        });
-        let title_width = (ui.available_width() - meta_width - 12.0).max(40.0);
-        ui.allocate_ui_with_layout(
-            egui::vec2(title_width, 0.0),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| heading(ui, title, 15.0),
-        );
-        if let Some(meta) = meta {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let meta_width = meta.map_or(0.0, |m| {
+                ui.painter()
+                    .layout_no_wrap(m.to_owned(), FontId::proportional(12.0), palette(ui).muted)
+                    .size()
+                    .x
+            });
+            let title_width = (ui.available_width() - meta_width - 12.0).max(40.0);
+            ui.allocate_ui_with_layout(
+                egui::vec2(title_width, 0.0),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| heading(ui, title, 15.0),
+            );
+            if let Some(meta) = meta {
+                // Left to right with explicit space: an egui label in a right-to-left layout
+                // paints its text past its own hit box, so a link there cannot be clicked.
+                ui.add_space((ui.available_width() - meta_width).max(0.0));
                 meta_response = Some(if link {
                     self::link(ui, meta)
                 } else {
@@ -193,8 +195,7 @@ pub(super) fn card_header(
                         .truncate(),
                     )
                 });
-            });
-        }
+            }
         });
     });
     meta_response
