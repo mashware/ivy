@@ -90,7 +90,7 @@ fn click(view: &mut View, ctx: &egui::Context, size: egui::Vec2, at: egui::Pos2)
         );
     }
 }
-fn totals(tokens: u128, cost: f64) -> Totals {
+pub(super) fn totals(tokens: u128, cost: f64) -> Totals {
     Totals {
         tokens,
         tokens_known: true,
@@ -107,7 +107,7 @@ fn totals(tokens: u128, cost: f64) -> Totals {
         ..Default::default()
     }
 }
-fn fixture() -> View {
+pub(super) fn fixture() -> View {
     let range = Period::Month.range().unwrap();
     let day = Local::now().date_naive();
     let t = totals(240, 2.4);
@@ -148,7 +148,7 @@ fn dashboard_navigation_metric_scroll_and_close_remain_reachable() {
         let ctx = egui::Context::default();
         let mut view = fixture();
         let mut painted = settled(&mut view, &ctx, size);
-        let tokens = find(&painted, "240 tokens");
+        let tokens = find(&painted, "240");
         assert!(tokens.clip.contains_rect(tokens.rect));
         let heading = find(&painted, "AI usage").rect;
         let wheel_at = tokens.rect.center();
@@ -171,13 +171,17 @@ fn dashboard_navigation_metric_scroll_and_close_remain_reachable() {
                 ],
             );
         }
-        let metric = find(&painted, "Est. cost").rect.center();
+        let metric = painted
+            .iter()
+            .rev()
+            .find(|t| t.value == "Est. cost")
+            .unwrap()
+            .rect
+            .center();
         click(&mut view, &ctx, size, metric);
         assert!(view.dashboard.metric == chart::Metric::Cost);
         let painted = settled(&mut view, &ctx, size);
-        let at = find(&painted, "Usage per day · stacked by model")
-            .rect
-            .center();
+        let at = find(&painted, "Est. cost per day").rect.center();
         for _ in 0..8 {
             pass(
                 &mut view,
@@ -258,7 +262,7 @@ fn hourly_is_lazy_and_restores_daily_period_and_rejects_late_scope() {
     assert!(view.period == Period::Month);
     assert!(view.effective_period() == Period::Week);
     let painted = settled(&mut view, &ctx, size);
-    assert!(painted.iter().all(|t| t.value != "240 tokens"));
+    assert!(painted.iter().all(|t| t.value != "240"));
     assert!(!view.snapshot_matches_range(view.snapshot.as_ref().unwrap()));
     click(&mut view, &ctx, size, find(&painted, "Daily").rect.center());
     assert_eq!(view.granularity, Granularity::Day);
@@ -443,7 +447,7 @@ fn chart_metric_switch_changes_the_painted_day_model_stack_heights() {
             |ui| chart::paint(ui, s, &mut metric),
         );
         output.textures_delta.clear();
-        let color = ctx.global_style().visuals.selection.bg_fill;
+        let color = chart::series_color(s, 0);
         let mut bars = Vec::new();
         fn collect(shape: &egui::Shape, color: egui::Color32, bars: &mut Vec<egui::Rect>) {
             match shape {
@@ -471,14 +475,8 @@ fn chart_metric_switch_changes_the_painted_day_model_stack_heights() {
     let cost = heights(chart::Metric::Cost);
     assert_eq!(tokens.len(), 2, "{tokens:?}");
     assert_eq!(cost.len(), 2, "{cost:?}");
-    assert!(
-        (tokens[0] - 180.0).abs() < 0.1 && (tokens[1] - 90.0).abs() < 0.1,
-        "{tokens:?}"
-    );
-    assert!(
-        (cost[0] - 18.0).abs() < 0.1 && (cost[1] - 180.0).abs() < 0.1,
-        "{cost:?}"
-    );
+    assert!((tokens[0] / tokens[1] - 2.0).abs() < 0.01, "{tokens:?}");
+    assert!((cost[0] / cost[1] - 0.1).abs() < 0.01, "{cost:?}");
 }
 
 #[test]
@@ -738,15 +736,12 @@ fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible
             provider != Some(Provider::Codex)
         );
         assert_eq!(
-            painted
-                .iter()
-                .any(|t| t.value == "Codex collected: not collected yet"),
+            painted.iter().any(|t| t.value == "Codex collected: —"),
             provider != Some(Provider::Claude)
         );
         if provider != Some(Provider::Codex) {
             assert!(painted.iter().any(|t| {
-                t.value.starts_with("Claude Code collected:")
-                    && !t.value.ends_with("not collected yet")
+                t.value.starts_with("Claude Code collected:") && !t.value.ends_with("—")
             }));
         }
         for status in [Status::Partial, Status::Limit] {
@@ -757,10 +752,10 @@ fn collection_header_scopes_each_timestamp_and_keeps_first_import_limits_visible
             let painted = settled(&mut view, &ctx, size);
             find(&painted, status_label(status));
             if provider != Some(Provider::Codex) {
-                find(&painted, "Claude Code collected: not collected yet");
+                find(&painted, "Claude Code collected: —");
             }
             find(&painted, "Updating selected scope...");
-            assert!(painted.iter().all(|t| t.value != "240 tokens"));
+            assert!(painted.iter().all(|t| t.value != "240"));
         }
     }
 }
@@ -790,8 +785,8 @@ fn every_calendar_range_names_its_scope_and_rejects_late_range_model_or_granular
         view.snapshot.as_mut().unwrap().range = Some(range);
         let ctx = egui::Context::default();
         let painted = settled(&mut view, &ctx, size);
-        find(&painted, label);
-        find(&painted, "240 tokens");
+        find(&painted, &format!("Last {label}"));
+        find(&painted, "240");
         find(
             &painted,
             &format!(
@@ -813,7 +808,7 @@ fn every_calendar_range_names_its_scope_and_rejects_late_range_model_or_granular
             }
             let painted = settled(&mut view, &ctx, size);
             find(&painted, "Waiting for selected history...");
-            assert!(painted.iter().all(|t| t.value != "240 tokens"));
+            assert!(painted.iter().all(|t| t.value != "240"));
         }
     }
 }
@@ -844,16 +839,20 @@ fn component_tables_preserve_authoritative_totals_and_daily_dates_are_newest_fir
         prepare(&mut view);
         let ctx = egui::Context::default();
         let painted = settled(&mut view, &ctx, size);
-        for (heading, value) in [
-            ("Input", "101"),
-            ("Output", "202"),
-            ("Cache read", "303"),
-            ("Cache write", "404"),
-            ("Total", "909"),
+        for (heading, value, next) in [
+            ("Input", "101", "Output"),
+            ("Output", "202", "Cache read"),
+            ("Cache read", "303", "Cache write"),
+            ("Cache write", "404", "Total"),
+            ("Total", "909", "Est. cost"),
         ] {
             let column = find(&painted, heading);
             let value = find(&painted, value);
-            assert!((value.rect.left() - column.rect.left()).abs() < 1.0);
+            assert!(
+                value.rect.left() >= column.rect.left()
+                    && value.rect.right() <= find(&painted, next).rect.left(),
+                "{heading}: {column:?} {value:?}"
+            );
             assert!(value.rect.top() > column.rect.bottom());
         }
         assert!(painted.iter().all(|t| t.value != "1010"));
@@ -933,7 +932,7 @@ fn no_store_status_finishes_the_cleared_filtered_view_without_reusing_old_figure
         assert!(painted.iter().all(|t| {
             t.value != "Updating selected scope..."
                 && t.value != "Waiting for selected history..."
-                && t.value != "240 tokens"
+                && t.value != "240"
                 && t.value != "Daily usage"
         }));
     }
@@ -949,7 +948,8 @@ fn populated_overview_cards_keep_modal_width_inside_the_viewport() {
                 }
             }
             egui::Shape::Rect(r)
-                if r.rect.width() > screen.width() * 0.8
+                if r.fill == style::rgb(0x0d1013)
+                    && r.rect.width() > screen.width() * 0.8
                     && r.rect.height() > screen.height() * 0.8 =>
             {
                 assert!(
@@ -988,11 +988,33 @@ fn populated_overview_cards_keep_modal_width_inside_the_viewport() {
             );
             output.textures_delta.clear();
             if pass >= 2 {
-                find(&texts(&output.shapes), "240 tokens");
+                find(&texts(&output.shapes), "240");
                 for shape in &output.shapes {
                     check(&shape.shape, screen);
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn compact_cost_keeps_partial_lower_bounds_and_positive_values_distinct() {
+    for (amount, partial, expected) in [
+        (2.395, true, "≥$2.39"),
+        (0.0000003, true, ">$0"),
+        (0.0000003, false, "<$0.01"),
+        (0.0, false, "$0.00"),
+    ] {
+        let mut view = fixture();
+        let totals = &mut view.snapshot.as_mut().unwrap().totals;
+        totals.estimate.as_mut().unwrap().usd = amount;
+        totals.estimate.as_mut().unwrap().partial = partial;
+        prepare(&mut view);
+        let ctx = egui::Context::default();
+        let painted = settled(&mut view, &ctx, egui::vec2(1100.0, 740.0));
+        find(&painted, expected);
+        if partial {
+            find(&painted, "Partial estimate");
         }
     }
 }

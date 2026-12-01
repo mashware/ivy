@@ -61,6 +61,9 @@ const FINISHED_CRATES: &[&str] = &["panel-contract", "host-load", "term-core", "
 /// is the stronger claim, and this one cannot add up to it.
 const GLOSSARY_CLEAN_FILES: &[&str] = &[
     "app/src/usage/dashboard.rs",
+    "app/src/usage/dashboard/style.rs",
+    "app/src/usage/dashboard/history/tables.rs",
+    "app/src/usage/dashboard/visual_tests.rs",
     "app/src/usage/dashboard/chart.rs",
     "app/src/usage/dashboard/history.rs",
     "app/src/usage/dashboard/limits.rs",
