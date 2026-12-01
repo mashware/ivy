@@ -3,6 +3,7 @@ use super::*;
 mod chart;
 mod history;
 mod limits;
+mod style;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug)]
 pub(super) enum Page {
@@ -61,106 +62,123 @@ pub(super) fn prepare(view: &mut View) {
         .unwrap_or_default();
 }
 
-pub(super) fn header(view: &mut View, ui: &mut egui::Ui) {
+pub(super) fn frame(ctx: &egui::Context, theme: &Theme) -> egui::Frame {
+    style::Palette::of(ctx, theme).dialog()
+}
+
+pub(super) fn apply_style(ui: &mut egui::Ui, theme: &Theme) {
+    style::apply(ui, theme);
+}
+
+pub(super) fn header(view: &mut View, ui: &mut egui::Ui) -> bool {
     let before = (
         view.provider,
         view.period,
         view.applied_model.clone(),
         view.granularity,
     );
-    ui.horizontal_wrapped(|ui| {
-        ui.selectable_value(&mut view.provider, None, "All providers");
-        ui.selectable_value(&mut view.provider, Some(Provider::Claude), "Claude Code");
-        ui.selectable_value(&mut view.provider, Some(Provider::Codex), "Codex");
-        if view.dashboard.page == Page::Hourly {
-            ui.label("Last 7 days · local hours");
-        } else {
-            egui::ComboBox::from_id_salt("usage-period")
-                .selected_text(
-                    Period::OPTIONS
-                        .iter()
-                        .find(|(p, _)| *p == view.period)
-                        .unwrap()
-                        .1,
-                )
-                .show_ui(ui, |ui| {
-                    for (period, label) in Period::OPTIONS {
-                        ui.selectable_value(&mut view.period, period, label);
-                    }
+    let p = style::palette(ui);
+    let wide = ui.available_width() >= 900.0;
+    let mut close = false;
+    egui::Frame::new()
+        .fill(p.card)
+        .inner_margin(egui::Margin::symmetric(24, 16))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("AI usage").size(18.0).strong());
+                ui.add_space(8.0);
+                egui::Frame::new()
+                    .fill(p.base)
+                    .stroke(egui::Stroke::new(1.0, p.line))
+                    .corner_radius(8)
+                    .inner_margin(3)
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        ui.horizontal(|ui| {
+                            for (provider, label, color) in [
+                                (None, "All", p.muted),
+                                (Some(Provider::Claude), "Claude Code", style::CLAUDE),
+                                (Some(Provider::Codex), "Codex", style::CODEX),
+                            ] {
+                                ui.scope(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 4.0;
+                                    let response = ui
+                                        .horizontal(|ui| {
+                                            style::dot(ui, color);
+                                            style::segment(ui, label, view.provider == provider)
+                                        })
+                                        .inner;
+                                    if response.clicked() {
+                                        view.provider = provider;
+                                    }
+                                });
+                            }
+                        });
+                    });
+                let right_width = if wide {
+                    collection_width(view, ui) + 154.0
+                } else {
+                    32.0
+                };
+                ui.add_space((ui.available_width() - right_width).max(0.0));
+                if wide {
+                    collection_times(view, ui);
+                    range_control(view, ui);
+                }
+                close = crate::ui::icons::close_button(ui).clicked();
+            });
+            if !wide {
+                ui.horizontal(|ui| {
+                    range_control(view, ui);
+                    collection_times(view, ui);
                 });
-        }
-    });
-    ui.horizontal_wrapped(|ui| {
-        for (page, label) in Page::ALL {
-            ui.selectable_value(&mut view.dashboard.page, page, label);
-        }
-    });
+            }
+        });
+    egui::Frame::new()
+        .fill(p.card)
+        .inner_margin(egui::Margin::symmetric(24, 0))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (page, label) in Page::ALL {
+                    let selected = view.dashboard.page == page;
+                    let response = ui.add(
+                        egui::Button::new(egui::RichText::new(label).color(if selected {
+                            p.ink
+                        } else {
+                            p.muted
+                        }))
+                        .fill(egui::Color32::TRANSPARENT)
+                        .stroke(egui::Stroke::NONE)
+                        .corner_radius(0)
+                        .min_size(egui::vec2(0.0, 40.0)),
+                    );
+                    if selected {
+                        ui.painter().line_segment(
+                            [response.rect.left_bottom(), response.rect.right_bottom()],
+                            egui::Stroke::new(2.0, p.green),
+                        );
+                    }
+                    if response.clicked() {
+                        view.dashboard.page = page;
+                    }
+                }
+            });
+        });
+    let (line, _) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
+    ui.painter().hline(
+        line.x_range(),
+        line.center().y,
+        egui::Stroke::new(1.0, p.line),
+    );
     if view.dashboard.page.historical() {
         view.granularity = if view.dashboard.page == Page::Hourly {
             Granularity::Hour
         } else {
             Granularity::Day
         };
-        ui.horizontal_wrapped(|ui| {
-            let input = ui.add(
-                egui::TextEdit::singleline(&mut view.model_filter)
-                    .hint_text("Exact model name")
-                    .char_limit(128)
-                    .desired_width(180.0),
-            );
-            if ui.button("Filter model").clicked()
-                || (input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
-            {
-                view.applied_model = (!view.model_filter.trim().is_empty())
-                    .then(|| view.model_filter.trim().to_owned());
-            }
-            if view.applied_model.is_some() && ui.button("Clear model filter").clicked() {
-                view.model_filter.clear();
-                view.applied_model = None;
-            }
-        });
-        let provider = view
-            .provider
-            .map(history::provider)
-            .unwrap_or("All providers");
-        let dates = view
-            .effective_period()
-            .range()
-            .map(|r| {
-                let date = |ms| {
-                    chrono::DateTime::from_timestamp_millis(ms)
-                        .unwrap()
-                        .with_timezone(&Local)
-                        .format("%b %d, %Y")
-                        .to_string()
-                };
-                format!("{} - {}", date(r.start_ms), date(r.end_ms - 1))
-            })
-            .unwrap_or_else(|| "Date range unavailable".into());
-        ui.small(format!(
-            "{provider} · {dates} · Model: {}",
-            view.applied_model.as_deref().unwrap_or("All models")
-        ));
-        if let Some(s) = &view.snapshot {
-            for (p, timestamp) in [
-                (Provider::Claude, s.last_success_at_ms),
-                (Provider::Codex, s.codex_last_success_at_ms),
-            ] {
-                if view.provider.is_none_or(|selected| selected == p) {
-                    let at = timestamp
-                        .and_then(chrono::DateTime::from_timestamp_millis)
-                        .map(|at| {
-                            at.with_timezone(&Local)
-                                .format("%b %d %H:%M %Z")
-                                .to_string()
-                        })
-                        .unwrap_or_else(|| "not collected yet".into());
-                    ui.small(format!("{} collected: {at}", history::provider(p)));
-                }
-            }
-        }
-    } else {
-        ui.small("Current sources · independent of historical provider, model and date filters");
     }
     let after = (
         view.provider,
@@ -172,7 +190,152 @@ pub(super) fn header(view: &mut View, ui: &mut egui::Ui) {
         view.hide_result = true;
         request_comparison(view);
     }
-    ui.separator();
+    close
+}
+
+fn range_control(view: &mut View, ui: &mut egui::Ui) {
+    if view.dashboard.page == Page::Hourly {
+        style::note(ui, "Last 7 days · local hours");
+    } else {
+        egui::ComboBox::from_id_salt("usage-period")
+            .selected_text(format!(
+                "Last {}",
+                Period::OPTIONS
+                    .iter()
+                    .find(|(p, _)| *p == view.period)
+                    .unwrap()
+                    .1
+            ))
+            .show_ui(ui, |ui| {
+                for (period, label) in Period::OPTIONS {
+                    ui.selectable_value(&mut view.period, period, label);
+                }
+            });
+    }
+}
+
+fn collected_labels(view: &View) -> Vec<(String, String)> {
+    [
+        (
+            Provider::Claude,
+            view.snapshot.as_ref().and_then(|s| s.last_success_at_ms),
+        ),
+        (
+            Provider::Codex,
+            view.snapshot
+                .as_ref()
+                .and_then(|s| s.codex_last_success_at_ms),
+        ),
+    ]
+    .into_iter()
+    .filter(|(provider, _)| view.provider.is_none_or(|selected| selected == *provider))
+    .map(|(provider, timestamp)| {
+        let at = timestamp.and_then(chrono::DateTime::from_timestamp_millis);
+        let brief = at
+            .map(|at| at.with_timezone(&Local).format("%H:%M").to_string())
+            .unwrap_or_else(|| "—".into());
+        let full = at
+            .map(|at| {
+                at.with_timezone(&Local)
+                    .format("%b %d %H:%M %Z")
+                    .to_string()
+            })
+            .unwrap_or_else(|| "not collected yet".into());
+        (
+            format!("{} collected: {brief}", history::provider(provider)),
+            format!("{} collected: {full}", history::provider(provider)),
+        )
+    })
+    .collect()
+}
+
+fn collection_width(view: &View, ui: &egui::Ui) -> f32 {
+    collected_labels(view)
+        .iter()
+        .map(|(label, _)| {
+            ui.painter()
+                .layout_no_wrap(
+                    label.clone(),
+                    egui::FontId::proportional(12.0),
+                    style::palette(ui).muted,
+                )
+                .size()
+                .x
+                + 8.0
+        })
+        .sum()
+}
+
+fn collection_times(view: &View, ui: &mut egui::Ui) {
+    for (label, full) in collected_labels(view) {
+        let ink = style::palette(ui).muted;
+        let width = ui
+            .painter()
+            .layout_no_wrap(label.clone(), egui::FontId::proportional(12.0), ink)
+            .size()
+            .x;
+        ui.add_sized(
+            egui::vec2(width, 28.0),
+            egui::Label::new(egui::RichText::new(label).size(12.0).color(ink)).truncate(),
+        )
+        .on_hover_text(full);
+    }
+}
+
+fn scope_controls(view: &mut View, ui: &mut egui::Ui) {
+    if !view.dashboard.page.historical() {
+        return;
+    }
+    let provider = view
+        .provider
+        .map(history::provider)
+        .unwrap_or("All providers");
+    let dates = view
+        .effective_period()
+        .range()
+        .map(|r| {
+            let date = |ms| {
+                chrono::DateTime::from_timestamp_millis(ms)
+                    .unwrap()
+                    .with_timezone(&Local)
+                    .format("%b %d, %Y")
+                    .to_string()
+            };
+            format!("{} - {}", date(r.start_ms), date(r.end_ms - 1))
+        })
+        .unwrap_or_else(|| "Date range unavailable".into());
+    egui::CollapsingHeader::new(format!(
+        "{provider} · {dates} · Model: {}",
+        view.applied_model.as_deref().unwrap_or("All models")
+    ))
+    .id_salt("usage-model-scope")
+    .show(ui, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            let input = ui.add(
+                egui::TextEdit::singleline(&mut view.model_filter)
+                    .hint_text("Exact model name")
+                    .char_limit(128)
+                    .desired_width(180.0),
+            );
+            let mut changed = false;
+            if ui.button("Filter model").clicked()
+                || (input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
+            {
+                view.applied_model = (!view.model_filter.trim().is_empty())
+                    .then(|| view.model_filter.trim().to_owned());
+                changed = true;
+            }
+            if view.applied_model.is_some() && ui.button("Clear model filter").clicked() {
+                view.model_filter.clear();
+                view.applied_model = None;
+                changed = true;
+            }
+            if changed {
+                view.hide_result = true;
+                request_comparison(view);
+            }
+        });
+    });
 }
 
 pub(super) fn body(
@@ -184,24 +347,31 @@ pub(super) fn body(
     if let Some(error) = &view.consent.error {
         ui.colored_label(ui.visuals().error_fg_color, error);
     }
+    scope_controls(view, ui);
     match view.dashboard.page {
         Page::Sources => {
-            ui.heading("Local usage history");
-            ui.small("History stays on this computer. Stopping collection retains already imported usage.");
-            view.sources(ui);
-            ui.separator();
-            ui.heading("Subscription allowance sources");
-            view.oauth.show(ui);
-            ui.separator();
-            #[cfg(target_os = "linux")]
-            {
-                if let Some(ready) = view.quota.show(ui) {
-                    *launch = Some(ready);
+            style::card(ui).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.heading("Local usage history");
+                style::note(ui, "History stays on this computer. Stopping collection retains already imported usage.");
+                view.sources(ui);
+            });
+            ui.add_space(10.0);
+            style::card(ui).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.heading("Subscription allowance sources");
+                view.oauth.show(ui);
+                ui.separator();
+                #[cfg(target_os = "linux")]
+                {
+                    if let Some(ready) = view.quota.show(ui) {
+                        *launch = Some(ready);
+                    }
                 }
-            }
-            #[cfg(not(target_os = "linux"))]
-            ui.small("Claude reporting is unavailable on this platform.");
-            view.allowances.show(ui);
+                #[cfg(not(target_os = "linux"))]
+                style::note(ui, "Claude reporting is unavailable on this platform.");
+                view.allowances.show(ui);
+            });
         }
         Page::Allowances => {
             ui.heading("Current subscription windows");
@@ -212,8 +382,18 @@ pub(super) fn body(
             }
         }
         page => {
-            if let Some(s) = &view.snapshot {
-                ui.label(status_label(s.status));
+            if let Some(s) = &view.snapshot
+                && !matches!(s.status, Status::Ready | Status::Empty)
+            {
+                let p = style::palette(ui);
+                egui::Frame::new()
+                    .fill(p.amber.gamma_multiply(0.12))
+                    .stroke(egui::Stroke::new(1.0, p.amber.gamma_multiply(0.5)))
+                    .corner_radius(8)
+                    .inner_margin(10)
+                    .show(ui, |ui| {
+                        ui.colored_label(p.amber, status_label(s.status));
+                    });
             }
             if snapshot_has_partial_codex(view.snapshot.as_ref()) {
                 ui.small("Codex coverage can be incomplete. Compressed rollouts and unverified fork history are skipped.");
@@ -242,36 +422,39 @@ pub(super) fn body(
             match page {
                 Page::Overview => {
                     let mut metric = view.dashboard.metric;
-                    history::overview(ui, s);
-                    ui.separator();
                     if ui.available_width() >= 900.0 {
                         let width = ui.available_width();
+                        let side = 320.0;
+                        let left = width - side - 16.0;
+                        ui.spacing_mut().item_spacing.x = 16.0;
                         ui.horizontal_top(|ui| {
                             ui.allocate_ui_with_layout(
-                                egui::vec2(width * 0.62, 0.0),
+                                egui::vec2(left, 0.0),
                                 egui::Layout::top_down(egui::Align::Min),
                                 |ui| {
+                                    history::overview(ui, s);
+                                    ui.add_space(10.0);
                                     chart::paint(ui, s, &mut metric);
                                 },
                             );
                             ui.allocate_ui_with_layout(
-                                egui::vec2(width * 0.35, 0.0),
+                                egui::vec2(side, 0.0),
                                 egui::Layout::top_down(egui::Align::Min),
                                 |ui| {
-                                    ui.strong("Current allowances");
-                                    limits::paint(view, ui, theme);
-                                    ui.separator();
+                                    limits::paint_compact(view, ui, theme);
+                                    ui.add_space(10.0);
                                     history::top(ui, s, &view.dashboard.prepared);
                                 },
                             );
                         });
                     } else {
+                        history::overview(ui, s);
+                        ui.add_space(10.0);
                         chart::paint(ui, s, &mut metric);
-                        ui.separator();
+                        ui.add_space(10.0);
                         history::top(ui, s, &view.dashboard.prepared);
-                        ui.separator();
-                        ui.strong("Current allowances");
-                        limits::paint(view, ui, theme);
+                        ui.add_space(10.0);
+                        limits::paint_compact(view, ui, theme);
                     }
                     view.dashboard.metric = metric;
                 }
@@ -287,3 +470,5 @@ pub(super) fn body(
 // Keep tests last for the literal census (D27).
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod visual_tests;
