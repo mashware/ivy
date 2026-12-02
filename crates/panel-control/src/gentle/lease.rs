@@ -104,7 +104,7 @@ impl Lease {
         let state = self.0.lock().unwrap_or_else(|e| e.into_inner());
         !matches!(state.phase, Phase::Revoked) || state.revoked_watch.is_some()
     }
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn registered(&self) -> bool {
         !matches!(
             self.0.lock().unwrap_or_else(|e| e.into_inner()).phase,

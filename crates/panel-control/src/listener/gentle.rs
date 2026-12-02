@@ -154,3 +154,7 @@ mod tests {
         "unix-only: exercises Unix socket publisher EOF during queued delivery"
     );
 }
+
+#[cfg(all(test, windows))]
+#[path = "gentle/windows_tests.rs"]
+mod windows_tests;

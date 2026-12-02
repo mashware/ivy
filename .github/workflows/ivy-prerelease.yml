@@ -97,6 +97,13 @@ jobs:
         run: |
           node --test resources/agent-integrations/opencode/plugin.test.mjs resources/agent-integrations/opencode/windows-helper.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prove Gentle watch revocation and native helper teardown
+        shell: pwsh
+        run: |
+          cargo test --locked -p panel-control --lib windows_gentle -- --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p panel-control --test gentle_helper windows_gentle_helper -- --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Prove OpenCode signals through the native Windows helper and channel
         shell: pwsh
         run: |

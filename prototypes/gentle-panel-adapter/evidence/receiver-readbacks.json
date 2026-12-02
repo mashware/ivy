@@ -1,0 +1,196 @@
+[
+  {
+    "at": 1796234063.7318604,
+    "label": "question",
+    "answer": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "{\"v\":1,\"updated_at\":\"2026-12-02T17:54:23.716Z\",\"phase\":\"Gentle\",\"stale_after_minutes\":1,\"attention\":\"wait\",\"lines\":[{\"text\":\"Gentle\",\"key\":\"gentle-0\",\"style\":\"title\"},{\"text\":\"Activity: Working \u00b7 working\",\"key\":\"gentle-1\"},{\"text\":\"Source updated: 2026-12-02T17:54:23.715Z \u00b7 Observed: 2026-12-02T17:54:23.716Z\",\"key\":\"gentle-2\",\"style\":\"dim\"},{\"text\":\"Tasks\",\"key\":\"gentle-3\",\"style\":\"section\"},{\"text\":\"Progress: 0/1 done \u00b7 1 open\",\"key\":\"gentle-4\"},{\"text\":\"Observe live fixture state \u00b7 in_progress\",\"key\":\"gentle-5\"},{\"text\":\"Helpers\",\"key\":\"gentle-6\",\"style\":\"section\"},{\"text\":\"No helpers reported\",\"key\":\"gentle-7\",\"style\":\"dim\"},{\"text\":\"Jobs\",\"key\":\"gentle-8\",\"style\":\"section\"},{\"text\":\"No jobs reported\",\"key\":\"gentle-9\",\"style\":\"dim\"},{\"text\":\"Question\",\"key\":\"gentle-10\",\"style\":\"section\"},{\"text\":\"Continue the isolated state proof? STATE_A_eecddb4f51617de5\",\"key\":\"gentle-11\"},{\"text\":\"Continue proof \u2014 Continue this local test\",\"key\":\"gentle-12\"},{\"text\":\"Cancel proof \u2014 Stop this local test\",\"key\":\"gentle-13\"},{\"text\":\"Answer in the Gentle console\",\"key\":\"gentle-14\",\"style\":\"dim\"},{\"text\":\"Changes\",\"key\":\"gentle-15\",\"style\":\"section\"},{\"text\":\"0 files \u00b7 +0 / \u22120\",\"key\":\"gentle-16\"},{\"text\":\"No changes reported\",\"key\":\"gentle-17\",\"style\":\"dim\"},{\"text\":\"Integrations\",\"key\":\"gentle-18\",\"style\":\"section\"},{\"text\":\"Integrations unavailable from producer\",\"key\":\"gentle-19\",\"style\":\"dim\"}]}",
+            "type": "text"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": 1796234072.7963483,
+    "label": "settled",
+    "answer": {
+      "id": 75,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "{\"v\":1,\"updated_at\":\"2026-12-02T17:54:32.730Z\",\"phase\":\"Gentle\",\"stale_after_minutes\":1,\"lines\":[{\"text\":\"Gentle\",\"key\":\"gentle-0\",\"style\":\"title\"},{\"text\":\"Activity: Idle \u00b7 idle\",\"key\":\"gentle-1\"},{\"text\":\"Source updated: 2026-12-02T17:54:32.730Z \u00b7 Observed: 2026-12-02T17:54:32.730Z\",\"key\":\"gentle-2\",\"style\":\"dim\"},{\"text\":\"Tasks\",\"key\":\"gentle-3\",\"style\":\"section\"},{\"text\":\"Progress: 1/1 done \u00b7 0 open\",\"key\":\"gentle-4\"},{\"text\":\"Observe live fixture state \u00b7 done\",\"key\":\"gentle-5\"},{\"text\":\"Helpers\",\"key\":\"gentle-6\",\"style\":\"section\"},{\"text\":\"gentle-ai-explore (mx6fdu9m-1-bs6t) \u00b7 completed \u00b7 completed\",\"key\":\"gentle-7\"},{\"text\":\"Jobs\",\"key\":\"gentle-8\",\"style\":\"section\"},{\"text\":\"Local proof job (job-1) \u00b7 exited\",\"key\":\"gentle-9\"},{\"text\":\"Question\",\"key\":\"gentle-10\",\"style\":\"section\"},{\"text\":\"No pending question reported\",\"key\":\"gentle-11\",\"style\":\"dim\"},{\"text\":\"Changes\",\"key\":\"gentle-12\",\"style\":\"section\"},{\"text\":\"1 files \u00b7 +1 / \u22120\",\"key\":\"gentle-13\"},{\"text\":\"proof-created.txt \u00b7 untracked \u00b7 +1 / \u22120\",\"key\":\"gentle-14\"},{\"text\":\"Integrations\",\"key\":\"gentle-15\",\"style\":\"section\"},{\"text\":\"Integrations unavailable from producer\",\"key\":\"gentle-16\",\"style\":\"dim\"}]}",
+            "type": "text"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": 1796234076.0700188,
+    "label": "quiet-before",
+    "answer": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "{\"v\":1,\"updated_at\":\"2026-12-02T17:54:33.048Z\",\"phase\":\"Gentle\",\"stale_after_minutes\":1,\"lines\":[{\"text\":\"Gentle\",\"key\":\"gentle-0\",\"style\":\"title\"},{\"text\":\"Activity: Idle \u00b7 idle\",\"key\":\"gentle-1\"},{\"text\":\"Source updated: 2026-12-02T17:54:33.048Z \u00b7 Observed: 2026-12-02T17:54:33.048Z\",\"key\":\"gentle-2\",\"style\":\"dim\"},{\"text\":\"Tasks\",\"key\":\"gentle-3\",\"style\":\"section\"},{\"text\":\"Progress: 0/0 done \u00b7 0 open\",\"key\":\"gentle-4\"},{\"text\":\"No tasks reported\",\"key\":\"gentle-5\",\"style\":\"dim\"},{\"text\":\"Helpers\",\"key\":\"gentle-6\",\"style\":\"section\"},{\"text\":\"No helpers reported\",\"key\":\"gentle-7\",\"style\":\"dim\"},{\"text\":\"Jobs\",\"key\":\"gentle-8\",\"style\":\"section\"},{\"text\":\"No jobs reported\",\"key\":\"gentle-9\",\"style\":\"dim\"},{\"text\":\"Question\",\"key\":\"gentle-10\",\"style\":\"section\"},{\"text\":\"No pending question reported\",\"key\":\"gentle-11\",\"style\":\"dim\"},{\"text\":\"Changes\",\"key\":\"gentle-12\",\"style\":\"section\"},{\"text\":\"0 files \u00b7 +0 / \u22120\",\"key\":\"gentle-13\"},{\"text\":\"No changes reported\",\"key\":\"gentle-14\",\"style\":\"dim\"},{\"text\":\"Integrations\",\"key\":\"gentle-15\",\"style\":\"section\"},{\"text\":\"Integrations unavailable from producer\",\"key\":\"gentle-16\",\"style\":\"dim\"}]}",
+            "type": "text"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": 1796234087.0709078,
+    "label": "quiet-after",
+    "answer": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "{\"v\":1,\"updated_at\":\"2026-12-02T17:54:43.050Z\",\"phase\":\"Gentle\",\"stale_after_minutes\":1,\"lines\":[{\"text\":\"Gentle\",\"key\":\"gentle-0\",\"style\":\"title\"},{\"text\":\"Activity: Idle \u00b7 idle\",\"key\":\"gentle-1\"},{\"text\":\"Source updated: 2026-12-02T17:54:43.050Z \u00b7 Observed: 2026-12-02T17:54:43.050Z\",\"key\":\"gentle-2\",\"style\":\"dim\"},{\"text\":\"Tasks\",\"key\":\"gentle-3\",\"style\":\"section\"},{\"text\":\"Progress: 0/0 done \u00b7 0 open\",\"key\":\"gentle-4\"},{\"text\":\"No tasks reported\",\"key\":\"gentle-5\",\"style\":\"dim\"},{\"text\":\"Helpers\",\"key\":\"gentle-6\",\"style\":\"section\"},{\"text\":\"No helpers reported\",\"key\":\"gentle-7\",\"style\":\"dim\"},{\"text\":\"Jobs\",\"key\":\"gentle-8\",\"style\":\"section\"},{\"text\":\"No jobs reported\",\"key\":\"gentle-9\",\"style\":\"dim\"},{\"text\":\"Question\",\"key\":\"gentle-10\",\"style\":\"section\"},{\"text\":\"No pending question reported\",\"key\":\"gentle-11\",\"style\":\"dim\"},{\"text\":\"Changes\",\"key\":\"gentle-12\",\"style\":\"section\"},{\"text\":\"0 files \u00b7 +0 / \u22120\",\"key\":\"gentle-13\"},{\"text\":\"No changes reported\",\"key\":\"gentle-14\",\"style\":\"dim\"},{\"text\":\"Integrations\",\"key\":\"gentle-15\",\"style\":\"section\"},{\"text\":\"Integrations unavailable from producer\",\"key\":\"gentle-16\",\"style\":\"dim\"}]}",
+            "type": "text"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": 1796234075.998543,
+    "label": "actual-source-clipping",
+    "answer": {
+      "id": 76,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "{\"v\":1,\"updated_at\":\"2026-12-02T17:54:34.937Z\",\"phase\":\"Gentle\",\"stale_after_minutes\":1,\"attention\":\"wait\",\"lines\":[{\"text\":\"Gentle\",\"key\":\"gentle-0\",\"style\":\"title\"},{\"text\":\"Activity: Choice awaiting input \u00b7 blocked\",\"key\":\"gentle-1\"},{\"text\":\"Source updated: 2026-12-02T17:54:34.936Z \u00b7 Observed: 2026-12-02T17:54:34.937Z\",\"key\":\"gentle-2\",\"style\":\"dim\"},{\"text\":\"Tasks\",\"key\":\"gentle-3\",\"style\":\"section\"},{\"text\":\"Progress: 0/1 done \u00b7 1 open\",\"key\":\"gentle-4\"},{\"text\":\"UTF8_BOUNDARY_\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ufffd\u2026 \u00b7 in_progress\",\"key\":\"gentle-5\"},{\"text\":\"Helpers\",\"key\":\"gentle-6\",\"style\":\"section\"},{\"text\":\"gentle-ai-explore (mx6fdu9m-1-bs6t) \u00b7 completed \u00b7 completed\",\"key\":\"gentle-7\"},{\"text\":\"Jobs\",\"key\":\"gentle-8\",\"style\":\"section\"},{\"text\":\"Local proof job (job-1) \u00b7 exited\",\"key\":\"gentle-9\"},{\"text\":\"Question\",\"key\":\"gentle-10\",\"style\":\"section\"},{\"text\":\"Continue the isolated state proof? CLIP_A_e0faf40cc022fb86 LONG_QUESTION_\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u2026 [clipped]\",\"key\":\"gentle-11\"},{\"text\":\"Continue proof \u2014 Continue this local test\",\"key\":\"gentle-12\"},{\"text\":\"Cancel proof \u2014 Stop this local test\",\"key\":\"gentle-13\"},{\"text\":\"Answer in the Gentle console\",\"key\":\"gentle-14\",\"style\":\"dim\"},{\"text\":\"Changes\",\"key\":\"gentle-15\",\"style\":\"section\"},{\"text\":\"1 files \u00b7 +1 / \u22120\",\"key\":\"gentle-16\"},{\"text\":\"proof-created.txt \u00b7 untracked \u00b7 +1 / \u22120\",\"key\":\"gentle-17\"},{\"text\":\"Integrations\",\"key\":\"gentle-18\",\"style\":\"section\"},{\"text\":\"Integrations unavailable from producer\",\"key\":\"gentle-19\",\"style\":\"dim\"},{\"text\":\"Panel clipped; more producer state is available in the Gentle console\",\"key\":\"gentle-clipped\",\"style\":\"warn\"}]}",
+            "type": "text"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": 1796234087.0716488,
+    "label": "before-replacement",
+    "answer": {
+      "id": 77,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "{\"v\":1,\"updated_at\":\"2026-12-02T17:54:45.310Z\",\"phase\":\"Gentle\",\"stale_after_minutes\":1,\"lines\":[{\"text\":\"Gentle\",\"key\":\"gentle-0\",\"style\":\"title\"},{\"text\":\"Activity: Idle \u00b7 idle\",\"key\":\"gentle-1\"},{\"text\":\"Source updated: 2026-12-02T17:54:45.310Z \u00b7 Observed: 2026-12-02T17:54:45.310Z\",\"key\":\"gentle-2\",\"style\":\"dim\"},{\"text\":\"Tasks\",\"key\":\"gentle-3\",\"style\":\"section\"},{\"text\":\"Progress: 0/1 done \u00b7 1 open\",\"key\":\"gentle-4\"},{\"text\":\"UTF8_BOUNDARY_\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ud83d\ude42\u00e9\ufffd\u2026 \u00b7 in_progress\",\"key\":\"gentle-5\"},{\"text\":\"Helpers\",\"key\":\"gentle-6\",\"style\":\"section\"},{\"text\":\"gentle-ai-explore (mx6fe3qx-2-lnst) \u00b7 completed \u00b7 completed\",\"key\":\"gentle-7\"},{\"text\":\"gentle-ai-explore (mx6fdu9m-1-bs6t) \u00b7 completed \u00b7 completed\",\"key\":\"gentle-8\"},{\"text\":\"Jobs\",\"key\":\"gentle-9\",\"style\":\"section\"},{\"text\":\"Local proof job (job-2) \u00b7 exited\",\"key\":\"gentle-10\"},{\"text\":\"Local proof job (job-1) \u00b7 exited\",\"key\":\"gentle-11\"},{\"text\":\"Question\",\"key\":\"gentle-12\",\"style\":\"section\"},{\"text\":\"No pending question reported\",\"key\":\"gentle-13\",\"style\":\"dim\"},{\"text\":\"Changes\",\"key\":\"gentle-14\",\"style\":\"section\"},{\"text\":\"1 files \u00b7 +1 / \u22120\",\"key\":\"gentle-15\"},{\"text\":\"proof-created.txt \u00b7 untracked \u00b7 +1 / \u22120\",\"key\":\"gentle-16\"},{\"text\":\"Integrations\",\"key\":\"gentle-17\",\"style\":\"section\"},{\"text\":\"Integrations unavailable from producer\",\"key\":\"gentle-18\",\"style\":\"dim\"}]}",
+            "type": "text"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": 1796234089.28243,
+    "label": "replacement",
+    "answer": {
+      "id": 78,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "{\"v\":1,\"updated_at\":\"2026-12-02T17:54:48.346Z\",\"phase\":\"Gentle\",\"stale_after_minutes\":1,\"lines\":[{\"text\":\"Gentle\",\"key\":\"gentle-0\",\"style\":\"title\"},{\"text\":\"Activity: Idle \u00b7 idle\",\"key\":\"gentle-1\"},{\"text\":\"Source updated: 2026-12-02T17:54:48.346Z \u00b7 Observed: 2026-12-02T17:54:48.346Z\",\"key\":\"gentle-2\",\"style\":\"dim\"},{\"text\":\"Tasks\",\"key\":\"gentle-3\",\"style\":\"section\"},{\"text\":\"Progress: 0/0 done \u00b7 0 open\",\"key\":\"gentle-4\"},{\"text\":\"No tasks reported\",\"key\":\"gentle-5\",\"style\":\"dim\"},{\"text\":\"Helpers\",\"key\":\"gentle-6\",\"style\":\"section\"},{\"text\":\"No helpers reported\",\"key\":\"gentle-7\",\"style\":\"dim\"},{\"text\":\"Jobs\",\"key\":\"gentle-8\",\"style\":\"section\"},{\"text\":\"No jobs reported\",\"key\":\"gentle-9\",\"style\":\"dim\"},{\"text\":\"Question\",\"key\":\"gentle-10\",\"style\":\"section\"},{\"text\":\"No pending question reported\",\"key\":\"gentle-11\",\"style\":\"dim\"},{\"text\":\"Changes\",\"key\":\"gentle-12\",\"style\":\"section\"},{\"text\":\"1 files \u00b7 +1 / \u22120\",\"key\":\"gentle-13\"},{\"text\":\"proof-created.txt \u00b7 untracked \u00b7 +1 / \u22120\",\"key\":\"gentle-14\"},{\"text\":\"Integrations\",\"key\":\"gentle-15\",\"style\":\"section\"},{\"text\":\"Integrations unavailable from producer\",\"key\":\"gentle-16\",\"style\":\"dim\"}]}",
+            "type": "text"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": 1796234089.3840034,
+    "label": "attached-forced-kill-lifecycle",
+    "answer": {
+      "id": 7,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "{\"v\":1,\"updated_at\":\"2026-12-02T17:54:48.051Z\",\"phase\":\"Gentle\",\"stale_after_minutes\":1,\"lines\":[{\"text\":\"Gentle\",\"key\":\"gentle-0\",\"style\":\"title\"},{\"text\":\"Activity: Idle \u00b7 idle\",\"key\":\"gentle-1\"},{\"text\":\"Source updated: 2026-12-02T17:54:48.051Z \u00b7 Observed: 2026-12-02T17:54:48.051Z\",\"key\":\"gentle-2\",\"style\":\"dim\"},{\"text\":\"Tasks\",\"key\":\"gentle-3\",\"style\":\"section\"},{\"text\":\"Progress: 0/0 done \u00b7 0 open\",\"key\":\"gentle-4\"},{\"text\":\"No tasks reported\",\"key\":\"gentle-5\",\"style\":\"dim\"},{\"text\":\"Helpers\",\"key\":\"gentle-6\",\"style\":\"section\"},{\"text\":\"No helpers reported\",\"key\":\"gentle-7\",\"style\":\"dim\"},{\"text\":\"Jobs\",\"key\":\"gentle-8\",\"style\":\"section\"},{\"text\":\"No jobs reported\",\"key\":\"gentle-9\",\"style\":\"dim\"},{\"text\":\"Question\",\"key\":\"gentle-10\",\"style\":\"section\"},{\"text\":\"No pending question reported\",\"key\":\"gentle-11\",\"style\":\"dim\"},{\"text\":\"Changes\",\"key\":\"gentle-12\",\"style\":\"section\"},{\"text\":\"0 files \u00b7 +0 / \u22120\",\"key\":\"gentle-13\"},{\"text\":\"No changes reported\",\"key\":\"gentle-14\",\"style\":\"dim\"},{\"text\":\"Integrations\",\"key\":\"gentle-15\",\"style\":\"section\"},{\"text\":\"Integrations unavailable from producer\",\"key\":\"gentle-16\",\"style\":\"dim\"},{\"text\":\"Gentle observation unavailable: the connection ended.\",\"style\":\"dim\"}]}",
+            "type": "text"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": 1796234091.0424857,
+    "label": "disabled",
+    "answer": {
+      "id": 79,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "nothing has been published on this console yet",
+            "type": "text"
+          }
+        ],
+        "isError": true
+      }
+    }
+  },
+  {
+    "at": 1796234099.5165427,
+    "label": "reenabled-no-launch",
+    "answer": {
+      "id": 80,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "nothing has been published on this console yet",
+            "type": "text"
+          }
+        ],
+        "isError": true
+      }
+    }
+  },
+  {
+    "at": 1796234102.5420933,
+    "label": "fresh-after-reenable",
+    "answer": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "{\"v\":1,\"updated_at\":\"2026-12-02T17:55:02.503Z\",\"phase\":\"Gentle\",\"stale_after_minutes\":1,\"lines\":[{\"text\":\"Gentle\",\"key\":\"gentle-0\",\"style\":\"title\"},{\"text\":\"Activity: Idle \u00b7 idle\",\"key\":\"gentle-1\"},{\"text\":\"Source updated: 2026-12-02T17:55:02.502Z \u00b7 Observed: 2026-12-02T17:55:02.503Z\",\"key\":\"gentle-2\",\"style\":\"dim\"},{\"text\":\"Tasks\",\"key\":\"gentle-3\",\"style\":\"section\"},{\"text\":\"Progress: 0/0 done \u00b7 0 open\",\"key\":\"gentle-4\"},{\"text\":\"No tasks reported\",\"key\":\"gentle-5\",\"style\":\"dim\"},{\"text\":\"Helpers\",\"key\":\"gentle-6\",\"style\":\"section\"},{\"text\":\"No helpers reported\",\"key\":\"gentle-7\",\"style\":\"dim\"},{\"text\":\"Jobs\",\"key\":\"gentle-8\",\"style\":\"section\"},{\"text\":\"No jobs reported\",\"key\":\"gentle-9\",\"style\":\"dim\"},{\"text\":\"Question\",\"key\":\"gentle-10\",\"style\":\"section\"},{\"text\":\"No pending question reported\",\"key\":\"gentle-11\",\"style\":\"dim\"},{\"text\":\"Changes\",\"key\":\"gentle-12\",\"style\":\"section\"},{\"text\":\"0 files \u00b7 +0 / \u22120\",\"key\":\"gentle-13\"},{\"text\":\"No changes reported\",\"key\":\"gentle-14\",\"style\":\"dim\"},{\"text\":\"Integrations\",\"key\":\"gentle-15\",\"style\":\"section\"},{\"text\":\"Integrations unavailable from producer\",\"key\":\"gentle-16\",\"style\":\"dim\"}]}",
+            "type": "text"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": 1796234103.4316418,
+    "label": "graceful-lifecycle",
+    "answer": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "{\"v\":1,\"updated_at\":\"2026-12-02T17:55:02.708Z\",\"phase\":\"Gentle\",\"stale_after_minutes\":1,\"lines\":[{\"text\":\"Gentle\",\"key\":\"gentle-0\",\"style\":\"title\"},{\"text\":\"Activity: Idle \u00b7 idle\",\"key\":\"gentle-1\"},{\"text\":\"Source updated: 2026-12-02T17:55:02.707Z \u00b7 Observed: 2026-12-02T17:55:02.708Z\",\"key\":\"gentle-2\",\"style\":\"dim\"},{\"text\":\"Tasks\",\"key\":\"gentle-3\",\"style\":\"section\"},{\"text\":\"Progress: 0/0 done \u00b7 0 open\",\"key\":\"gentle-4\"},{\"text\":\"No tasks reported\",\"key\":\"gentle-5\",\"style\":\"dim\"},{\"text\":\"Helpers\",\"key\":\"gentle-6\",\"style\":\"section\"},{\"text\":\"No helpers reported\",\"key\":\"gentle-7\",\"style\":\"dim\"},{\"text\":\"Jobs\",\"key\":\"gentle-8\",\"style\":\"section\"},{\"text\":\"No jobs reported\",\"key\":\"gentle-9\",\"style\":\"dim\"},{\"text\":\"Question\",\"key\":\"gentle-10\",\"style\":\"section\"},{\"text\":\"No pending question reported\",\"key\":\"gentle-11\",\"style\":\"dim\"},{\"text\":\"Changes\",\"key\":\"gentle-12\",\"style\":\"section\"},{\"text\":\"0 files \u00b7 +0 / \u22120\",\"key\":\"gentle-13\"},{\"text\":\"No changes reported\",\"key\":\"gentle-14\",\"style\":\"dim\"},{\"text\":\"Integrations\",\"key\":\"gentle-15\",\"style\":\"section\"},{\"text\":\"Integrations unavailable from producer\",\"key\":\"gentle-16\",\"style\":\"dim\"},{\"text\":\"Gentle observation ended. This does not declare the task finished.\",\"style\":\"dim\"}]}",
+            "type": "text"
+          }
+        ]
+      }
+    }
+  }
+]
