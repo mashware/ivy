@@ -1,0 +1,76 @@
+{
+  "status": "partial_journeys_only",
+  "full_acceptance": false,
+  "source_sha": "6c6a2be1",
+  "checks": {
+    "exact_A_B_A_receivers": [
+      {
+        "label": "A",
+        "nonce": "OWNER_A_9e7babea3fdf198d",
+        "sessionId": "01a23811-0f0a-7506-be21-e130cf8afc17",
+        "panelId": "e7e9c941"
+      },
+      {
+        "label": "B",
+        "nonce": "OWNER_B_645ab68f64dbe181",
+        "sessionId": "01a23811-1b2b-721a-9a68-54b2d4cb78f2",
+        "panelId": "8060ed5d"
+      },
+      {
+        "label": "A_FOLLOW",
+        "nonce": "OWNER_A_FOLLOW_0e840af063bb4dfc",
+        "sessionId": "01a23811-0f0a-7506-be21-e130cf8afc17",
+        "panelId": "e7e9c941"
+      }
+    ],
+    "noisy_neighbor_exact_inputs": {
+      "start": 1796236976.3736048,
+      "end": 1796236984.3745203,
+      "bytes": 44889225,
+      "input_start": 1796236976.4674532,
+      "input_end": 1796236979.0069244
+    },
+    "native_question_and_readable_projection": true,
+    "optional_real_source_clipping": {
+      "verified": true,
+      "real_source_max_utf8_bytes": 3928,
+      "receiver_notice": true
+    },
+    "quiet_live_positive_only": true,
+    "replacement_native_positive_only": true,
+    "attached_forced_kill_receiver_lifecycle": true,
+    "settings_real_GUI_positive": true,
+    "graceful_native_quit_receiver_lifecycle": true,
+    "unverified": [
+      "AC1 disabled startup no-discovery",
+      "competing holder refusal",
+      "cached-no-read negative",
+      "old callback/grant denial",
+      "native macOS/Windows"
+    ]
+  },
+  "limits": [
+    "Linux virtual X11",
+    "Unverified scenarios are explicit",
+    "No real account configuration copied"
+  ],
+  "sha256": {
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/app": "83204f0bd64510840b07db540c26a08643a0843375cd02a4a1949f39ab59a90f",
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/panel-mcp": "74c96e95d6e6e472bdcb64b1d8cb85852986d7cb61a400aae6b51eaa7d3baadb",
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/ivy-session": "95ec21498d5976374e126aef8850fe3144c528e13a39173be7308a8610672dad",
+    "/home/vioque/.volta/tools/image/node/24.14.1/bin/node": "bf9112eb83a827dc9f9c8d19bb7bddcbf00f7b2fedae18fdcaee05406981f20a",
+    "/home/vioque/.local/lib/node_modules/gentle-pi/bin/gentle-shell.mjs": "519d547432ad22cf5c386f828c69f6cc275b03703e2fbcb8bd5ee5978cab222b",
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/prototypes/gentle-panel-adapter/receipt-observer.ts": "cd7cfd7ebc7f86d067f80b6f759017c8fed02728fa76b0c0a46cbb0d1773b6fa"
+  },
+  "remaining_native_UI_acceptance": [
+    "macOS",
+    "Windows"
+  ],
+  "scope": "Linux installed ordinary-client journeys; complement with named protocol/owner/launch tests",
+  "complementary_evidence": {
+    "disabled_startup": "chrome::gentle::launch_tests::disabled_gentle_launch_does_not_install_or_start_any_client",
+    "competing_holder": "foreign-holder.json plus control::gentle::tests::status_refusal_never_takes_foreign_holder_and_disable_clears_only_committed_own_state",
+    "cached_read_and_old_callback_denial": "resources/agent-integrations/gentle/owner.test.ts",
+    "replayed_grants_and_old_writes": "crates/panel-control/src/gentle/tests.rs"
+  }
+}

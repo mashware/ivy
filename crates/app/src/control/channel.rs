@@ -52,6 +52,8 @@ fn open_services(
     let (sender, inbox) = sync_channel(MAX_PENDING);
     #[cfg(test)]
     let test_sender = sender.clone();
+    #[cfg(unix)]
+    let sender_for_gentle = sender.clone();
     let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(wake);
     #[cfg(not(windows))]
     let read_document = measured_reader(reader, reads.clone());
@@ -127,6 +129,8 @@ fn open_services(
             let (windows_document, windows_plan, windows_releases) = windows_publishers
                 .expect("Windows channel creation retains its concrete publishers");
             Some(PaneControl {
+                #[cfg(unix)]
+                sender_for_gentle,
                 authority,
                 plan_identity: None,
                 _channel: channel,

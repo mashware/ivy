@@ -1,0 +1,30 @@
+{
+  "status": "partial_journeys_only",
+  "full_acceptance": false,
+  "source_sha": "6c6a2be1",
+  "checks": {
+    "competing_holder": {
+      "foreign_receiver_unchanged": true,
+      "native_input_received": true,
+      "automatic_retry_not_observed_seconds": 5.1,
+      "named_refusal_requires_endpoint_witness": true
+    },
+    "unverified": [
+      "named private attach/refusal requires complementary actual endpoint witness",
+      "AC1 and other AC2-8 journeys run separately"
+    ]
+  },
+  "limits": [
+    "Linux virtual X11",
+    "Unverified scenarios are explicit",
+    "No real account configuration copied"
+  ],
+  "sha256": {
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/app": "83204f0bd64510840b07db540c26a08643a0843375cd02a4a1949f39ab59a90f",
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/panel-mcp": "74c96e95d6e6e472bdcb64b1d8cb85852986d7cb61a400aae6b51eaa7d3baadb",
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/ivy-session": "95ec21498d5976374e126aef8850fe3144c528e13a39173be7308a8610672dad",
+    "/home/vioque/.volta/tools/image/node/24.14.1/bin/node": "bf9112eb83a827dc9f9c8d19bb7bddcbf00f7b2fedae18fdcaee05406981f20a",
+    "/home/vioque/.local/lib/node_modules/gentle-pi/bin/gentle-shell.mjs": "519d547432ad22cf5c386f828c69f6cc275b03703e2fbcb8bd5ee5978cab222b",
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/prototypes/gentle-panel-adapter/receipt-observer.ts": "cd7cfd7ebc7f86d067f80b6f759017c8fed02728fa76b0c0a46cbb0d1773b6fa"
+  }
+}

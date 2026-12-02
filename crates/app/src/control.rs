@@ -31,6 +31,7 @@ use crate::{Pane, Window};
 
 mod applying;
 mod channel;
+pub(crate) mod gentle;
 mod handles;
 mod retiring;
 pub(crate) use channel::control_hwnd;
@@ -270,6 +271,8 @@ fn measured_reader(
 
 /// What a pane keeps of its channel.
 pub struct PaneControl {
+    #[cfg(unix)]
+    sender_for_gentle: std::sync::mpsc::SyncSender<Delivery>,
     authority: Option<Arc<crate::panel::overlay::Authority>>,
     pub(crate) plan_identity: Option<Result<crate::project::Identity, String>>,
     /// Kept for its destructor: dropping it is what asks this pane's threads to end.
@@ -776,7 +779,10 @@ fn answer_windows_requests(
             | What::AgentSignal(_)
             | What::PlanSet { .. }
             | What::PlanGet
-            | What::PlanRetire => Answer::Refused("that request is not the window's".to_owned()),
+            | What::PlanRetire
+            | What::GentleUpdate { .. } => {
+                Answer::Refused("that request is not the window's".to_owned())
+            }
         };
         #[cfg(windows)]
         delivery.complete();

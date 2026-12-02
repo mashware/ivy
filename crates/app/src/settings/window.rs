@@ -28,7 +28,7 @@ impl Settings {
         );
         window.copy_enabled = self.copy.unwrap_or(true);
         window.ligatures = self.ligatures.unwrap_or(false);
-        window.gentle_enabled = self.gentle_enabled;
+        crate::control::gentle::configure(window, self.gentle_enabled);
         window.blink.ceiling = self.blink;
         window.keymap = crate::keyboard::Keymap::default();
         // **They are applied in the order they were written, and that is why they arrive as a

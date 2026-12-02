@@ -1,63 +1,55 @@
 # Ivy roadmap
 
-[Tracking epic #280](https://github.com/mashware/ivy/issues/280) · [Feasibility study](gentle-workspace-study.md) · [Previous roadmap, archived](05-roadmap-historical.md)
+[Tracking epic #324](https://github.com/mashware/ivy/issues/324) · [Previous roadmap, archived](05-roadmap-historical.md)
 
-This is the active delivery sequence. The previous plan remains available for milestone history, toolchain references and measurements. Its unfinished milestones are outside this sequence. Existing platform fixes continue under their own issues.
+The full Gentle Shell TUI is the working surface. Its originating Ivy console shows producer-declared state in its existing information panel. The separate native conversation direction from [#280](https://github.com/mashware/ivy/issues/280) is superseded; its shipped code remains until the retirement delivery below. Historical runtime evidence remains available in the [feasibility study](gentle-workspace-study.md) and [client matrix](gentle-client-matrix.md).
 
 # Part I — What each phase delivers
 
-1. **Answer a helper while reviewing.** With two projects open, see which helper is waiting, read its question and answer it without losing your place in a diff.
-2. **Work with Gentle from Ivy.** Start a Gentle session in the chosen directory, compose a request, read its conversation and follow delegated work in native views. Open an ordinary console alongside it.
-3. **Review work across projects.** Find waiting agents on the board, inspect the plan, annotate evidence and return review comments to the session that produced the change.
-4. **Use your existing clients and account.** Run official Claude Code next to Gentle, with optional Gentle AI workflows. See which interactions each installed client and platform actually support.
+1. **Keep the console and see its work.** Use Gentle's complete console, commands and questions while its existing Ivy panel shows tasks, helpers, jobs, questions and changes.
+2. **Have one working surface.** Retire the rejected separate conversation interface after the ordinary console integration is usable.
+3. **Prove a real task with the existing account.** Complete a feature through the actual Codex client and verify the whole journey, with explicit platform evidence.
 
 # Part II — How it gets built
 
-Gentle is an opt-in integration in Settings. With it disabled, Ivy skips discovery and launch and shows no Gentle controls outside Settings. Enabling it exposes a session launcher. Tasks, helpers and questions appear when a session publishes them.
+Gentle remains opt-in in Settings. Disabled means no discovery or launch and no empty Gentle controls. The adapter binds inside the actual owner process to its inherited pane endpoint; it never chooses a destination from focus, a working directory or a feed filename. Input and question answering stay in the console. Ivy's existing usage display remains the consumption surface.
 
 ## Phase order and state
 
 | Phase | State | Depends on |
 |---|---|---|
-| Native question and reply | done | |
-| Native Gentle session | done | Native question and reply |
-| Cross-project review | done | Native Gentle session |
-| Client and platform validation | in progress | Cross-project review |
+| Ordinary TUI ownership proof | done: #325 / PR #327 | |
+| Installed owning-panel adapter | done: #328 | Ordinary TUI ownership proof |
+| Separate conversation retirement | pending | Installed owning-panel adapter |
+| Real Codex feature acceptance | pending | Usable ordinary-console journey |
 
-## Native question and reply
+## Ordinary TUI ownership proof
 
-[First runtime experiment (#286)](../prototypes/gentle-rpc/README.md)
+- [x] Observe two ordinary Gentle TUIs publishing structured owner state into their existing Ivy panels.
+- [x] Keep real keyboard input and question answering in each console; record bounded evidence and an adapter recommendation.
 
-- [x] Capture a real question, reply and continuation from the documented interactive RPC host. Record runtime version, request lifetime and available acknowledgements.
-- [x] Exercise two sessions asking simultaneously. Submit from the inactive project, switch focus, cancel a question and disconnect during a reply. Keep uncertain delivery visible and suppress repeat submissions.
+[Proof #325](https://github.com/mashware/ivy/issues/325) was merged through [PR #327](https://github.com/mashware/ivy/pull/327). Its [reproduction and limits](../prototypes/gentle-tui/README.md) establish the source and ownership seam; they do not establish installed adapter acceptance.
 
-Done when: the intended helper continues once, the other remains waiting, and the reviewer retains the same file, hunk and position. Record any upstream limitation that prevents this result before scheduling dependent work.
+## Installed owning-panel adapter
 
-Verified on Linux with Gentle Shell 5.1.0 and Pi 1.6.1. Two independently delegated helpers asked identical questions. Replying to project B and cancelling project A produced separate child receipts while the same line of the second diff hunk stayed at the same pixel. Gentle identifies the owning session and dialog; displaying the helper name requires an upstream identity field. [Routing experiment](../prototypes/gentle-rpc/README.md)
+- [x] Install the owned extension only for an explicitly enabled ordinary Gentle launch. — done (328)
+- [x] Project useful producer-declared state into that console's existing panel, without duplicated usage, raw state or panel answer controls. — done (328)
+- [x] Keep simultaneous owners independent through quiet periods, native session replacement, exit and holder refusal. — done (328)
+- [x] Stop observation when Settings disables Gentle while leaving console input available; require a new explicit launch after re-enabling or an observation failure. — done (328)
+- [x] Validate newly built binaries, actual installed-client desktop journeys, adversarial ownership cases and portable tests. — done (328)
 
-## Native Gentle session
+[Delivery #328](https://github.com/mashware/ivy/issues/328) is one coherent adapter PR. Native macOS and Windows user journeys require their own observed evidence; Linux desktop evidence cannot substitute for them.
 
-- [x] Add a native session view with a composer, transcript, streamed activity and explicit ended/disconnected states.
-- [x] Expose tasks, helpers, questions and supported stop controls. Show missing capabilities and offer the appropriate client interaction for restricted permissions.
+## Separate conversation retirement
 
-[Stop and follow up (#296)](https://github.com/mashware/ivy/issues/296) covers interrupting the selected assignment, checking its visible helpers and jobs, and continuing the same conversation. The [native conversation delivery (#303)](https://github.com/mashware/ivy/pull/303) supplies the transcript and delegated-work views.
+- [ ] Remove the rejected separate Gentle conversation and its redundant entry points after the ordinary-console path is usable.
+- [ ] Preserve the existing review surface and the useful generic console and panel capabilities.
 
-[Helper list (#298)](https://github.com/mashware/ivy/issues/298) adds session-owned helper names, IDs and reported state. The list retains observation limits and disconnection status.
+This is later epic work and is not included in #328.
 
-Done when: a user can assign work, observe delegation, handle a question and see completion from Ivy. A noisy or terminated session leaves the neighboring console responsive.
+## Real Codex feature acceptance
 
-## Cross-project review
+- [ ] Complete a real feature using the actual Codex account/client through the ordinary working console.
+- [ ] Record the end-to-end result and each observed client/platform combination, including unsupported combinations and their working console path.
 
-- [x] Project producer-declared attention onto the existing board with stable session and helper identities.
-- [x] Open a session's Markdown, image and Git changes in existing Ivy viewers. Bind reviewed comments to their original session and repository, including after a focus change.
-
-Done when: a reviewer handles a request from project B during review of project A, returns to the same hunk in A and sends feedback only to A. A closed target is shown as unavailable.
-
-## Client and platform validation
-
-[Linux validation, 29 November 2026](gentle-linux-validation-2026-11-29.md) records installed older-runtime, missing-runtime and shell-only discovery behavior, plus interactive official Claude Code with optional Gentle AI configuration. Native macOS and Windows checks remain unverified and are deferred; the phase and epic stay open.
-
-- [ ] Verify official Claude Code login inside Ivy with an existing subscription and with optional Gentle AI configuration. Publish a client matrix covering attention, questions, controls, review and usage.
-- [ ] Exercise the journey on Linux, macOS and Windows. Include native desktop launches, paths containing spaces, loss of the child process and an older Gentle runtime. Track Windows panel and hook prerequisites in [#185](https://github.com/mashware/ivy/issues/185) and [#278](https://github.com/mashware/ivy/issues/278).
-
-Done when: each released capability has a named client, version, platform and observed result. Unsupported combinations offer a working console path. The published walkthrough distinguishes the Gentle experience from the official Claude Code experience.
+This final epic check is separate from the deterministic local-model adapter experiment. It does not authorize a release or account changes. Existing platform work continues in [#185](https://github.com/mashware/ivy/issues/185) and [#278](https://github.com/mashware/ivy/issues/278).

@@ -110,6 +110,7 @@ impl Acquired {
 
 /// Retirement clears the producer document, its observation, and the geometry painted for it.
 pub(super) fn clear(state: &mut PanelState) {
+    state.gentle_document = None;
     state.published_by = panel_control::PublicationOrigin::Unknown;
     state.last_good = None;
     state.committed.clear();
@@ -139,6 +140,7 @@ impl PanelState {
 }
 
 fn commit(state: &mut PanelState, panel: Panel) {
+    state.gentle_document = None;
     #[cfg(windows)]
     publish_windows_document(state, Some(&panel));
     let panel = Arc::new(panel);

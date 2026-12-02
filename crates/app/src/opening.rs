@@ -15,6 +15,7 @@ use crate::*;
 use eframe::egui;
 
 mod pane;
+pub(crate) use pane::launch_gentle;
 use pane::{LaunchOptions, assemble_pane, launch_configured};
 
 #[cfg(test)]
@@ -628,6 +629,7 @@ fn launch(
         LaunchOptions {
             fallback,
             integration,
+            gentle: None,
             #[cfg(target_os = "linux")]
             quota: None,
         },
@@ -652,6 +654,7 @@ pub(crate) fn launch_claude_quota(
         LaunchOptions {
             fallback: false,
             integration: None,
+            gentle: None,
             quota: Some(quota),
         },
     )

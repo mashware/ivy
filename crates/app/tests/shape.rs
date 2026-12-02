@@ -48,6 +48,10 @@ use std::path::Path;
 /// guard with no file to look at reads exactly like a clean one.
 const MODULES: &[(&str, &str)] = &[
     (
+        "src/chrome/gentle/launch_tests.rs",
+        include_str!("../src/chrome/gentle/launch_tests.rs"),
+    ),
+    (
         "src/usage/dashboard/fidelity_tests.rs",
         include_str!("../src/usage/dashboard/fidelity_tests.rs"),
     ),
@@ -279,6 +283,10 @@ const MODULES: &[(&str, &str)] = &[
         include_str!("../src/tests/agent_signals.rs"),
     ),
     (
+        "src/control/gentle.rs",
+        include_str!("../src/control/gentle.rs"),
+    ),
+    (
         "src/control/channel.rs",
         include_str!("../src/control/channel.rs"),
     ),
@@ -404,6 +412,10 @@ const MODULES: &[(&str, &str)] = &[
     (
         "src/chrome/gentle.rs",
         include_str!("../src/chrome/gentle.rs"),
+    ),
+    (
+        "src/chrome/gentle/setup.rs",
+        include_str!("../src/chrome/gentle/setup.rs"),
     ),
     (
         "src/chrome/gentle/node_tests.rs",
@@ -1074,6 +1086,10 @@ const MODULES: &[(&str, &str)] = &[
         include_str!("../src/links/console.rs"),
     ),
     ("src/panel.rs", include_str!("../src/panel.rs")),
+    (
+        "src/panel/gentle.rs",
+        include_str!("../src/panel/gentle.rs"),
+    ),
     (
         "src/panel/document.rs",
         include_str!("../src/panel/document.rs"),

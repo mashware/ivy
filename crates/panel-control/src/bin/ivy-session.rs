@@ -3,6 +3,8 @@
 use panel_control::session::{self, Client, Request};
 use std::io::{Read, Write};
 
+#[path = "ivy-session/gentle.rs"]
+mod gentle;
 #[path = "ivy-session/quota_statusline.rs"]
 mod quota_statusline;
 #[path = "ivy-session/signals.rs"]
@@ -17,6 +19,13 @@ fn main() {
         std::process::exit(quota_statusline::run(
             args.get(1).map(|arg| arg.as_os_str()),
         ));
+    }
+    if args.as_slice() == [std::ffi::OsString::from("gentle")] {
+        if gentle::run(std::io::stdin().lock(), std::io::stdout()).is_err() {
+            println!("{{\"ok\":false,\"terminal\":true,\"error\":\"Gentle helper failed\"}}");
+            std::process::exit(1);
+        }
+        return;
     }
     if args.as_slice() == [std::ffi::OsString::from("signals")] {
         if let Err(failure) = signals::run(std::io::stdin().lock(), std::io::stdout().lock()) {

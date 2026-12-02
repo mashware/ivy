@@ -76,6 +76,26 @@ use std::path::Path;
 /// entry down.
 const SOURCES: &[(&str, &str, usize)] = &[
     (
+        "src/chrome/gentle/launch_tests.rs",
+        include_str!("../src/chrome/gentle/launch_tests.rs"),
+        12,
+    ),
+    (
+        "src/chrome/gentle/setup.rs",
+        include_str!("../src/chrome/gentle/setup.rs"),
+        4,
+    ),
+    (
+        "src/control/gentle.rs",
+        include_str!("../src/control/gentle.rs"),
+        5,
+    ),
+    (
+        "src/panel/gentle.rs",
+        include_str!("../src/panel/gentle.rs"),
+        2,
+    ),
+    (
         "src/usage/dashboard/fidelity_tests.rs",
         include_str!("../src/usage/dashboard/fidelity_tests.rs"),
         0,
@@ -2493,6 +2513,10 @@ fn no_comment_in_the_translated_files_reads_as_spanish() {
 /// the same delivery and nothing was left watching them either.
 const DOCUMENTS: &[(&str, &str)] = &[
     (
+        "prototypes/gentle-panel-adapter/README.md",
+        include_str!("../../../prototypes/gentle-panel-adapter/README.md"),
+    ),
+    (
         "docs/gentle-linux-validation-2026-11-29.md",
         include_str!("../../../docs/gentle-linux-validation-2026-11-29.md"),
     ),
@@ -2953,6 +2977,61 @@ fn no_document_mixes_the_two_languages() {
 /// their Spanish past every guard until the tree was swept by hand.
 // Per-file floors preserve coverage without imposing the older prototypes' size on the 88-line chrome demo.
 const PROTOTYPES: &[(&str, &str, usize)] = &[
+    (
+        "prototypes/gentle-panel-adapter/receipt-observer.ts",
+        include_str!("../../../prototypes/gentle-panel-adapter/receipt-observer.ts"),
+        70,
+    ),
+    (
+        "prototypes/gentle-panel-adapter/lifecycle_witness.py",
+        include_str!("../../../prototypes/gentle-panel-adapter/lifecycle_witness.py"),
+        9,
+    ),
+    (
+        "prototypes/gentle-panel-adapter/.gitignore",
+        include_str!("../../../prototypes/gentle-panel-adapter/.gitignore"),
+        1,
+    ),
+    (
+        "prototypes/gentle-panel-adapter/desktop-driver.py",
+        include_str!("../../../prototypes/gentle-panel-adapter/desktop-driver.py"),
+        534,
+    ),
+    (
+        "prototypes/gentle-panel-adapter/clipping_witness.py",
+        include_str!("../../../prototypes/gentle-panel-adapter/clipping_witness.py"),
+        22,
+    ),
+    (
+        "prototypes/gentle-panel-adapter/holder_journey.py",
+        include_str!("../../../prototypes/gentle-panel-adapter/holder_journey.py"),
+        36,
+    ),
+    (
+        "prototypes/gentle-panel-adapter/current-gui-manifest.json",
+        include_str!("../../../prototypes/gentle-panel-adapter/current-gui-manifest.json"),
+        165,
+    ),
+    (
+        "prototypes/gentle-panel-adapter/evidence/cleanup.json",
+        include_str!("../../../prototypes/gentle-panel-adapter/evidence/cleanup.json"),
+        4,
+    ),
+    (
+        "prototypes/gentle-panel-adapter/evidence/foreign-holder.json",
+        include_str!("../../../prototypes/gentle-panel-adapter/evidence/foreign-holder.json"),
+        30,
+    ),
+    (
+        "prototypes/gentle-panel-adapter/evidence/receiver-readbacks.json",
+        include_str!("../../../prototypes/gentle-panel-adapter/evidence/receiver-readbacks.json"),
+        196,
+    ),
+    (
+        "prototypes/gentle-panel-adapter/evidence/linux-desktop.json",
+        include_str!("../../../prototypes/gentle-panel-adapter/evidence/linux-desktop.json"),
+        76,
+    ),
     (
         "prototypes/gentle-tui/evidence.json",
         include_str!("../../../prototypes/gentle-tui/evidence.json"),

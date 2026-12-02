@@ -2450,7 +2450,13 @@ mod tests {
         /// artifact to satisfy a test, which is the tail wagging the dog.
         const DRAWN_RULE: char = '\u{2500}';
 
-        const SOURCES: [(&str, &str); 77] = [
+        const SOURCES: [(&str, &str); 80] = [
+            (
+                "chrome/gentle/setup.rs",
+                include_str!("chrome/gentle/setup.rs"),
+            ),
+            ("control/gentle.rs", include_str!("control/gentle.rs")),
+            ("panel/gentle.rs", include_str!("panel/gentle.rs")),
             ("chrome/gentle.rs", include_str!("chrome/gentle.rs")),
             ("usage/dashboard.rs", include_str!("usage/dashboard.rs")),
             (
@@ -2688,10 +2694,7 @@ mod tests {
         // One and not more: `tab_bar.rs` carries a single sentence, so any higher number would be a
         // table rather than a floor — the same reason its sibling gives.
         for (name, _) in SOURCES {
-            if matches!(
-                name,
-                "session/ownership.rs" | "board/milestones/state.rs" | "opening/pane.rs"
-            ) {
+            if matches!(name, "session/ownership.rs" | "board/milestones/state.rs") {
                 // These ownership/disclosure modules have no user-facing sentences. If that
                 // changes, require them to join the per-file census.
                 assert!(
