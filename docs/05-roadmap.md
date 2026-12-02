@@ -19,7 +19,7 @@ Gentle remains opt-in in Settings. Disabled means no discovery or launch and no 
 | Phase | State | Depends on |
 |---|---|---|
 | Ordinary TUI ownership proof | done: #325 / PR #327 | |
-| Installed owning-panel adapter | in progress: #328 | Ordinary TUI ownership proof |
+| Installed owning-panel adapter | done: #328 | Ordinary TUI ownership proof |
 | Separate conversation retirement | pending | Installed owning-panel adapter |
 | Real Codex feature acceptance | pending | Usable ordinary-console journey |
 
@@ -32,11 +32,11 @@ Gentle remains opt-in in Settings. Disabled means no discovery or launch and no 
 
 ## Installed owning-panel adapter
 
-- [ ] Install the owned extension only for an explicitly enabled ordinary Gentle launch.
-- [ ] Project useful producer-declared state into that console's existing panel, without duplicated usage, raw state or panel answer controls.
-- [ ] Keep simultaneous owners independent through quiet periods, native session replacement, exit and holder refusal.
-- [ ] Stop observation when Settings disables Gentle while leaving console input available; require a new explicit launch after re-enabling or an observation failure.
-- [ ] Validate newly built binaries, actual installed-client desktop journeys, adversarial ownership cases and portable tests.
+- [x] Install the owned extension only for an explicitly enabled ordinary Gentle launch. — done (328)
+- [x] Project useful producer-declared state into that console's existing panel, without duplicated usage, raw state or panel answer controls. — done (328)
+- [x] Keep simultaneous owners independent through quiet periods, native session replacement, exit and holder refusal. — done (328)
+- [x] Stop observation when Settings disables Gentle while leaving console input available; require a new explicit launch after re-enabling or an observation failure. — done (328)
+- [x] Validate newly built binaries, actual installed-client desktop journeys, adversarial ownership cases and portable tests. — done (328)
 
 [Delivery #328](https://github.com/mashware/ivy/issues/328) is one coherent adapter PR. Native macOS and Windows user journeys require their own observed evidence; Linux desktop evidence cannot substitute for them.
 
