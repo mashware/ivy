@@ -71,6 +71,7 @@ fn watch(
     // receive deadline bounds teardown after the notification, without a UI timer or repaint.
     let _lifetime = Lifetime::start(stream, lease, connection)?;
     receive
+        // Bounded: lease revocation, publisher/watch EOF or pane closure ends this wait.
         .recv()
         .map_err(|_| io::Error::other("Gentle watch ended"))
         .and_then(|reason| {
@@ -126,6 +127,7 @@ impl Drop for Lifetime {
     fn drop(&mut self) {
         self.done.store(true, Ordering::Release);
         if let Some(observer) = self.observer.take() {
+            // Bounded: the stream's 200 ms receive timeout returns to the stop flag set above.
             let _ = observer.join();
         }
     }

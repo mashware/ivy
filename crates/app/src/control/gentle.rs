@@ -210,7 +210,8 @@ pub(crate) fn configure(window: &mut Window, enabled: bool) {
     window.gentle_enabled = enabled;
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests {
     // Unix socket binding supplies the real inbox; Windows uses its native HWND channel fixture.
     use super::*;
@@ -289,7 +290,8 @@ mod tests {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod invalid_document_tests {
     // Real Unix endpoint bypasses producer-side validation to exercise the receiving boundary.
     use super::*;

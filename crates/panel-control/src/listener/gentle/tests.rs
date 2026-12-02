@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Unix tests exercise real local sockets; Windows requires its native HWND service fixture.
 use super::*;
 use crate::Producer;

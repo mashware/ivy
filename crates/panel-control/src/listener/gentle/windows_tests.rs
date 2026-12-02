@@ -1,3 +1,4 @@
+#![cfg(test)]
 //! Native Windows watch waits and joined control-worker teardown; no window dispatch is required.
 use super::*;
 use crate::Producer;
