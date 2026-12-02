@@ -1,34 +1,34 @@
 {
   "status": "partial_journeys_only",
   "full_acceptance": false,
-  "source_sha": "00e7cce9",
+  "source_sha": "6c6a2be1",
   "checks": {
     "exact_A_B_A_receivers": [
       {
         "label": "A",
-        "nonce": "OWNER_A_f1fc3899fc4c6aae",
-        "sessionId": "01a23806-07a2-73cd-9c54-baf7aec347cc",
-        "panelId": "99c3ece2"
+        "nonce": "OWNER_A_9e7babea3fdf198d",
+        "sessionId": "01a23811-0f0a-7506-be21-e130cf8afc17",
+        "panelId": "e7e9c941"
       },
       {
         "label": "B",
-        "nonce": "OWNER_B_1cee6644acbceb2b",
-        "sessionId": "01a23806-1394-70c5-8b74-98bda282abc9",
-        "panelId": "90a0a94e"
+        "nonce": "OWNER_B_645ab68f64dbe181",
+        "sessionId": "01a23811-1b2b-721a-9a68-54b2d4cb78f2",
+        "panelId": "8060ed5d"
       },
       {
         "label": "A_FOLLOW",
-        "nonce": "OWNER_A_FOLLOW_f00ba757be6c5c8d",
-        "sessionId": "01a23806-07a2-73cd-9c54-baf7aec347cc",
-        "panelId": "99c3ece2"
+        "nonce": "OWNER_A_FOLLOW_0e840af063bb4dfc",
+        "sessionId": "01a23811-0f0a-7506-be21-e130cf8afc17",
+        "panelId": "e7e9c941"
       }
     ],
     "noisy_neighbor_exact_inputs": {
-      "start": 1796236253.457312,
-      "end": 1796236261.4575844,
-      "bytes": 45098155,
-      "input_start": 1796236253.5519927,
-      "input_end": 1796236256.1110742
+      "start": 1796236976.3736048,
+      "end": 1796236984.3745203,
+      "bytes": 44889225,
+      "input_start": 1796236976.4674532,
+      "input_end": 1796236979.0069244
     },
     "native_question_and_readable_projection": true,
     "optional_real_source_clipping": {
@@ -55,7 +55,7 @@
     "No real account configuration copied"
   ],
   "sha256": {
-    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/app": "1ec2dbb297936a79e462840cf784bc297974ec93bfba87c7fc878454649dfa63",
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/app": "83204f0bd64510840b07db540c26a08643a0843375cd02a4a1949f39ab59a90f",
     "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/panel-mcp": "74c96e95d6e6e472bdcb64b1d8cb85852986d7cb61a400aae6b51eaa7d3baadb",
     "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/ivy-session": "95ec21498d5976374e126aef8850fe3144c528e13a39173be7308a8610672dad",
     "/home/vioque/.volta/tools/image/node/24.14.1/bin/node": "bf9112eb83a827dc9f9c8d19bb7bddcbf00f7b2fedae18fdcaee05406981f20a",

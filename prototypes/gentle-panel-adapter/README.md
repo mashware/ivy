@@ -4,16 +4,16 @@ This experiment exercises the production **New Gentle session** menu entry, the 
 
 ## Recorded result
 
-The [Linux record](evidence/linux-desktop.json) binds the run to source `00e7cce9` and exact app/helper/bridge/client hashes. Gentle Shell5.1.0, Pi1.6.1 and Node24.14.1 were installed locally. Linux/X11 was virtual,1580×960; native macOS/Windows user journeys remain unverified.
+The [Linux record](evidence/linux-desktop.json) binds the run to source `6c6a2be1` and exact app/helper/bridge/client hashes. Gentle Shell 5.1.0, Pi 1.6.1 and Node 24.14.1 were installed locally. Linux/X11 was virtual, 1580×960; native macOS/Windows user journeys remain unverified.
 
-- Two real sessions received distinct A→B→A keyboard messages, including while a neighboring console emitted45,098,155bytes over8seconds.
+- Two real sessions received distinct A→B→A keyboard messages, including while a neighboring console emitted44,889,225 bytes over 8 seconds.
 - Real native tools produced a task, helper, background job, changed file and question. Answering in the console continued the intended owner; the other panel did not acquire its question.
-- An actual3928-byte native question produced a visible clipping notice within the native512-scalar text ceiling. The producer's UTF16 truncation also exposed a lone surrogate; the adapter's normalized text remained publishable.
+- An actual 3928-byte native question produced a visible clipping notice within the native512-scalar text ceiling. The producer's UTF16 truncation also exposed a lone surrogate; the adapter's normalized text remained publishable.
 - Quiet live reads renewed observation without inventing completion. Native `/new` reset the panel's task list with a fresh observation, excluding retained unavailable state as a false success.
 - Settings disable removed the owned contribution and preserved a native command receipt. Re-enable did not reconnect the old TUI; an explicit new session attached. Forced owner death and native `/quit` produced new honest lifecycle text.
-- A [separate holder journey](evidence/foreign-holder.json), recorded against the same source revision00e7cce9, left a foreign document unchanged across heartbeats and after release. It preserved real native command input and observed no automatic retry.
+- A [separate holder journey](evidence/foreign-holder.json), recorded against the same source revision 6c6a2be1, left a foreign document unchanged across heartbeats and after release. It preserved real native command input and observed no automatic retry.
 
-[Bounded receiver readbacks](evidence/receiver-readbacks.json), [question screenshot](../../docs/evidence/328/native-question.png), [populated panel](../../docs/evidence/328/readable-projection.png), and [owned-process cleanup](evidence/cleanup.json) accompany the record. Full model histories, environment dumps, grants and account data are excluded. This is adapter evidence, not completion of epic324 or its final real-Codex feature task.
+[Bounded receiver readbacks](evidence/receiver-readbacks.json), [question screenshot](../../docs/evidence/328/native-question.png), [populated panel](../../docs/evidence/328/readable-projection.png), and [owned-process cleanup](evidence/cleanup.json) accompany the record. Full model histories, environment dumps, grants and account data are excluded. This is adapter evidence, not completion of epic #324 or its final real-Codex feature task.
 
 ## Reproduce
 

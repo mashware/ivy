@@ -1,7 +1,7 @@
 {
   "status": "partial_journeys_only",
   "full_acceptance": false,
-  "source_sha": "00e7cce9",
+  "source_sha": "6c6a2be1",
   "checks": {
     "competing_holder": {
       "foreign_receiver_unchanged": true,
@@ -20,7 +20,7 @@
     "No real account configuration copied"
   ],
   "sha256": {
-    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/app": "1ec2dbb297936a79e462840cf784bc297974ec93bfba87c7fc878454649dfa63",
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/app": "83204f0bd64510840b07db540c26a08643a0843375cd02a4a1949f39ab59a90f",
     "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/panel-mcp": "74c96e95d6e6e472bdcb64b1d8cb85852986d7cb61a400aae6b51eaa7d3baadb",
     "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/ivy-session": "95ec21498d5976374e126aef8850fe3144c528e13a39173be7308a8610672dad",
     "/home/vioque/.volta/tools/image/node/24.14.1/bin/node": "bf9112eb83a827dc9f9c8d19bb7bddcbf00f7b2fedae18fdcaee05406981f20a",
