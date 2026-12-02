@@ -8813,6 +8813,16 @@ Pane labels are explicit inert user data, never inferred from a TUI or used as p
 
 Native window gestures use viewport commands and explicit edge/corner resize targets. Platform behavior requires real desktop checks, and unverified platforms remain unverified. Historical measurement regimes keep their geometry and native decorations; integrated chrome is opt-in for measurement and its work has a named nonoverlapping span. No performance claim is made from source inspection or headless tests.
 
+**2 December 2026 — #329, consecutive native window moves.** Handing a window move to the desktop
+also ends Ivy's pointer and drag tracking for that gesture. A native move may keep the button
+release: retaining egui's previous dragged identity then prevents the next press from starting a
+new move, producing alternating attempts. A controlled missing-release sequence demonstrates the
+dependency; local Wayland traces show the retained state, and [egui #7959](https://github.com/emilk/egui/issues/7959)
+reports it on Wayland and X11. The native layer that loses the release is not established by those
+application traces. The handoff keeps the existing movement threshold and ordinary double-click
+maximization. Discarded: waiting for a release the desktop may not return; starting native movement
+on every press, which changes click handling; and a second persistent gesture state beside egui's.
+
 Discarded: rebuilding the tree for zoom (loses restoration), reducing hidden pump budgets (blocks programs), deriving names/state from output (D6), separate hard-coded chrome colors (ignores configuration), and relabelling historical measurements as integrated chrome (D13).
 
 **10 November 2026 — #34, the first sight of it on a Mac.** The integrated titlebar keeps macOS's own close, minimize and zoom buttons, and on a real Mac two things were wrong: AppKit still drew the window title over the header's own logo and name, and it centred the buttons in its ~28-point titlebar, about ten points above the header's icons. The title is hidden (`titleVisibility`), and the buttons are moved into the header: AppKit's titlebar container is grown to the header's height and each button centred in it, on a whole device pixel. AppKit lays that container out again on its own, so the frames are compared every pass, written only when they differ, and a correction asks for one more pass, a few in a row at most. Full screen is left to AppKit, and any hierarchy other than the expected one leaves the buttons alone. The work is chrome work and is timed in its span (D13). Confirmed by the owner on a real Mac with the 0.1.0-alpha.4 DMG: one title, the buttons level with the header's icons, the header's own buttons clicking across its whole height, a double-click that zooms once, the hover glyphs, and the layout holding through resize, focus changes and full screen.
