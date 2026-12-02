@@ -1,7 +1,48 @@
 //! Shared pane construction for a launched program and a visible startup failure.
 use super::*;
 
+pub(crate) fn launch_gentle(
+    ctx: &egui::Context,
+    program: Launch<'_>,
+    name: usize,
+    reads: control::ReadActivity,
+    enabled: bool,
+) -> term_core::Result<Pane> {
+    if !enabled {
+        return Err("Gentle integration is disabled".into());
+    }
+    let panel = PanelDir::create()?;
+    let prepared = control::gentle::PreparedLaunch::new(ctx, &panel, reads.clone(), enabled)?;
+    launch_configured(
+        ctx,
+        program,
+        Some(panel),
+        name,
+        reads,
+        LaunchOptions {
+            fallback: false,
+            integration: None,
+            gentle: Some(prepared),
+            #[cfg(target_os = "linux")]
+            quota: None,
+        },
+    )
+}
+
 pub(super) fn assemble_pane(
+    ctx: &egui::Context,
+    name: usize,
+    reads: control::ReadActivity,
+    panel: Option<PanelDir>,
+    integration: Option<shell_integration::Prepared>,
+    pty: crate::launch::Process,
+    output: std::sync::mpsc::Receiver<Vec<u8>>,
+) -> Pane {
+    assemble_prepared(ctx, name, reads, panel, integration, pty, output, None)
+}
+
+#[allow(clippy::too_many_arguments)] // The prepared endpoint shares the pane-construction boundary.
+fn assemble_prepared(
     ctx: &egui::Context,
     name: usize,
     reads: control::ReadActivity,
@@ -9,6 +50,7 @@ pub(super) fn assemble_pane(
     integration: Option<shell_integration::Prepared>,
     mut pty: crate::launch::Process,
     output: std::sync::mpsc::Receiver<Vec<u8>>,
+    gentle: Option<control::gentle::PreparedLaunch>,
 ) -> Pane {
     pty.context = Some(ctx.clone());
 
@@ -31,7 +73,14 @@ pub(super) fn assemble_pane(
         .foreground_scope()
         .map(panel::provenance_route::inspector)
         .unwrap_or_else(|_| panel::provenance_route::unavailable());
-    let (panel_state, control) = if pty.pending() || pty.failure.is_some() {
+    let prebound = gentle.is_some();
+    let (panel_state, control) = if let Some(prepared) = gentle {
+        #[allow(unused_mut)]
+        let mut state = prepared.state;
+        #[cfg(windows)]
+        prepared.control.install_windows_document(&mut state);
+        (state, Some(prepared.control))
+    } else if pty.pending() || pty.failure.is_some() {
         (panel::PanelState::default(), None)
     } else {
         panel::pane::state_and_control_with_authority(
@@ -46,7 +95,7 @@ pub(super) fn assemble_pane(
         )
     };
 
-    Pane {
+    let mut pane = Pane {
         signals: Default::default(),
         name,
         label: None,
@@ -78,12 +127,17 @@ pub(super) fn assemble_pane(
         panel_width: panel::DEFAULT_WIDTH,
         folded: false,
         taken_over: None,
+    };
+    if prebound {
+        control::gentle::arm_gentle_pane(&mut pane);
     }
+    pane
 }
 
 pub(super) struct LaunchOptions {
     pub(super) fallback: bool,
     pub(super) integration: Option<shell_integration::Prepared>,
+    pub(super) gentle: Option<control::gentle::PreparedLaunch>,
     #[cfg(target_os = "linux")]
     pub(super) quota: Option<crate::usage::QuotaStartup>,
 }
@@ -99,6 +153,7 @@ pub(super) fn launch_configured(
     let LaunchOptions {
         fallback,
         integration,
+        gentle,
         #[cfg(target_os = "linux")]
         quota,
     } = options;
@@ -113,6 +168,16 @@ pub(super) fn launch_configured(
         .map_or(args, |prepared| prepared.args());
     let mut identity = crate::panel::pane::launch_identity(panel.as_ref());
     let helper = crate::resume::helper_path();
+    if gentle.is_some() && helper.is_none() {
+        return Err("Ivy's session helper is unavailable for Gentle".into());
+    }
+    // A nested Ivy process must never pass its own launch grant to an ordinary console.
+    identity.push((
+        "IVY_GENTLE_ATTACH_TOKEN",
+        gentle
+            .as_ref()
+            .map(|prepared| std::ffi::OsStr::new(&prepared.token)),
+    ));
     identity.push((
         "IVY_SESSION_HELPER",
         helper.as_deref().map(std::path::Path::as_os_str),
@@ -149,7 +214,7 @@ pub(super) fn launch_configured(
         quota,
     )?;
 
-    Ok(assemble_pane(
+    Ok(assemble_prepared(
         ctx,
         name,
         reads,
@@ -157,5 +222,6 @@ pub(super) fn launch_configured(
         integration,
         pty,
         output,
+        gentle,
     ))
 }

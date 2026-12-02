@@ -463,6 +463,11 @@ impl Process {
 
 pub(crate) fn complete(pane: &mut crate::Pane) {
     let Some((output, startup, reads)) = pane.pty.poll() else {
+        if pane.pty.failure.is_some()
+            && let Some(control) = &pane.control
+        {
+            crate::control::gentle::fail_gentle_launch(control);
+        }
         if pane.pty.failure.is_some() && pane.restoration.resuming {
             pane.restoration.failed = true;
             pane.restoration.resuming = false;
@@ -478,6 +483,7 @@ pub(crate) fn complete(pane: &mut crate::Pane) {
     });
     pane.restoration.scope_unavailable = false;
     if pane.control.is_some() {
+        crate::control::gentle::arm_gentle_pane(pane);
         return;
     }
     let callback = pane.restoration.route.callback();

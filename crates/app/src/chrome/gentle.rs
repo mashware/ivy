@@ -4,6 +4,8 @@ use eframe::egui;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod setup;
+
 // These fixtures exercise Linux interpreter discovery and real PTY/pipe receivers.
 #[cfg(all(test, target_os = "linux"))]
 pub(super) mod node_tests;
@@ -141,8 +143,18 @@ pub(super) fn open(window: &mut Window, ctx: &egui::Context) {
     window.next_pane_name += 1;
     window.next_name += 1;
     let reads = window.control.read_activity();
-    let result = resolve()
-        .and_then(|program| launch(ctx, &program, directory.as_deref(), name, reads.clone()));
+    let result = adapter_entry().and_then(|entry| {
+        resolve().and_then(|program| {
+            launch_client(
+                ctx,
+                &program,
+                directory.as_deref(),
+                name,
+                reads.clone(),
+                Some(&entry),
+            )
+        })
+    });
     let pane = result
         .unwrap_or_else(|error| opening::failed_pane(ctx, name, reads, "gentle-shell", error));
     let layout = OpeningLayout {
@@ -153,6 +165,18 @@ pub(super) fn open(window: &mut Window, ctx: &egui::Context) {
     window.timed_separately += started.elapsed();
 }
 
+fn adapter_entry() -> term_core::Result<PathBuf> {
+    let config = crate::settings::path()
+        .and_then(|path| path.parent().map(Path::to_path_buf))
+        .ok_or("The configuration directory is unavailable")?;
+    let entry = setup::install(&config)?;
+    if !entry.is_absolute() {
+        return Err("The installed Gentle adapter path is not absolute".into());
+    }
+    Ok(entry)
+}
+
+#[cfg(test)]
 fn launch(
     ctx: &egui::Context,
     program: &std::path::Path,
@@ -160,7 +184,24 @@ fn launch(
     name: usize,
     reads: crate::control::ReadActivity,
 ) -> term_core::Result<crate::Pane> {
-    let command = command(program)?;
+    launch_client(ctx, program, directory, name, reads, None)
+}
+
+fn launch_client(
+    ctx: &egui::Context,
+    program: &std::path::Path,
+    directory: Option<&std::path::Path>,
+    name: usize,
+    reads: crate::control::ReadActivity,
+    entry: Option<&Path>,
+) -> term_core::Result<crate::Pane> {
+    let mut command = command(program)?;
+    if let Some(entry) = entry {
+        if !entry.is_absolute() {
+            return Err("The installed Gentle adapter path is not absolute".into());
+        }
+        command.arg("-e").arg(entry);
+    }
     let program = command
         .get_program()
         .to_str()
@@ -176,18 +217,23 @@ fn launch(
     let directory = directory
         .filter(|path| path.is_dir())
         .ok_or("The active console's working directory is unavailable")?;
-    opening::launch_exact(
-        ctx,
-        opening::Launch {
-            program,
-            args: &args,
-            directory: Some(directory),
-            path: None,
-        },
-        crate::panel_or_none(panel_contract::PanelDir::create()),
-        name,
-        reads,
-    )
+    let launch = opening::Launch {
+        program,
+        args: &args,
+        directory: Some(directory),
+        path: None,
+    };
+    if entry.is_some() {
+        opening::launch_gentle(ctx, launch, name, reads, true)
+    } else {
+        opening::launch_exact(
+            ctx,
+            launch,
+            crate::panel_or_none(panel_contract::PanelDir::create()),
+            name,
+            reads,
+        )
+    }
 }
 
 #[cfg(all(test, unix))]

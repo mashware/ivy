@@ -2357,5 +2357,50 @@
     "binary": "app/app:lib",
     "name": "usage::report::tests::dashboard_fixture_paints_every_body_metric_and_real_scroll",
     "reason": "unix-only: native allowance fixture requires Linux x86_64"
+  },
+  {
+    "binary": "app/app:lib",
+    "name": "control::gentle::tests::queued_update_cannot_replace_foreign_document_after_disable",
+    "reason": "unix-only: uses a Unix socket Channel fixture; Windows requires its native HWND services"
+  },
+  {
+    "binary": "app/app:lib",
+    "name": "control::gentle::tests::status_refusal_never_takes_foreign_holder_and_disable_clears_only_committed_own_state",
+    "reason": "unix-only: uses a Unix socket Channel fixture; Windows requires its native HWND services"
+  },
+  {
+    "binary": "app/app:lib",
+    "name": "control::gentle::invalid_document_tests::native_oversized_visible_text_never_reaches_document_commit",
+    "reason": "unix-only: sends raw requests through a Unix socket Channel fixture"
+  },
+  {
+    "binary": "panel-control/panel_control:lib",
+    "name": "listener::gentle::tests::native_queued_write_is_refused_after_disable_without_a_document_effect",
+    "reason": "unix-only: uses Unix socket Channel construction and native peer authentication"
+  },
+  {
+    "binary": "panel-control/panel_control:lib",
+    "name": "listener::gentle::tests::native_watch_revokes_and_threads_end_after_public_directory_removal",
+    "reason": "unix-only: exercises Unix socket removal and control-thread teardown"
+  },
+  {
+    "binary": "panel-control/panel_control:lib",
+    "name": "listener::gentle::tests::native_watch_eof_revokes_its_publisher_successor",
+    "reason": "unix-only: uses Unix socket Channel construction and native peer authentication"
+  },
+  {
+    "binary": "panel-control/panel_control:lib",
+    "name": "listener::gentle::tests::publisher_eof_while_update_is_queued_revokes_before_ui_cleanup",
+    "reason": "unix-only: exercises Unix socket publisher EOF during queued delivery"
+  },
+  {
+    "binary": "panel-control/gentle_helper:test",
+    "name": "gentle_helper_streams_distinct_revocation_and_exits_after_its_input_closes",
+    "reason": "unix-only: actual helper process uses a Unix socket Channel fixture; Windows requires native HWND services"
+  },
+  {
+    "binary": "app/app:lib",
+    "name": "chrome::gentle::setup::tests::redirected_owned_directory_is_refused",
+    "reason": "unix-only: plants a real symlink in the owned adapter path"
   }
 ]

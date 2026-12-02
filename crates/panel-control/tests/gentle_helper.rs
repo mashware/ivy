@@ -1,8 +1,11 @@
 //! Unix process/endpoint journey; Windows needs its native HWND-backed Channel fixture.
-#![cfg(unix)]
+#[cfg(unix)]
 use panel_contract::PanelDir;
+#[cfg(unix)]
 use panel_control::{Channel, gentle::Reason};
+#[cfg(unix)]
 use serde_json::{Value, json};
+#[cfg(unix)]
 use std::{
     io::{BufRead, BufReader, Write},
     process::{Command, Stdio},
@@ -10,6 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(unix)]
 #[test]
 fn gentle_helper_streams_distinct_revocation_and_exits_after_its_input_closes() {
     let dir = PanelDir::create().unwrap();
@@ -62,3 +66,8 @@ fn gentle_helper_streams_distinct_revocation_and_exits_after_its_input_closes() 
     reader.join().unwrap();
     drop(inbox);
 }
+
+#[cfg(windows)]
+#[test]
+#[ignore = "unix-only: actual helper process uses a Unix socket Channel fixture; Windows requires native HWND services"]
+fn gentle_helper_streams_distinct_revocation_and_exits_after_its_input_closes() {}

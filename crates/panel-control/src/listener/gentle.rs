@@ -134,3 +134,23 @@ impl Drop for Lifetime {
 
 #[cfg(all(test, unix))]
 mod tests;
+
+#[cfg(all(test, windows))]
+mod tests {
+    crate::windows_unix_omission!(
+        native_queued_write_is_refused_after_disable_without_a_document_effect,
+        "unix-only: uses Unix socket Channel construction and native peer authentication"
+    );
+    crate::windows_unix_omission!(
+        native_watch_revokes_and_threads_end_after_public_directory_removal,
+        "unix-only: exercises Unix socket removal and control-thread teardown"
+    );
+    crate::windows_unix_omission!(
+        native_watch_eof_revokes_its_publisher_successor,
+        "unix-only: uses Unix socket Channel construction and native peer authentication"
+    );
+    crate::windows_unix_omission!(
+        publisher_eof_while_update_is_queued_revokes_before_ui_cleanup,
+        "unix-only: exercises Unix socket publisher EOF during queued delivery"
+    );
+}

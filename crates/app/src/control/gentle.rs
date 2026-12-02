@@ -9,6 +9,33 @@ pub(crate) fn set_gentle_lifetime(control: &PaneControl, scope: term_core::Foreg
         .set_lifetime(Arc::new(move || scope.is_open()));
 }
 
+pub(crate) fn arm_gentle_pane(pane: &mut crate::Pane) {
+    let Some(control) = pane.control.as_mut() else {
+        return;
+    };
+    let Ok(scope) = pane.pty.foreground_scope() else {
+        return;
+    };
+    arm_gentle_services(
+        control,
+        &pane.panel_state,
+        Some(pane.restoration.route.callback()),
+        pane.pty
+            .foreground_scope()
+            .ok()
+            .map(crate::panel::overlay::Authority::new),
+        pane.pty
+            .foreground_scope()
+            .map(crate::panel::provenance_route::inspector)
+            .unwrap_or_else(|_| crate::panel::provenance_route::unavailable()),
+    );
+    set_gentle_lifetime(control, scope);
+}
+
+pub(crate) fn fail_gentle_launch(control: &PaneControl) {
+    control._channel.gentle_lease().revoke(Reason::Failed);
+}
+
 pub(crate) fn arm_gentle_services(
     control: &mut PaneControl,
     state: &PanelState,
@@ -330,4 +357,24 @@ mod invalid_document_tests {
         assert!(state.held_by().is_none());
         assert!(state.reader().read().unwrap().unwrap().contains("foreign"));
     }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    crate::windows_unix_omission!(
+        queued_update_cannot_replace_foreign_document_after_disable,
+        "unix-only: uses a Unix socket Channel fixture; Windows requires its native HWND services"
+    );
+    crate::windows_unix_omission!(
+        status_refusal_never_takes_foreign_holder_and_disable_clears_only_committed_own_state,
+        "unix-only: uses a Unix socket Channel fixture; Windows requires its native HWND services"
+    );
+}
+
+#[cfg(all(test, windows))]
+mod invalid_document_tests {
+    crate::windows_unix_omission!(
+        native_oversized_visible_text_never_reaches_document_commit,
+        "unix-only: sends raw requests through a Unix socket Channel fixture"
+    );
 }

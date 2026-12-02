@@ -12770,6 +12770,14 @@ would make the same gesture jump in different visual directions after a split.
 
 ## D133 — Start a native Gentle task explicitly and keep review replies with its session
 
+**Product direction amended, 2 December 2026 (#324, #328).** The owner rejected the
+separate native conversation as the working surface: it removes useful interaction from
+the complete Gentle TUI and does not provide the requested integration. Ordinary Gentle
+consoles and their existing Ivy information panels are the delivery target under D139.
+The native-session clauses below record the earlier direction and its measured protocol
+constraints. Their exclusive implementation is scheduled for a separate removal delivery;
+it is not a prerequisite for the console-owned adapter.
+
 **Decision.** Offer an initial prompt through **New Gentle task** when the integration is enabled. Keep **New Gentle session** for interactive console use. The task runs in the selected project's directory in its own Gentle process. Use that process and the exact dialog ID to answer or cancel. A pending question may announce itself during another project's review. Opening it is an explicit action. Preserve the file, hunk and reading position throughout.
 
 **Reason.** In the two-process experiment, identically worded questions belonged to different live processes. A reply written to the process had no receipt for helper continuation. Name the project and session; show an uncertain outcome when delivery cannot be established. Let the installed client own authentication.
@@ -13105,3 +13113,43 @@ still follow the data rather than the artboard. A pure fixed grid, because it cl
 points. The newest collected time, because it overstates freshness. Keeping one time per
 provider, because it does not fit the artboard's single slot. Marking partiality only on the
 row, because a scanned or copied cell would then read as complete.
+## D139 — Gentle publishes through the panel of the console that launched it
+
+**Decision.** Keep the complete Gentle TUI in an ordinary console. An enabled, explicit
+Gentle launch supplies Ivy's owned extension as a literal launch argument, without changing
+the user's client profile, provider or authentication. The extension observes its own
+versioned native session service and projects readable activity, tasks, helpers, jobs,
+questions and changes into that console's existing information panel. Questions and commands
+remain in the TUI. Ivy's existing usage display remains the consumption surface.
+
+Bind the adapter to that exact launched pane through the existing authenticated control
+transport and a private, revocable launch association. A source label, directory, caller PID
+or `PANEL_ID` alone is not authority. Disabling invalidates pending publication before
+cleanup and signals the adapter to stop observing, without ending the TUI. Only this
+connection's still-owned document may be removed or decorated. Enabling again, or recovering
+after transport failure, requires a new explicit launch; there is no disabled collector or
+automatic ownership-stealing retry.
+
+A session replacement is a different lifecycle event: an acknowledged detach may park a
+rotated successor grant for the next native session in the same live console. Unexpected EOF,
+disable and pane/program exit revoke it. Observation freshness comes from a successful live
+service read, including quiet sessions, rather than a changing feed timestamp. Lost observation
+and client exit are named as such; they never assert that the task completed. Missing capability,
+bounded/clipped observations and unavailable integration data remain visible.
+
+**Why.** The two-TUI proof (#325, PR #327) established real input, native questions and exact
+pane/session publication. It also showed that an unchanged source is healthy when idle,
+`/new` reloads the extension, graceful shutdown removes feed files and a killed owner can
+retain one. Existing ordinary launch has no collector association; generic producer disconnect
+retains its last document. A production adapter therefore needs explicit lifecycle authority
+and cannot obtain it by scanning files or matching focus.
+
+**Discarded.** The separate conversation as the requested integration, because the owner
+rejected that product experience. A raw JSON projection, because the proof's diagnostic rows
+are not a readable native panel. A file-marker-only enablement signal, because it cannot reject
+an update already queued for application. A daemon or another state store, because the live
+session already owns this information. A cached heartbeat or source-mtime timeout, because
+neither proves a live observer. A generic revoke-by-source API, because source names do not
+identify a connection. A transport retry loop, because an uncertain attach cannot safely replay
+a consumed grant. Native macOS/Windows acceptance and removal of the earlier exclusive UI
+remain separately evidenced epic work; this decision does not claim either has been delivered.

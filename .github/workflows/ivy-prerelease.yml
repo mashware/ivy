@@ -59,6 +59,22 @@ jobs:
       - name: Prove native Codex daemon attribution regression
         run: python3 scripts/macos-codex-mutations.py
 
+  gentle-adapter-checks:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15, windows-2025]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.14.1'
+      - name: Test Gentle owner lifecycle and bounded projection
+        run: node --test resources/agent-integrations/gentle/projection.test.ts resources/agent-integrations/gentle/owner.test.ts resources/agent-integrations/gentle/transport.test.ts
+
   # Keep this job name for branch protection. The full workspace suite now exercises Windows cfgs.
   windows-startup-checks:
     if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}

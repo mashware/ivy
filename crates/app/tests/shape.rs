@@ -410,6 +410,10 @@ const MODULES: &[(&str, &str)] = &[
         include_str!("../src/chrome/gentle.rs"),
     ),
     (
+        "src/chrome/gentle/setup.rs",
+        include_str!("../src/chrome/gentle/setup.rs"),
+    ),
+    (
         "src/chrome/gentle/node_tests.rs",
         include_str!("../src/chrome/gentle/node_tests.rs"),
     ),
