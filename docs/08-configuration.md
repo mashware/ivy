@@ -990,7 +990,8 @@ and leaves the original command available to the running Claude launch.
 | Client and platform | Evidence |
 |---|---|
 | Claude Code 2.1.332 · Linux native executable · POSIX `/bin/sh` | Verified installed-client startup, settings precedence, the file overlay, original output and cancellation. The signed-in client emitted both windows after one response. Fixtures cover measured zero, expiry, disconnect and isolated producers. |
-| macOS, Windows and other client versions | Setup unavailable in this delivery. |
+| Later Claude Code versions · Linux | Accepted without a version pin: any executable reporting `<n.n.n> (Claude Code)` can be set up. Only 2.1.332 was verified by hand. |
+| macOS and Windows | Setup unavailable in this delivery. |
 
 The Linux receiver requires kernel peer process handles. Use this setup for
 an unmanaged Claude profile. The **Setting sources** section in Claude

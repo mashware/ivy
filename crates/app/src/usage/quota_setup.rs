@@ -9,7 +9,9 @@ use std::time::Duration;
 use serde_json::{Map, Value};
 
 const SETTINGS_LIMIT: u64 = 1024 * 1024;
-const VERSION: &str = "2.1.332 (Claude Code)";
+/// Any release is accepted: the statusline contract is Claude Code's documented one, and pinning
+/// one release broke the setup on every routine update (2.1.332 → 2.1.334).
+const PRODUCT: &str = " (Claude Code)";
 
 #[derive(PartialEq, Eq)]
 pub(super) struct Preview {
@@ -125,14 +127,21 @@ fn verify_version(program: &Path, path: &OsStr) -> io::Result<()> {
         .stdout(Stdio::piped());
     let output = crate::git_process::run(command, Duration::from_secs(2), 256, 1024)
         .map_err(|_| io::Error::other("Claude Code did not report its version."))?;
-    if output.status.success()
-        && std::str::from_utf8(&output.stdout).is_ok_and(|version| version.trim() == VERSION)
-    {
+    if output.status.success() && std::str::from_utf8(&output.stdout).is_ok_and(is_claude_code) {
         return Ok(());
     }
     Err(io::Error::other(
-        "This Claude Code version has not been verified for allowance reporting.",
+        "This executable did not identify itself as Claude Code.",
     ))
+}
+
+fn is_claude_code(version: &str) -> bool {
+    version.trim().strip_suffix(PRODUCT).is_some_and(|number| {
+        !number.is_empty()
+            && number
+                .split('.')
+                .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+    })
 }
 
 fn effective_statusline(directory: &Path) -> io::Result<Option<Map<String, Value>>> {
@@ -299,6 +308,17 @@ fn read_object(file: File) -> io::Result<Map<String, Value>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn any_claude_code_release_is_accepted_and_other_programs_are_not() {
+        assert!(is_claude_code("2.1.332 (Claude Code)\n"));
+        assert!(is_claude_code("2.1.334 (Claude Code)"));
+        assert!(is_claude_code("3.0.0 (Claude Code)"));
+        assert!(!is_claude_code("codex-cli 0.167.2"));
+        assert!(!is_claude_code(" (Claude Code)"));
+        assert!(!is_claude_code("2..1 (Claude Code)"));
+        assert!(!is_claude_code("2.1.334 (Claude Code) extra"));
+    }
 
     #[test]
     fn preview_uses_project_precedence_and_keeps_inherited_options() {
