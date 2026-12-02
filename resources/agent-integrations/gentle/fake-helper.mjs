@@ -1,4 +1,4 @@
-#!/home/vioque/.volta/tools/image/node/24.14.1/bin/node
+#!/usr/bin/env node
 import { createInterface } from 'node:readline';
 import { appendFileSync } from 'node:fs';
 const mode = process.env.IVY_TEST_MODE ?? 'normal';
@@ -17,6 +17,15 @@ reader.on('line', line => {
   log({ tool: request.tool, session: request.session, sequence: request.sequence, outcome: request.outcome, document: request.document, tokenSent: typeof request.token === 'string', rpcEnvelope: 'id' in request || 'jsonrpc' in request });
   if (request.tool === 'gentle_attach') {
     if (mode === 'silence') return;
+    if (mode.startsWith('bad-error-')) {
+      write(mode === 'bad-error-terminal' ? { ok: false, error: 'refused', terminal: false } :
+        mode === 'bad-error-extra' ? { ok: false, error: 'refused', terminal: true, extra: 1 } :
+        { ok: false, error: 7, terminal: true }); return;
+    }
+    if (mode === 'max-reply' || mode === 'over-reply') {
+      const encoded = JSON.stringify({ ok: true, generation: 'a'.repeat(64), next_token: 'b'.repeat(64), watch_token: 'c'.repeat(64) });
+      process.stdout.write(encoded + ' '.repeat(65536 - Buffer.byteLength(encoded) + (mode === 'over-reply' ? 1 : 0)) + '\n'); return;
+    }
     if (mode === 'malformed') { write({ ok: true, generation: 'bad', next_token: 'b'.repeat(64), watch_token: 'c'.repeat(64) }); return; }
     if (mode === 'huge') { process.stdout.write('x'.repeat(65537)); return; }
     write({ ok: true, generation: 'a'.repeat(64), next_token: 'b'.repeat(64), watch_token: 'c'.repeat(64) });

@@ -47,7 +47,7 @@ export class HelperTransport {
       const newline = chunk.indexOf(10, offset);
       const end = newline < 0 ? chunk.length : newline;
       const size = end - offset;
-      if (this.buffer.length + size + 1 > MAX_LINE) { this.fail("Helper reply too large"); return; }
+      if (this.buffer.length + size > MAX_LINE) { this.fail("Helper reply too large"); return; }
       this.buffer = Buffer.concat([this.buffer, chunk.subarray(offset, end)]);
       if (newline < 0) return;
       let value: Record<string, unknown>;
@@ -69,8 +69,10 @@ export class HelperTransport {
       this.pending = undefined;
       clearTimeout(pending.timer);
       if (value.ok === false) {
-        pending.reject(new Error("Helper refused Gentle observation"));
-        this.fail("Helper refused Gentle observation");
+        const valid = keysAre(value, ["ok", "error", "terminal"]) && typeof value.error === "string" && [...value.error].length <= 256 && value.terminal === true;
+        const reason = valid ? "Helper refused Gentle observation" : "Malformed helper refusal";
+        pending.reject(new Error(reason));
+        this.fail(reason);
         return;
       }
       pending.accept(value);
@@ -83,7 +85,7 @@ export class HelperTransport {
     if (this.pending) return Promise.reject(new Error("Helper already has a pending request"));
     if (this.detaching !== "none") return Promise.reject(new Error("Helper is detached"));
     const encoded = JSON.stringify(request) + "\n";
-    if (Buffer.byteLength(encoded) > MAX_LINE) return Promise.reject(new Error("Helper request too large"));
+    if (Buffer.byteLength(encoded) - 1 > MAX_LINE) return Promise.reject(new Error("Helper request too large"));
     return new Promise<T>((resolve, reject) => {
       this.pending = {
         accept: value => {

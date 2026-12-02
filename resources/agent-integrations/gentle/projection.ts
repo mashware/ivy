@@ -88,6 +88,26 @@ export function projectSnapshot(value: unknown, session: string, observedAt: Dat
   add(`Activity: ${word(activity.label)} · ${word(activity.state)}`);
   add(`Source updated: ${word(snapshot.updatedAt)} · Observed: ${observedAt.toISOString()}`, "dim");
 
+  section("Question");
+  if (snapshot.pendingQuestion == null) add("No pending question reported", "dim");
+  else {
+    document.attention = "wait";
+    const question = record(snapshot.pendingQuestion);
+    const questions = list(question.questions);
+    for (const item of questions.length ? questions : [question]) {
+      const entry = record(item);
+      if (typeof entry.header === "string" && entry.header) add(word(entry.header));
+      add(word(entry.question));
+      for (const option of list(entry.options)) {
+        const choice = record(option);
+        add(`${word(choice.label)}${choice.description ? ` — ${word(choice.description)}` : ""}`);
+      }
+      sourceNotice(entry);
+    }
+    add("Answer in the Gentle console", "dim");
+    sourceNotice(question);
+  }
+
   section("Tasks");
   const todo = record(snapshot.todo);
   if (snapshot.todo == null) add("Tasks unavailable from producer", "dim");
@@ -130,26 +150,6 @@ export function projectSnapshot(value: unknown, session: string, observedAt: Dat
       }
     }
     sourceNotice(jobs);
-  }
-
-  section("Question");
-  if (snapshot.pendingQuestion == null) add("No pending question reported", "dim");
-  else {
-    document.attention = "wait";
-    const question = record(snapshot.pendingQuestion);
-    const questions = list(question.questions);
-    for (const item of questions.length ? questions : [question]) {
-      const entry = record(item);
-      if (typeof entry.header === "string" && entry.header) add(word(entry.header));
-      add(word(entry.question));
-      for (const option of list(entry.options)) {
-        const choice = record(option);
-        add(`${word(choice.label)}${choice.description ? ` — ${word(choice.description)}` : ""}`);
-      }
-      sourceNotice(entry);
-    }
-    add("Answer in the Gentle console", "dim");
-    sourceNotice(question);
   }
 
   section("Changes");

@@ -75,6 +75,58 @@ use std::path::Path;
 /// to.
 const MODULES: &[(&str, &str)] = &[
     (
+        "app/src/chrome/gentle/launch_tests.rs",
+        include_str!("../src/chrome/gentle/launch_tests.rs"),
+    ),
+    (
+        "app/src/chrome/gentle/setup.rs",
+        include_str!("../src/chrome/gentle/setup.rs"),
+    ),
+    (
+        "app/src/control/gentle.rs",
+        include_str!("../src/control/gentle.rs"),
+    ),
+    (
+        "app/src/panel/gentle.rs",
+        include_str!("../src/panel/gentle.rs"),
+    ),
+    (
+        "panel-control/src/bin/ivy-session/gentle.rs",
+        include_str!("../../panel-control/src/bin/ivy-session/gentle.rs"),
+    ),
+    (
+        "panel-control/src/client/gentle.rs",
+        include_str!("../../panel-control/src/client/gentle.rs"),
+    ),
+    (
+        "panel-control/src/gentle.rs",
+        include_str!("../../panel-control/src/gentle.rs"),
+    ),
+    (
+        "panel-control/src/gentle/lease.rs",
+        include_str!("../../panel-control/src/gentle/lease.rs"),
+    ),
+    (
+        "panel-control/src/gentle/tests.rs",
+        include_str!("../../panel-control/src/gentle/tests.rs"),
+    ),
+    (
+        "panel-control/src/listener/gentle.rs",
+        include_str!("../../panel-control/src/listener/gentle.rs"),
+    ),
+    (
+        "panel-control/src/listener/gentle/tests.rs",
+        include_str!("../../panel-control/src/listener/gentle/tests.rs"),
+    ),
+    (
+        "panel-control/src/listener/gentle/windows_tests.rs",
+        include_str!("../../panel-control/src/listener/gentle/windows_tests.rs"),
+    ),
+    (
+        "panel-control/tests/gentle_helper.rs",
+        include_str!("../../panel-control/tests/gentle_helper.rs"),
+    ),
+    (
         "app/src/usage/dashboard/fidelity_tests.rs",
         include_str!("../src/usage/dashboard/fidelity_tests.rs"),
     ),

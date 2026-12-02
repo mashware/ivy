@@ -50,6 +50,7 @@ export class SessionOwner {
   private stopped = false;
   private ending = false;
   private ownedToken: string;
+  private helper: string;
   private latest?: PanelDocument;
   private publishing?: Promise<void>;
   private shutdownPromise?: Promise<boolean>;
@@ -61,9 +62,10 @@ export class SessionOwner {
   private clock: Runtime;
   private terminal: () => void;
 
-  constructor(pi: Pi, ctx: Context, session: string, env: NodeJS.ProcessEnv, clock: Runtime, terminal: () => void) {
+  constructor(pi: Pi, ctx: Context, session: string, launch: { token: string; helper: string }, env: NodeJS.ProcessEnv, clock: Runtime, terminal: () => void) {
     this.pi = pi; this.ctx = ctx; this.session = session; this.env = env; this.clock = clock; this.terminal = terminal;
-    this.ownedToken = env.IVY_GENTLE_ATTACH_TOKEN!;
+    this.ownedToken = launch.token;
+    this.helper = launch.helper;
   }
 
   start(): void {
@@ -110,7 +112,7 @@ export class SessionOwner {
     if (!this.current(epoch)) return;
     try {
       const deadline = this.clock.now() + 2000;
-      this.transport = this.clock.connect(this.env.IVY_SESSION_HELPER!, this.env, () => this.fail());
+      this.transport = this.clock.connect(this.helper, this.env, () => this.fail());
       const reply = await this.transport.attach(this.ownedToken, this.session, deadline);
       if (!this.current(epoch)) { this.clearToken(); await this.transport.close(); return; }
       if (!TOKEN.test(reply.generation) || !TOKEN.test(reply.next_token) || !TOKEN.test(reply.watch_token) || this.env.IVY_GENTLE_ATTACH_TOKEN !== this.ownedToken) {

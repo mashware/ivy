@@ -13,7 +13,7 @@ The [Linux record](evidence/linux-desktop.json) binds the run to source `6e9381e
 - Settings disable removed the owned contribution and preserved a native command receipt. Re-enable did not reconnect the old TUI; an explicit new session attached. Forced owner death and native `/quit` produced new honest lifecycle text.
 - A [separate holder journey](evidence/foreign-holder.json), recorded against the earlier formatter revision77d85c69, left a foreign document unchanged across heartbeats and after release. It preserved real native command input and observed no automatic retry.
 
-[Bounded receiver readbacks](evidence/receiver-readbacks.json), [question screenshot](evidence/native-question.png), [populated panel](evidence/readable-projection.png), and [owned-process cleanup](evidence/cleanup.json) accompany the record. Full model histories, environment dumps, grants and account data are excluded. This is adapter evidence, not completion of epic324 or its final real-Codex feature task.
+[Bounded receiver readbacks](evidence/receiver-readbacks.json), [question screenshot](../../docs/evidence/328/native-question.png), [populated panel](../../docs/evidence/328/readable-projection.png), and [owned-process cleanup](evidence/cleanup.json) accompany the record. Full model histories, environment dumps, grants and account data are excluded. This is adapter evidence, not completion of epic324 or its final real-Codex feature task.
 
 ## Reproduce
 
@@ -28,6 +28,6 @@ The included GUI manifest records measured menu/Settings coordinates and the exa
 
 Run the same invocation with `--holder-refusal` and a fresh evidence directory for competing ownership. It pauses only its own wrapper before native exec, obtains a legitimate generic holder, and then lets the actual adapter attempt publication. The observer never publishes state or handles grants. Native holder-refusal tests supply the complementary named rejection; an unchanged document alone is insufficient evidence of an attempted publication.
 
-The driver's result intentionally reports journeys only. Complement it with the Node owner/projection/transport suite and Rust protocol, queued-revocation, helper, launch and holder tests. Those exercise absent live reads, invalid/replayed grants, old callbacks, foreign cleanup and global bounds that the installed producer need not generate. The native Windows watch/helper tests are scheduled in CI; cross-compilation is distinct from executing them.
+The driver's result intentionally reports journeys only and preserves its remaining unverified list; the bounded record names complementary tests separately. Complement it with the Node owner/projection/transport suite and Rust protocol, queued-revocation, helper, launch and holder tests. Those exercise absent live reads, invalid/replayed grants, old callbacks, foreign cleanup and global bounds that the installed producer need not generate. The native Windows watch/helper tests are scheduled in CI; cross-compilation is distinct from executing them.
 
 No release, conversation retirement or real-account feature acceptance is part of this experiment.

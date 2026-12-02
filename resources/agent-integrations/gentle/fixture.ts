@@ -1,3 +1,16 @@
+import { readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+// A PATH dispatcher can fork Node; the fixture must be the exact child that close() owns.
+export function helperBinary(root: string): string {
+  const runtime = join(root, "node");
+  const binary = join(root, "helper");
+  symlinkSync(process.execPath, runtime);
+  const source = readFileSync(new URL("./fake-helper.mjs", import.meta.url), "utf8");
+  writeFileSync(binary, `#!${runtime}\n${source.slice(source.indexOf("\n") + 1)}`, { mode: 0o700 });
+  return binary;
+}
+
 import { SNAPSHOT_SCHEMA } from "./projection.ts";
 export const fixture = () => ({
   schema: SNAPSHOT_SCHEMA, updatedAt: "2026-01-01T00:00:00Z",

@@ -268,10 +268,22 @@ mod tests {
     #[test]
     fn concurrent_installers_reuse_one_complete_revision() {
         let root = root();
-        let published_together = std::sync::Barrier::new(2);
+        let published_together = (std::sync::Mutex::new(0), std::sync::Condvar::new());
         let write_all_before_publish = |index: usize, _: &Path| {
             if index == OLD.len() - 1 {
-                published_together.wait();
+                let (staged, wake) = &published_together;
+                let mut staged = staged.lock().expect("installer staging mutex poisoned");
+                *staged += 1;
+                wake.notify_all();
+                let (staged, _) = wake
+                    .wait_timeout_while(staged, std::time::Duration::from_secs(3), |count| {
+                        *count < 2
+                    })
+                    .expect("installer staging mutex poisoned while waiting");
+                assert_eq!(
+                    *staged, 2,
+                    "both installers must finish staging within3s before either publishes"
+                );
             }
         };
         let paths = std::thread::scope(|scope| {

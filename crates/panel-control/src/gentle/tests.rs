@@ -66,7 +66,12 @@ fn disable_between_admission_and_commit_prevents_the_document_effect() {
             .is_err()
     );
     assert_eq!(panel, "foreign");
-    assert_eq!(watch.recv().unwrap(), Reason::Disabled);
+    assert_eq!(
+        watch
+            .recv_timeout(std::time::Duration::from_secs(3))
+            .expect("disabled revocation was not delivered within3s"),
+        Reason::Disabled
+    );
     assert!(lease.attach(4, &attached.next_token, "session").is_err());
 }
 #[test]
@@ -115,7 +120,12 @@ fn unexpected_eof_revokes_queued_output_successor_and_watch() {
     let watch = lease.watch(9, &first.watch_token).unwrap();
     assert!(lease.watch(9, &first.watch_token).is_err());
     assert!(lease.disconnected(1));
-    assert_eq!(watch.recv().unwrap(), Reason::Failed);
+    assert_eq!(
+        watch
+            .recv_timeout(std::time::Duration::from_secs(3))
+            .expect("publisher EOF revocation was not delivered within3s"),
+        Reason::Failed
+    );
     assert!(update.commit(|| Ok(())).is_err());
     assert!(lease.attach(2, &first.next_token, "session").is_err());
 }
@@ -154,7 +164,12 @@ fn watch_registering_after_detach_receives_expected_replacement_once() {
         .commit(|| Ok(()))
         .unwrap();
     let watch = lease.watch(2, &attached.watch_token).unwrap();
-    assert_eq!(watch.recv().unwrap(), Reason::Replaced);
+    assert_eq!(
+        watch
+            .recv_timeout(std::time::Duration::from_secs(3))
+            .expect("late replacement watch was not delivered within3s"),
+        Reason::Replaced
+    );
     assert!(lease.watch(2, &attached.watch_token).is_err());
     assert!(lease.attach(3, &attached.next_token, "next").is_ok());
 }

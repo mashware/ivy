@@ -3,7 +3,7 @@ import { SessionOwner, runtime, type Context, type Pi, type Runtime } from "./ow
 import { record } from "./projection.ts";
 import { TOKEN } from "./transport.ts";
 
-export function admitted(env: NodeJS.ProcessEnv): boolean {
+export function admitted(env: NodeJS.ProcessEnv): env is NodeJS.ProcessEnv & { IVY_GENTLE_ATTACH_TOKEN: string; IVY_SESSION_HELPER: string } {
   return env.GENTLE_PI_AGENTS_CHILD !== "1" && Boolean(env.PANEL_ID) &&
     Boolean(env.PANEL_DIR && isAbsolute(env.PANEL_DIR)) &&
     Boolean(env.IVY_SESSION_HELPER && isAbsolute(env.IVY_SESSION_HELPER)) &&
@@ -21,7 +21,7 @@ export function bind(pi: Pi, env: NodeJS.ProcessEnv, clock: Runtime): void {
     try { if (!ctx.hasUI || ctx.mode !== "tui") return; session = ctx.sessionManager.getSessionId(); }
     catch { return; }
     if (!session || Buffer.byteLength(session) > 256) return;
-    owner = new SessionOwner(pi, ctx, session, env, clock, () => { terminal = true; });
+    owner = new SessionOwner(pi, ctx, session, { token: env.IVY_GENTLE_ATTACH_TOKEN, helper: env.IVY_SESSION_HELPER }, env, clock, () => { terminal = true; });
     owner.start();
   });
   pi.on("session_shutdown", async event => {

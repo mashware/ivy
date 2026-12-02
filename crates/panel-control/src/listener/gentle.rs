@@ -70,7 +70,7 @@ fn watch(
     // The writer sleeps on revocation; a separate reader observes a dropped helper. Its existing
     // receive deadline bounds teardown after the notification, without a UI timer or repaint.
     let _lifetime = Lifetime::start(stream, lease, connection)?;
-    let result = receive
+    receive
         .recv()
         .map_err(|_| io::Error::other("Gentle watch ended"))
         .and_then(|reason| {
@@ -78,8 +78,7 @@ fn watch(
                 stream,
                 &json!({"ok":true,"event":"revoked","reason":reason}),
             )
-        });
-    result
+        })
 }
 
 struct Lifetime {

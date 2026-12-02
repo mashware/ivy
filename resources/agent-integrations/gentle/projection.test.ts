@@ -84,3 +84,18 @@ test("UTF16 producer truncation cannot emit lone surrogates into native JSON", (
   assert.ok(doc.lines.some(line => line.text.includes("native question� tail")));
   for (const line of doc.lines) assert.ok(line.text.isWellFormed(), JSON.stringify(line));
 });
+
+for (const crowding of ["line count", "encoded bytes"]) test(`pending question survives routine producer limits by ${crowding}`, () => {
+  const source = fixture();
+  const text = crowding === "encoded bytes" ? "é🙂".repeat(160) : "Routine work";
+  source.todo.items = Array.from({ length: 100 }, (_, i) => ({ title: `${i} ${text}`, state: "in_progress" }));
+  source.agents.items = Array.from({ length: 50 }, (_, i) => ({ ...source.agents.items[0], id: `helper-${i}`, name: text, step: text }));
+  source.pendingQuestion.question = "URGENT_OWNER_QUESTION";
+  const doc = projectSnapshot(source, "native-one", new Date("2026-01-02T00:00:00Z"));
+  const shown = doc.lines.map(line => line.text).join("\n");
+  assert.equal(doc.attention, "wait");
+  assert.ok(shown.includes("URGENT_OWNER_QUESTION"));
+  assert.ok(shown.includes("All — Every invoice"));
+  assert.ok(shown.includes("Answer in the Gentle console"));
+  assert.ok(shown.includes("Panel clipped"));
+});

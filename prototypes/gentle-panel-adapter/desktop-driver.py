@@ -120,9 +120,9 @@ def model_server(evidence):
             elif marker:
                 tag = marker.split()[0]
                 actions = [
-                    ("todo", {"action": "write", "tasks": [{"title": ("UTF8_BOUNDARY_" + "é🙂" * 1800) if marker.startswith("CLIP_A_") else "Observe live fixture state", "status": "in_progress"}]}),
+                    ("todo", {"action": "write", "tasks": [{"title": ("UTF8_BOUNDARY_" + "\u00e9\U0001f642" * 1800) if marker.startswith("CLIP_A_") else "Observe live fixture state", "status": "in_progress"}]}),
                     ("write", {"path": "proof-created.txt", "content": tag + "\n"}),
-                    ("ask_user_choice", {"question": "Continue the isolated state proof? " + tag + ((" LONG_QUESTION_" + "é🙂" * 1800) if marker.startswith("CLIP_A_") else ""),
+                    ("ask_user_choice", {"question": "Continue the isolated state proof? " + tag + ((" LONG_QUESTION_" + "\u00e9\U0001f642" * 1800) if marker.startswith("CLIP_A_") else ""),
                         "options": [{"label": "Continue proof", "description": "Continue this local test", "value": "continue-proof"},
                                     {"label": "Cancel proof", "description": "Stop this local test", "value": "cancel-proof"}], "allowCustomResponse": False}),
                     ("subagent_run", {"agent": "gentle-ai-explore", "task": "HELPER_PROOF: return a short local fixture observation without editing files.", "label": "Observe local fixture", "mode": "background"}),
@@ -487,7 +487,11 @@ os.execv(c["node"], [c["node"], c["launcher"], *args, "--home", str(agent)])
             assert final.get("attention") != "done", final
             screenshot("graceful-lifecycle")
             checks["graceful_native_quit_receiver_lifecycle"] = True
-            checks["unverified"] = ["AC1 disabled startup no-discovery", "competing holder refusal", "noisy neighbor", "cached-no-read negative", "old callback/grant denial", "clipping warning receiver", "native macOS/Windows"]
+            checks["unverified"] = ["AC1 disabled startup no-discovery", "competing holder refusal", "cached-no-read negative", "old callback/grant denial", "native macOS/Windows"]
+            if not checks.get("noisy_neighbor_exact_inputs"):
+                checks["unverified"].append("noisy neighbor")
+            if not checks.get("optional_real_source_clipping", {}).get("verified"):
+                checks["unverified"].append("clipping warning receiver")
     except BaseException as error:
         (evidence / "failure.json").write_text(json.dumps({"error": str(error), "checks": checks, "full_acceptance": False}, indent=2))
         if "DISPLAY" in env:

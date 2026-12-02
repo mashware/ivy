@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 crate::windows_unix_omission!(
     enabled_gentle_launch_preserves_literal_arguments_and_prebound_snapshot,
     "unix-only: requires Linux launch workers, executable shebang fixtures and Unix pane sockets"
@@ -45,9 +47,12 @@ fn disabled_gentle_launch_does_not_install_or_start_any_client() {
 mod linux {
     use super::super::*;
     use serde_json::{Value, json};
+    use std::collections::BTreeMap;
     use std::io::{Read, Write};
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
     use std::os::unix::net::{UnixListener, UnixStream};
+    use std::process::{Child, Output, Stdio};
     use std::sync::Arc;
     use std::time::{Duration, Instant, SystemTime};
 
@@ -61,6 +66,140 @@ mod linux {
         Publish,
         Lifetime,
         Disabled,
+    }
+
+    struct OwnedRoot(PathBuf);
+    impl Drop for OwnedRoot {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    struct WatchedChild {
+        child: Child,
+        descendants: BTreeMap<u32, OwnedFd>,
+        marker: Vec<u8>,
+    }
+    impl WatchedChild {
+        fn exited(fd: &OwnedFd) -> bool {
+            let mut ready = libc::pollfd {
+                fd: fd.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            // SAFETY: this poll reads the lifetime of one owned pidfd without waiting.
+            unsafe { libc::poll(&mut ready, 1, 0) != 0 }
+        }
+        fn discover(&mut self) {
+            self.descendants.retain(|_, fd| !Self::exited(fd));
+            for entry in std::fs::read_dir("/proc").unwrap().flatten() {
+                let Some(pid) = entry
+                    .file_name()
+                    .to_str()
+                    .and_then(|name| name.parse::<u32>().ok())
+                else {
+                    continue;
+                };
+                if self.descendants.contains_key(&pid) {
+                    continue;
+                }
+                // SAFETY: pidfd_open returns a fresh descriptor or -1; no raw PID is signalled.
+                let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) as i32 };
+                if fd < 0 {
+                    continue;
+                }
+                // SAFETY: a successful pidfd_open transfers a new descriptor into this owner.
+                let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+                let owned = std::fs::read(entry.path().join("environ")).is_ok_and(|environment| {
+                    environment
+                        .split(|byte| *byte == 0)
+                        .any(|field| field == self.marker)
+                });
+                // Recheck the pinned lifetime after reading /proc, so PID reuse cannot redirect cleanup.
+                if owned && !Self::exited(&fd) {
+                    self.descendants.insert(pid, fd);
+                }
+            }
+        }
+        fn stop(&mut self) -> bool {
+            let deadline = Instant::now() + Duration::from_secs(1);
+            while Instant::now() < deadline {
+                self.discover();
+                for fd in self.descendants.values() {
+                    // SAFETY: unique inherited fixture identity and a live pidfd establish exact ownership.
+                    unsafe {
+                        libc::syscall(
+                            libc::SYS_pidfd_send_signal,
+                            fd.as_raw_fd(),
+                            libc::SIGKILL,
+                            std::ptr::null::<libc::siginfo_t>(),
+                            0,
+                        );
+                    }
+                }
+                let _ = self.child.kill();
+                let reaped = self.child.try_wait().ok().flatten().is_some();
+                if reaped && self.descendants.values().all(Self::exited) {
+                    self.discover();
+                    if self.descendants.is_empty() {
+                        return true;
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            false
+        }
+    }
+    impl Drop for WatchedChild {
+        fn drop(&mut self) {
+            let _ = self.stop();
+        }
+    }
+    fn captured(path: &Path) -> Vec<u8> {
+        let file = std::fs::File::open(path).unwrap();
+        let length = file.metadata().unwrap().len();
+        let mut bytes = Vec::new();
+        file.take(length).read_to_end(&mut bytes).unwrap();
+        bytes
+    }
+    fn bounded_output(command: &mut Command, root: &Path) -> Output {
+        let started = Instant::now();
+        let stdout = root.join("isolated.stdout");
+        let stderr = root.join("isolated.stderr");
+        // Regular files cannot keep the parent waiting for EOF on a descriptor a survivor inherited.
+        let child = command
+            .stdin(Stdio::null())
+            .stdout(Stdio::from(std::fs::File::create(&stdout).unwrap()))
+            .stderr(Stdio::from(std::fs::File::create(&stderr).unwrap()))
+            .spawn()
+            .unwrap();
+        let mut watched = WatchedChild {
+            child,
+            descendants: BTreeMap::new(),
+            marker: [ROOT.as_bytes(), b"=", root.as_os_str().as_encoded_bytes()].concat(),
+        };
+        let status = loop {
+            if let Some(status) = watched.child.try_wait().unwrap() {
+                break status;
+            }
+            if started.elapsed() >= Duration::from_secs(30) {
+                let cleaned = watched.stop();
+                panic!(
+                    "isolated launch fixture exceeded30s; owned cleanup complete={cleaned}; stdout={} stderr={}",
+                    String::from_utf8_lossy(&captured(&stdout)),
+                    String::from_utf8_lossy(&captured(&stderr))
+                );
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert!(
+            watched.stop(),
+            "owned fixture child/descendants did not exit within1s cleanup grace"
+        );
+        Output {
+            status,
+            stdout: captured(&stdout),
+            stderr: captured(&stderr),
+        }
     }
 
     pub(super) fn isolated(test: &str, cases: &[&str], kind: Kind) {
@@ -94,21 +233,23 @@ mod linux {
                 .mode(0o700)
                 .create(&root)
                 .unwrap();
+            let _owned_root = OwnedRoot(root.clone());
             prepare(&root, test, case, matches!(kind, Kind::Lifetime));
-            let output = Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", test, "--nocapture"])
-                .env(ROOT, &root)
-                .env(CASE, case)
-                .env_remove(ROLE)
-                .env("HOME", root.join("home"))
-                .env("XDG_CONFIG_HOME", root.join("config"))
-                .env("PATH", root.join("bin"))
-                .env("VOLTA_HOME", root.join("home/.volta"))
-                .env_remove("IVY_GENTLE_ATTACH_TOKEN")
-                .env_remove("GENTLE_PI_AGENTS_CHILD")
-                .current_dir(root.join("home"))
-                .output()
-                .unwrap();
+            let output = bounded_output(
+                Command::new(std::env::current_exe().unwrap())
+                    .args(["--exact", test, "--nocapture"])
+                    .env(ROOT, &root)
+                    .env(CASE, case)
+                    .env_remove(ROLE)
+                    .env("HOME", root.join("home"))
+                    .env("XDG_CONFIG_HOME", root.join("config"))
+                    .env("PATH", root.join("bin"))
+                    .env("VOLTA_HOME", root.join("home/.volta"))
+                    .env_remove("IVY_GENTLE_ATTACH_TOKEN")
+                    .env_remove("GENTLE_PI_AGENTS_CHILD")
+                    .current_dir(root.join("home")),
+                &root,
+            );
             assert!(
                 output.status.success(),
                 "{case}: {}\n{}",
@@ -116,7 +257,6 @@ mod linux {
                 String::from_utf8_lossy(&output.stderr)
             );
             assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
-            std::fs::remove_dir_all(root).unwrap();
         }
     }
 
@@ -192,7 +332,7 @@ mod linux {
         for _ in 0..65536 {
             let mut byte = [0];
             stream.read_exact(&mut byte).unwrap();
-            if byte == [b'\n'] {
+            if byte == *b"\n" {
                 return serde_json::from_slice(&bytes).unwrap();
             }
             bytes.push(byte[0]);
@@ -218,7 +358,7 @@ mod linux {
             );
             let mut byte = [0];
             match stream.read(&mut byte) {
-                Ok(1) if byte == [b'\n'] => break serde_json::from_slice(&bytes).unwrap(),
+                Ok(1) if byte == *b"\n" => break serde_json::from_slice(&bytes).unwrap(),
                 Ok(1) => bytes.push(byte[0]),
                 Ok(_) => panic!("native receiver ended without its bounded reply"),
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {

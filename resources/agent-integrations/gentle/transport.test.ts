@@ -1,14 +1,14 @@
 import test from "node:test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { helperBinary } from "./fixture.ts";
 // The executable fixture uses a POSIX shebang; owner and projection tests remain portable.
 const nativeTest = process.platform === "win32" ? test.skip : test;
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { HelperTransport } from "./transport.ts";
 const root = mkdtempSync(join(tmpdir(), "ivy-gentle-transport-"));
-const binary = fileURLToPath(new URL("./fake-helper.mjs", import.meta.url));
+const binary = process.platform === "win32" ? process.execPath : helperBinary(root);
 const token = "d".repeat(64);
 const transports: HelperTransport[] = [];
 function helper(mode = "normal") {
@@ -18,7 +18,7 @@ function helper(mode = "normal") {
   transports.push(transport);
   return { transport, failures, receipts: () => readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line)) };
 }
-test.after(async () => { await Promise.all(transports.map(transport => transport.close())); });
+test.after(async () => { await Promise.all(transports.map(transport => transport.close())); rmSync(root, { recursive: true, force: true }); });
 nativeTest("actual helper receives literal gentle argument, stdin token and no token environment/RPC envelope", async () => {
   const { transport, receipts } = helper();
   const reply = await transport.attach(token, "native-session");
@@ -147,4 +147,21 @@ nativeTest("document bytes, positive safe sequence and outcome shape reject loca
   await assert.rejects(transport.update(reply.generation, 9007199254740992, "ended"), /Invalid update/);
   assert.equal(receipts().filter(row => row.tool === "gentle_update").length, 0);
   await transport.close();
+});
+
+for (const mode of ["bad-error-terminal", "bad-error-extra", "bad-error-text"]) nativeTest(`${mode} is a malformed terminal refusal and cannot resume`, async () => {
+  const { transport, failures, receipts } = helper(mode);
+  await assert.rejects(transport.attach(token, "session"), /Malformed helper refusal/);
+  assert.equal(failures.length, 1);
+  await assert.rejects(transport.attach(token, "session"), /closed/);
+  assert.equal(receipts().filter(row => row.tool === "gentle_attach").length, 1);
+});
+nativeTest("JSON reply byte ceiling excludes newline and rejects one additional content byte", async () => {
+  const exact = helper("max-reply");
+  assert.equal((await exact.transport.attach(token, "session")).generation, "a".repeat(64));
+  assert.deepEqual(exact.failures, []);
+  await exact.transport.close();
+  const over = helper("over-reply");
+  await assert.rejects(over.transport.attach(token, "session"), /too large/);
+  assert.equal(over.failures.length, 1);
 });

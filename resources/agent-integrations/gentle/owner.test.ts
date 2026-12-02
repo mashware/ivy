@@ -1,15 +1,14 @@
 import test from "node:test";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 const nativeTest = process.platform === "win32" ? test.skip : test;
 import assert from "node:assert/strict";
 import { bind } from "./ivy-gentle.ts";
 import { SERVICE_CHANNEL, SERVICE_SCHEMA, type Context, type Pi, type Runtime, type Transport } from "./owner.ts";
-import { fixture } from "./fixture.ts";
+import { fixture, helperBinary } from "./fixture.ts";
 import type { AttachReply, Outcome } from "./transport.ts";
 import { runtime } from "./owner.ts";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 
 const flush = async () => { for (let i = 0; i < 15; i++) await Promise.resolve(); };
 const token = "d".repeat(64);
@@ -201,7 +200,7 @@ test("old cleanup cannot delete replacement environment token and disposed conte
 for (const mode of ["normal", "detach-before", "detach-after", "detach-fragment-after", "detach-eof-after", "detach-disabled", "detach-disabled-after", "detach-disabled-late-after", "detach-error", "detach-malformed", "detach-hold", "detach-eof", "ended-before", "ended-after"]) nativeTest(`entry through actual helper pipes ${mode} preserves successor only after valid detach ack`, async () => {
   const root = mkdtempSync(join(tmpdir(), "ivy-gentle-owner-"));
   const log = `${root}/receipts.jsonl`;
-  const env = { ...process.env, PANEL_ID: "pane-one", PANEL_DIR: root, IVY_SESSION_HELPER: fileURLToPath(new URL("./fake-helper.mjs", import.meta.url)), IVY_GENTLE_ATTACH_TOKEN: token, IVY_TEST_LOG: log, IVY_TEST_MODE: mode };
+  const env = { ...process.env, PANEL_ID: "pane-one", PANEL_DIR: root, IVY_SESSION_HELPER: helperBinary(root), IVY_GENTLE_ATTACH_TOKEN: token, IVY_TEST_LOG: log, IVY_TEST_MODE: mode };
   const handlers = new Map<string, (event: unknown, ctx: Context) => void | Promise<void>>();
   let source = fixture();
   let staleObserver: ((value: unknown) => void) | undefined;
@@ -254,6 +253,6 @@ for (const mode of ["normal", "detach-before", "detach-after", "detach-fragment-
     assert.deepEqual(notices, []);
     assert.deepEqual(receipts().filter(row => row.tool === "gentle_attach").map(row => row.session), ["native-one", "native-two"]);
     assert.ok(receipts().filter(row => row.event === "launch").every(row => row.tokenInherited === false));
-  } finally { await handlers.get("session_shutdown")!({ reason: "quit" }, ctx); }
+  } finally { await handlers.get("session_shutdown")!({ reason: "quit" }, ctx); rmSync(root, { recursive: true, force: true }); }
   assert.equal(env.IVY_GENTLE_ATTACH_TOKEN, undefined);
 });
