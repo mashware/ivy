@@ -203,8 +203,10 @@ pub enum Request {
 }
 
 /// What one complete line produced.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Incoming {
+    /// Strict private Gentle traffic; credentials stay opaque to debug output.
+    Gentle(Result<Vec<u8>, String>),
     /// Metadata traffic, including validation failures, never enters the UI ownership protocol.
     Session(Result<crate::session::Request, String>),
     /// A request to answer.
@@ -219,6 +221,17 @@ pub enum Incoming {
     /// next is its tail and would be read as a fresh request. There is no way back to a boundary
     /// that was never seen.
     Unrecoverable(String),
+}
+
+impl std::fmt::Debug for Incoming {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Gentle(_) => f.write_str("Gentle(private)"),
+            Self::Request(r) => r.fmt(f),
+            Self::Session(r) => r.fmt(f),
+            Self::Malformed(s) | Self::Unrecoverable(s) => s.fmt(f),
+        }
+    }
 }
 
 /// Cuts a stream of bytes into requests, holding no more than [`MAX_REQUEST`] of an unfinished one.
@@ -360,6 +373,13 @@ fn interpret(line: &[u8]) -> Incoming {
             return Incoming::Malformed(format!("the request could not be read ({failure})"));
         }
     };
+
+    if matches!(
+        envelope.tool.as_str(),
+        "gentle_attach" | "gentle_update" | "gentle_watch"
+    ) {
+        return Incoming::Gentle(crate::gentle::Request::parse(line).map(|_| line.to_vec()));
+    }
 
     if envelope.tool == "agent_signal" {
         return agent_signal(text);

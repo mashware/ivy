@@ -10,6 +10,7 @@ use std::path::Path;
 use crate::endpoint::Stream;
 
 mod agent_signal;
+mod gentle;
 pub use agent_signal::SignalAnswer;
 
 use crate::endpoint;

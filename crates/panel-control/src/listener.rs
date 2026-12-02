@@ -9,6 +9,8 @@
 //! once — so a request travels there and comes back as an answer. What this module owns is the
 //! bytes and the threads.
 
+mod gentle;
+
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::Arc;
@@ -31,6 +33,9 @@ use crate::wire::{AgentSnapshot, Framing, Incoming, Reply, Request, Side, write_
 
 #[derive(Clone, Default)]
 struct Services {
+    #[cfg(unix)]
+    late: Arc<std::sync::Mutex<Option<LateServices>>>,
+    gentle: crate::gentle::lease::Lease,
     reader: Option<ReadDocument>,
     session: Option<SessionHandler>,
     publisher: Option<PublicationServices>,
@@ -38,7 +43,7 @@ struct Services {
     plan_reader: Arc<std::sync::Mutex<Option<ReadPlan>>>,
     inspector: Option<PublicationInspector>,
     #[cfg(windows)]
-    publication_scope: Option<Arc<term_core::ForegroundScope>>,
+    publication_scope: Arc<std::sync::Mutex<Option<Arc<term_core::ForegroundScope>>>>,
     #[cfg(windows)]
     connection_workers: Option<Arc<std::sync::Mutex<Vec<JoinHandle<()>>>>>,
     #[cfg(windows)]
@@ -49,6 +54,26 @@ struct Services {
     plan_snapshot: Option<crate::windows_services::PlanReader>,
     #[cfg(windows)]
     test_hooks: Option<Arc<TestHooks>>,
+}
+
+#[cfg(unix)]
+#[derive(Clone)]
+struct LateServices {
+    session: Option<SessionHandler>,
+    publisher: Option<PublicationServices>,
+    inspector: Option<PublicationInspector>,
+}
+#[cfg(unix)]
+impl Services {
+    fn current(&self) -> Self {
+        let mut current = self.clone();
+        if let Some(late) = &*self.late.lock().unwrap_or_else(|e| e.into_inner()) {
+            current.session = late.session.clone();
+            current.publisher = late.publisher.clone();
+            current.inspector = late.inspector.clone();
+        }
+        current
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -185,6 +210,10 @@ impl Delivery {
 /// The things a connection ever says.
 #[derive(Debug)]
 pub enum What {
+    GentleUpdate {
+        permit: crate::gentle::lease::Permit,
+        panel: Option<Panel>,
+    },
     /// Complete independent signal or explicit withdrawal from this connection.
     AgentSignal(Option<AgentSnapshot>),
     /// Publish this, under this source.
@@ -265,6 +294,11 @@ pub enum Answer {
 
 /// A pane's listening channel. Ends when it is dropped.
 pub struct Channel {
+    #[cfg(windows)]
+    publication_scope: Arc<std::sync::Mutex<Option<Arc<term_core::ForegroundScope>>>>,
+    #[cfg(unix)]
+    late: Arc<std::sync::Mutex<Option<LateServices>>>,
+    gentle: crate::gentle::lease::Lease,
     #[cfg(unix)]
     plan_reader: Arc<std::sync::Mutex<Option<ReadPlan>>>,
     stop: Arc<AtomicBool>,
@@ -286,6 +320,10 @@ pub struct Channel {
 }
 
 impl Channel {
+    pub fn gentle_lease(&self) -> crate::gentle::lease::Lease {
+        self.gentle.clone()
+    }
+
     /// Binds this pane's endpoint and starts listening.
     ///
     /// `wake` is what tells the window there is something to pick up. It is a closure and not the
@@ -371,7 +409,11 @@ impl Channel {
         inspector: Option<PublicationInspector>,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) -> io::Result<Self> {
+        let gentle = crate::gentle::lease::Lease::default();
         let services = Services {
+            #[cfg(unix)]
+            late: Arc::default(),
+            gentle: gentle.clone(),
             reader: read_document,
             session: session_handler,
             publisher,
@@ -379,7 +421,7 @@ impl Channel {
             plan_reader: Arc::default(),
             inspector,
             #[cfg(windows)]
-            publication_scope: None,
+            publication_scope: Arc::default(),
             #[cfg(windows)]
             connection_workers: None,
             #[cfg(windows)]
@@ -392,6 +434,7 @@ impl Channel {
             test_hooks: None,
         };
         let plan_reader = services.plan_reader.clone();
+        let late = services.late.clone();
         let listener = endpoint::bind(dir, id)?;
         let (stopper, acceptor) = endpoint::acceptor(listener)?;
         let stop = Arc::new(AtomicBool::new(false));
@@ -421,6 +464,8 @@ impl Channel {
             })?;
 
         Ok(Self {
+            late,
+            gentle,
             #[cfg(unix)]
             plan_reader,
             stop,
@@ -447,6 +492,7 @@ impl Channel {
     /// Safe to call more than once; `Drop` performs the same shutdown if omitted.
     #[cfg(windows)]
     pub fn shutdown(&mut self) {
+        self.gentle.revoke(crate::gentle::Reason::Closed);
         self.stop.store(true, Ordering::Relaxed);
         if let Some(services) = self.windows_services.take() {
             services.revoke();
@@ -487,7 +533,11 @@ impl Channel {
         let document = windows.document.clone();
         let plan = windows.plan.clone();
         let wake_capability = windows.wake.clone();
+        let gentle = crate::gentle::lease::Lease::default();
         let services = Services {
+            #[cfg(unix)]
+            late: Arc::default(),
+            gentle: gentle.clone(),
             reader: None,
             session: None,
             publisher: None,
@@ -503,13 +553,14 @@ impl Channel {
                     None
                 }
             },
-            publication_scope: windows.publication_scope.clone(),
+            publication_scope: Arc::new(std::sync::Mutex::new(windows.publication_scope.clone())),
             connection_workers: Some(Arc::clone(&workers)),
             releases: Some(windows.release_registry()),
             document_snapshot: Some(document),
             plan_snapshot: Some(plan),
             test_hooks,
         };
+        let publication_scope = services.publication_scope.clone();
         let acceptor_thread = std::thread::Builder::new()
             .name(format!("panel-control {id}"))
             .spawn({
@@ -551,12 +602,37 @@ impl Channel {
                 }
             })?;
         Ok(Self {
+            gentle,
             stop,
             alive,
             acceptor: Some(acceptor_thread),
             stopper: Some(stopper),
             windows_services: Some(windows),
+            publication_scope,
         })
+    }
+
+    /// Arms PTY-dependent capabilities on an already-bound prelaunch endpoint.
+    #[cfg(unix)]
+    pub fn install_authorization_services(
+        &self,
+        session: Option<SessionHandler>,
+        publisher: Option<PublicationServices>,
+        inspector: Option<PublicationInspector>,
+    ) {
+        *self.late.lock().unwrap_or_else(|e| e.into_inner()) = Some(LateServices {
+            session,
+            publisher,
+            inspector,
+        });
+    }
+
+    #[cfg(windows)]
+    pub fn install_publication_scope(&self, scope: Option<Arc<term_core::ForegroundScope>>) {
+        *self
+            .publication_scope
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = scope;
     }
 
     /// Updates the pane-scoped capability after project discovery changes.
@@ -595,6 +671,7 @@ impl Drop for Channel {
     /// error). Losing the release instead would freeze the pane's panel for as long as the window
     /// stayed minimised, which is worse than a thread that waits for the pass that ends the hold.
     fn drop(&mut self) {
+        self.gentle.revoke(crate::gentle::Reason::Closed);
         #[cfg(windows)]
         self.shutdown();
         #[cfg(unix)]
@@ -743,10 +820,14 @@ fn serve(
         return;
     }
 
+    #[cfg(unix)]
+    let services = services.current();
     #[cfg(not(windows))]
-    let peer = (services.session.is_some() || services.publisher.is_some())
-        .then_some(())
-        .map(|_| Peer::capture(&stream).map_err(|_| "verified socket peer unavailable".to_owned()));
+    let peer = (services.session.is_some()
+        || services.publisher.is_some()
+        || services.gentle.needs_peer())
+    .then_some(())
+    .map(|_| Peer::capture(&stream).map_err(|_| "verified socket peer unavailable".to_owned()));
     alive.fetch_add(1, Ordering::Relaxed);
     let mut refusable = stream.try_clone().ok();
     #[cfg(windows)]
@@ -798,12 +879,14 @@ fn serve(
                         Err(_) => return,
                     };
                     #[cfg(windows)]
-                    let peer = (services.session.is_some() || services.publisher.is_some())
-                        .then_some(())
-                        .map(|_| {
-                            Peer::capture(&stream)
-                                .map_err(|_| "verified socket peer unavailable".to_owned())
-                        });
+                    let peer = (services.session.is_some()
+                        || services.publisher.is_some()
+                        || services.gentle.needs_peer())
+                    .then_some(())
+                    .map(|_| {
+                        Peer::capture(&stream)
+                            .map_err(|_| "verified socket peer unavailable".to_owned())
+                    });
                     #[cfg(windows)]
                     if stop.load(Ordering::Acquire) {
                         return;
@@ -813,8 +896,13 @@ fn serve(
                         PublicationOrigin::Unknown,
                         |peer| {
                             #[cfg(windows)]
-                            if let Some(scope) = &services.publication_scope {
-                                return crate::windows_services::publication_origin(scope, &peer);
+                            if let Some(scope) = services
+                                .publication_scope
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .clone()
+                            {
+                                return crate::windows_services::publication_origin(&scope, &peer);
                             }
                             services
                                 .inspector
@@ -976,6 +1064,7 @@ fn converse(
     let mut used_panel_protocol = false;
     let mut saw_session = false;
     let mut saw_publish = false;
+    let mut saw_gentle = false;
 
     'connected: loop {
         let closing = stop.load(Ordering::Relaxed);
@@ -1025,11 +1114,35 @@ fn converse(
         // arrived after the thread had gone, or the rest of a pipeline longer than one read —
         // answer the client with a reset, and a write after the close gets a broken pipe.
         while let Some(incoming) = framing.take() {
+            #[cfg(unix)]
+            let services = services.current();
             if stop.load(Ordering::Relaxed) {
                 if !is_the_one_closing_read(&incoming, closing_read_answered) {
                     break;
                 }
                 closing_read_answered = true;
+            }
+            if let Incoming::Gentle(request) = incoming {
+                saw_gentle = true;
+                used_panel_protocol = true;
+                let authenticated = peer
+                    .as_ref()
+                    .is_some_and(|p| p.as_ref().is_ok_and(Peer::is_alive));
+                match gentle::serve(
+                    &mut stream,
+                    request,
+                    connection,
+                    authenticated,
+                    &services.gentle,
+                    to_the_window,
+                    wake,
+                ) {
+                    Ok(false) => continue,
+                    _ => break 'connected,
+                }
+            }
+            if saw_gentle && !matches!(&incoming, Incoming::Request(Request::PanelGet)) {
+                break 'connected;
             }
             if let Incoming::Session(request) = incoming {
                 saw_session = true;
@@ -1144,6 +1257,8 @@ fn converse(
         }
     }
 
+    services.gentle.disconnected(connection);
+
     // **The hold dies with the connection, and this is the only place that says so.** Without it a
     // crashed agent would freeze its pane's panel for ever and the file would never be read again.
     if used_panel_protocol || (!saw_session && !saw_publish) {
@@ -1181,6 +1296,7 @@ fn answer(
     wake: &Arc<dyn Fn() + Send + Sync>,
 ) -> (Reply, bool) {
     match incoming {
+        Incoming::Gentle(_) => (Reply::Failed("Gentle service unavailable".into()), true),
         Incoming::Session(_) => (Reply::Failed("session service unavailable".into()), false),
         Incoming::Request(Request::AgentSignal(snapshot)) => (
             ask_the_window(

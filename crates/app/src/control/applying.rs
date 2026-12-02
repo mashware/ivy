@@ -24,6 +24,20 @@ impl PaneControl {
         while let Ok(mut delivery) = self.inbox.try_recv() {
             let what = std::mem::replace(&mut delivery.what, What::Closed);
             match what {
+                What::GentleUpdate { permit, panel } => {
+                    let answer = super::gentle::apply_gentle(
+                        self,
+                        state,
+                        delivery.connection,
+                        permit,
+                        panel,
+                        now,
+                    );
+                    #[cfg(windows)]
+                    delivery.complete();
+                    let _ = delivery.answer.send(answer);
+                }
+
                 What::Overlay {
                     panel,
                     holder,

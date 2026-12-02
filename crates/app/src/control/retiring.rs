@@ -9,6 +9,12 @@ use crate::panel::{PanelState, Released, Retirement};
 
 impl PaneControl {
     pub(super) fn apply_closed(&mut self, state: &mut PanelState, delivery: Delivery) {
+        super::gentle::gentle_closed(
+            self,
+            state,
+            delivery.connection,
+            std::time::SystemTime::now(),
+        );
         if state.release(delivery.connection) == Released::Given {
             self.did.released += 1;
         }

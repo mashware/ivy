@@ -31,6 +31,7 @@ mod color;
 mod document;
 mod driving;
 mod fold;
+pub(crate) mod gentle;
 mod head;
 mod identity;
 pub(crate) mod overlay;
@@ -224,6 +225,7 @@ impl PartialOrd for AttentionState {
 /// so hides a broken producer behind a plausible summary from an hour ago.
 #[derive(Default)]
 pub struct PanelState {
+    gentle_document: Option<(panel_control::Connection, String)>,
     #[cfg(windows)]
     windows_document: Option<panel_control::windows_services::DocumentPublisher>,
     last_good: Option<Arc<Panel>>,

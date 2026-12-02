@@ -211,7 +211,7 @@ pub(crate) struct Holder {
     /// **The connection and not the source**, because the source is a label its own holder chooses:
     /// two connections calling themselves the same thing are two producers, and letting the second
     /// one publish because the name matched is exactly the collision the hold exists to stop.
-    connection: panel_control::Connection,
+    pub(super) connection: panel_control::Connection,
     pub(super) source: String,
     /// Whether the file tried to publish while this connection held.
     ///
