@@ -2417,5 +2417,10 @@
     "binary": "app/app:lib",
     "name": "chrome::gentle::launch_tests::disabled_gentle_launch_does_not_install_or_start_any_client",
     "reason": "unix-only: uses Linux executable discovery fixtures and POSIX console processes"
+  },
+  {
+    "binary": "panel-control/panel_control:lib",
+    "name": "client::gentle::tests::buffered_terminal_reply_survives_socket_shutdown",
+    "reason": "unix-only: Darwin rejects socket-option changes after Unix socket shutdown"
   }
 ]

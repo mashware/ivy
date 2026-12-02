@@ -99,6 +99,10 @@ const MODULES: &[(&str, &str)] = &[
         include_str!("../../panel-control/src/client/gentle.rs"),
     ),
     (
+        "panel-control/src/client/gentle/tests.rs",
+        include_str!("../../panel-control/src/client/gentle/tests.rs"),
+    ),
+    (
         "panel-control/src/gentle.rs",
         include_str!("../../panel-control/src/gentle.rs"),
     ),

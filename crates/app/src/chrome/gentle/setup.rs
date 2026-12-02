@@ -146,12 +146,14 @@ fn directory(path: &Path) -> io::Result<()> {
 }
 
 fn create_directory(path: &Path) -> io::Result<()> {
-    let mut builder = DirBuilder::new();
+    let builder = DirBuilder::new();
     #[cfg(unix)]
-    {
+    let builder = {
         use std::os::unix::fs::DirBuilderExt;
+        let mut builder = builder;
         builder.mode(0o700);
-    }
+        builder
+    };
     builder.create(path)
 }
 
