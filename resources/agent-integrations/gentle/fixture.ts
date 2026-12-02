@@ -1,13 +1,13 @@
-import { readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// A PATH dispatcher can fork Node; the fixture must be the exact child that close() owns.
+// A PATH dispatcher can fork Node; exec the exact engine and quote spaced fixture paths.
 export function helperBinary(root: string): string {
-  const runtime = join(root, "node");
+  const script = join(root, "fixture.mjs");
   const binary = join(root, "helper");
-  symlinkSync(process.execPath, runtime);
-  const source = readFileSync(new URL("./fake-helper.mjs", import.meta.url), "utf8");
-  writeFileSync(binary, `#!${runtime}\n${source.slice(source.indexOf("\n") + 1)}`, { mode: 0o700 });
+  const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
+  writeFileSync(script, readFileSync(new URL("./fake-helper.mjs", import.meta.url)), { mode: 0o600 });
+  writeFileSync(binary, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(script)} "$@"\n`, { mode: 0o700 });
   return binary;
 }
 

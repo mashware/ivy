@@ -1,5 +1,5 @@
 import { currentSnapshot, projectSnapshot, record, SNAPSHOT_SCHEMA, type PanelDocument } from "./projection.ts";
-import { HelperTransport, TOKEN, type AttachReply, type Outcome } from "./transport.ts";
+import { HelperTransport, isToken, type AttachReply, type Outcome } from "./transport.ts";
 
 export const SERVICE_SCHEMA = "gentle-pi.desktop-session-service/v1";
 export const SERVICE_CHANNEL = "gentle:desktop:session-service";
@@ -115,7 +115,7 @@ export class SessionOwner {
       this.transport = this.clock.connect(this.helper, this.env, () => this.fail());
       const reply = await this.transport.attach(this.ownedToken, this.session, deadline);
       if (!this.current(epoch)) { this.clearToken(); await this.transport.close(); return; }
-      if (!TOKEN.test(reply.generation) || !TOKEN.test(reply.next_token) || !TOKEN.test(reply.watch_token) || this.env.IVY_GENTLE_ATTACH_TOKEN !== this.ownedToken) {
+      if (!isToken(reply.generation) || !isToken(reply.next_token) || !isToken(reply.watch_token) || this.env.IVY_GENTLE_ATTACH_TOKEN !== this.ownedToken) {
         this.fail(); return;
       }
       this.generation = reply.generation;

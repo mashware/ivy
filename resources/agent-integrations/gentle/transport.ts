@@ -3,6 +3,7 @@ import { isAbsolute } from "node:path";
 import { DOCUMENT_LIMIT, record } from "./projection.ts";
 
 export const TOKEN = /^[a-f0-9]{64}$/;
+export const isToken = (value: unknown): value is string => typeof value === "string" && TOKEN.test(value);
 const MAX_LINE = 64 * 1024;
 const REASONS = new Set(["disabled", "replaced", "closed", "failed"]);
 const OUTCOMES = new Set(["snapshot", "missing_service", "unsupported_service", "unavailable", "ended", "detach"]);
@@ -56,7 +57,7 @@ export class HelperTransport {
       this.buffer = Buffer.alloc(0);
       offset = newline + 1;
       if (value.event !== undefined) {
-        if (!keysAre(value, ["ok", "event", "reason"]) || value.ok !== true || value.event !== "revoked" || !REASONS.has(String(value.reason))) {
+        if (!keysAre(value, ["ok", "event", "reason"]) || value.ok !== true || value.event !== "revoked" || (typeof value.reason !== "string" || !REASONS.has(value.reason))) {
           this.fail("Malformed helper notification"); return;
         }
         // Receiver detach can revoke its watch before or after acknowledging parking.
@@ -105,16 +106,16 @@ export class HelperTransport {
   }
 
   attach(token: string, session: string, deadline?: number): Promise<AttachReply> {
-    if (!TOKEN.test(token) || !session || Buffer.byteLength(session) > 256) return Promise.reject(new Error("Invalid Gentle launch identity"));
+    if (!isToken(token) || !session || Buffer.byteLength(session) > 256) return Promise.reject(new Error("Invalid Gentle launch identity"));
     return this.request({ tool: "gentle_attach", v: 1, token, session }, value => {
       if (!keysAre(value, ["ok", "generation", "next_token", "watch_token"]) || value.ok !== true ||
-        !TOKEN.test(String(value.generation)) || !TOKEN.test(String(value.next_token)) || !TOKEN.test(String(value.watch_token))) throw new Error("Invalid attach");
+        !isToken(value.generation) || !isToken(value.next_token) || !isToken(value.watch_token)) throw new Error("Invalid attach");
       return value as unknown as AttachReply;
     }, deadline);
   }
 
   update(generation: string, sequence: number, outcome: Outcome, document?: unknown, deadline?: number): Promise<void> {
-    if (!TOKEN.test(generation) || !Number.isSafeInteger(sequence) || sequence <= 0 ||
+    if (!isToken(generation) || !Number.isSafeInteger(sequence) || sequence <= 0 ||
       !OUTCOMES.has(outcome) || (outcome === "snapshot") !== (document !== undefined) ||
       (document !== undefined && Buffer.byteLength(JSON.stringify(document)) > DOCUMENT_LIMIT)) return Promise.reject(new Error("Invalid update"));
     return this.request({ tool: "gentle_update", v: 1, generation, sequence, outcome, ...(document === undefined ? {} : { document }) }, value => {

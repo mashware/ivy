@@ -1,13 +1,13 @@
 import { isAbsolute } from "node:path";
 import { SessionOwner, runtime, type Context, type Pi, type Runtime } from "./owner.ts";
 import { record } from "./projection.ts";
-import { TOKEN } from "./transport.ts";
+import { isToken } from "./transport.ts";
 
 export function admitted(env: NodeJS.ProcessEnv): env is NodeJS.ProcessEnv & { IVY_GENTLE_ATTACH_TOKEN: string; IVY_SESSION_HELPER: string } {
   return env.GENTLE_PI_AGENTS_CHILD !== "1" && Boolean(env.PANEL_ID) &&
     Boolean(env.PANEL_DIR && isAbsolute(env.PANEL_DIR)) &&
     Boolean(env.IVY_SESSION_HELPER && isAbsolute(env.IVY_SESSION_HELPER)) &&
-    TOKEN.test(env.IVY_GENTLE_ATTACH_TOKEN ?? "") &&
+    isToken(env.IVY_GENTLE_ATTACH_TOKEN) &&
     (process.platform !== "win32" || /^[1-9][0-9]*$/.test(env.PANEL_SERVER_PID ?? ""));
 }
 

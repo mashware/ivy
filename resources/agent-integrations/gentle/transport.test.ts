@@ -11,10 +11,10 @@ const root = mkdtempSync(join(tmpdir(), "ivy-gentle-transport-"));
 const binary = process.platform === "win32" ? process.execPath : helperBinary(root);
 const token = "d".repeat(64);
 const transports: HelperTransport[] = [];
-function helper(mode = "normal") {
+function helper(mode = "normal", executable = binary) {
   const failures: string[] = [];
   const log = `${root}/${transports.length}.jsonl`;
-  const transport = new HelperTransport(binary, { ...process.env, IVY_GENTLE_ATTACH_TOKEN: token, IVY_TEST_MODE: mode, IVY_TEST_LOG: log }, reason => failures.push(reason));
+  const transport = new HelperTransport(executable, { ...process.env, IVY_GENTLE_ATTACH_TOKEN: token, IVY_TEST_MODE: mode, IVY_TEST_LOG: log }, reason => failures.push(reason));
   transports.push(transport);
   return { transport, failures, receipts: () => readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line)) };
 }
@@ -164,4 +164,30 @@ nativeTest("JSON reply byte ceiling excludes newline and rejects one additional 
   const over = helper("over-reply");
   await assert.rejects(over.transport.attach(token, "session"), /too large/);
   assert.equal(over.failures.length, 1);
+});
+
+for (const mode of ["array-generation", "array-next_token", "array-watch_token"]) nativeTest(`${mode} cannot coerce a credential into an admitted string`, async () => {
+  const { transport, failures } = helper(mode);
+  await assert.rejects(transport.attach(token, "session"), /Malformed helper acknowledgment/);
+  assert.equal(failures.length, 1);
+  await assert.rejects(transport.attach(token, "session"), /closed/);
+});
+nativeTest("watch reason arrays are malformed rather than coerced into lifecycle reasons", async () => {
+  const { transport, failures } = helper("array-watch-reason");
+  const reply = await transport.attach(token, "session");
+  await assert.rejects(transport.update(reply.generation, 1, "unavailable"), /Malformed helper notification/);
+  assert.equal(failures.length, 1);
+});
+nativeTest("exact helper engine starts and exits from spaced and quoted temporary paths", async () => {
+  const spaced = mkdtempSync(join(tmpdir(), "ivy helper ' $(literal)-"));
+  const { transport, receipts } = helper("stubborn", helperBinary(spaced));
+  try {
+    await transport.attach(token, "session");
+    const pid = receipts()[0].pid;
+    await transport.close();
+    const exited = () => { try { process.kill(pid, 0); return false; } catch { return true; } };
+    const deadline = Date.now() + 500;
+    while (!exited() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 2));
+    assert.ok(exited(), "Exact engine must actually exit after close grace");
+  } finally { await transport.close(); rmSync(spaced, { recursive: true, force: true }); }
 });

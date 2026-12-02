@@ -17,6 +17,10 @@ reader.on('line', line => {
   log({ tool: request.tool, session: request.session, sequence: request.sequence, outcome: request.outcome, document: request.document, tokenSent: typeof request.token === 'string', rpcEnvelope: 'id' in request || 'jsonrpc' in request });
   if (request.tool === 'gentle_attach') {
     if (mode === 'silence') return;
+    if (['array-generation', 'array-next_token', 'array-watch_token'].includes(mode)) {
+      const reply = { ok: true, generation: 'a'.repeat(64), next_token: 'b'.repeat(64), watch_token: 'c'.repeat(64) };
+      const key = mode.slice('array-'.length); reply[key] = [reply[key]]; write(reply); return;
+    }
     if (mode.startsWith('bad-error-')) {
       write(mode === 'bad-error-terminal' ? { ok: false, error: 'refused', terminal: false } :
         mode === 'bad-error-extra' ? { ok: false, error: 'refused', terminal: true, extra: 1 } :
@@ -30,6 +34,7 @@ reader.on('line', line => {
     if (mode === 'huge') { process.stdout.write('x'.repeat(65537)); return; }
     write({ ok: true, generation: 'a'.repeat(64), next_token: 'b'.repeat(64), watch_token: 'c'.repeat(64) });
   } else {
+    if (mode === 'array-watch-reason') { write({ ok: true, event: 'revoked', reason: ['disabled'] }); return; }
     if (mode === 'replaced-outside') { write({ ok: true, event: 'revoked', reason: 'replaced' }); return; }
     if (request.outcome === 'detach' && mode.startsWith('detach-')) {
       const event = { ok: true, event: 'revoked', reason: ['disabled', 'failed', 'closed'].find(reason => mode.includes(reason)) ?? 'replaced' };
