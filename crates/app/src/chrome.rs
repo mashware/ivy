@@ -385,6 +385,9 @@ pub(crate) fn before_keys(window: &mut Window, ui: &mut egui::Ui, metrics: &Cell
             action = Some(Action::Maximize);
         } else if response.drag_started() && !task_owned {
             ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+            // The desktop may keep the release; transfer egui's tracking too (D66).
+            ctx.stop_dragging();
+            ctx.input_mut(|input| input.pointer = Default::default());
         }
     }
     let modal_owned = window.settings_editor.is_open()
@@ -567,6 +570,7 @@ pub(crate) fn after_panels(window: &mut Window, ui: &mut egui::Ui, area: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    mod drag;
     #[test]
     fn native_subspans_are_named_without_a_second_subtraction() {
         let mut chrome = Chrome {
