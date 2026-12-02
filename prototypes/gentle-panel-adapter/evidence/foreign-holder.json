@@ -1,7 +1,7 @@
 {
   "status": "partial_journeys_only",
   "full_acceptance": false,
-  "source_sha": "77d85c69",
+  "source_sha": "00e7cce9",
   "checks": {
     "competing_holder": {
       "foreign_receiver_unchanged": true,
@@ -20,11 +20,11 @@
     "No real account configuration copied"
   ],
   "sha256": {
-    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/app": "a6ce2c0caeb20f837a12b5accce1274f1b9905e7c29c3b5c10cba3d02877778d",
-    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/panel-mcp": "832d28125a8c58e6baafb9f1659f2191d589f81bed070cec21419b016f97bc5b",
-    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/ivy-session": "f883e4e59f9378419afd2f8832abec05b896b6f099fffb19effe88e0ed2a6450",
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/app": "1ec2dbb297936a79e462840cf784bc297974ec93bfba87c7fc878454649dfa63",
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/panel-mcp": "74c96e95d6e6e472bdcb64b1d8cb85852986d7cb61a400aae6b51eaa7d3baadb",
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/target/release/ivy-session": "95ec21498d5976374e126aef8850fe3144c528e13a39173be7308a8610672dad",
     "/home/vioque/.volta/tools/image/node/24.14.1/bin/node": "bf9112eb83a827dc9f9c8d19bb7bddcbf00f7b2fedae18fdcaee05406981f20a",
     "/home/vioque/.local/lib/node_modules/gentle-pi/bin/gentle-shell.mjs": "519d547432ad22cf5c386f828c69f6cc275b03703e2fbcb8bd5ee5978cab222b",
-    "/tmp/ivy328-gentle-desktop-draft/receipt-observer.ts": "cd7cfd7ebc7f86d067f80b6f759017c8fed02728fa76b0c0a46cbb0d1773b6fa"
+    "/home/vioque/Mashware/agent-terminal/.worktrees/328-gentle-panel-adapter/prototypes/gentle-panel-adapter/receipt-observer.ts": "cd7cfd7ebc7f86d067f80b6f759017c8fed02728fa76b0c0a46cbb0d1773b6fa"
   }
 }
