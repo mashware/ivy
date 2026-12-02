@@ -268,9 +268,17 @@ mod tests {
     #[test]
     fn concurrent_installers_reuse_one_complete_revision() {
         let root = root();
+        let published_together = std::sync::Barrier::new(2);
+        let write_all_before_publish = |index: usize, _: &Path| {
+            if index == OLD.len() - 1 {
+                published_together.wait();
+            }
+        };
         let paths = std::thread::scope(|scope| {
-            let first = scope.spawn(|| install_bundle(&root, &OLD, |_, _| {}).unwrap());
-            let second = scope.spawn(|| install_bundle(&root, &OLD, |_, _| {}).unwrap());
+            let first =
+                scope.spawn(|| install_bundle(&root, &OLD, write_all_before_publish).unwrap());
+            let second =
+                scope.spawn(|| install_bundle(&root, &OLD, write_all_before_publish).unwrap());
             [first.join().unwrap(), second.join().unwrap()]
         });
         assert_eq!(paths[0], paths[1]);

@@ -10,6 +10,9 @@ mod setup;
 #[cfg(all(test, target_os = "linux"))]
 pub(super) mod node_tests;
 
+#[cfg(test)]
+mod launch_tests;
+
 pub(super) fn command(program: &Path) -> term_core::Result<Command> {
     #[cfg(target_os = "linux")]
     if env_node_script(program) {

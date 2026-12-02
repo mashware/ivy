@@ -2402,5 +2402,20 @@
     "binary": "app/app:lib",
     "name": "chrome::gentle::setup::tests::redirected_owned_directory_is_refused",
     "reason": "unix-only: plants a real symlink in the owned adapter path"
+  },
+  {
+    "binary": "app/app:lib",
+    "name": "chrome::gentle::launch_tests::enabled_gentle_launch_preserves_literal_arguments_and_prebound_snapshot",
+    "reason": "unix-only: requires Linux launch workers, executable shebang fixtures and Unix pane sockets"
+  },
+  {
+    "binary": "app/app:lib",
+    "name": "chrome::gentle::launch_tests::async_gentle_completion_keeps_endpoint_read_service_and_pty_lifetime",
+    "reason": "unix-only: requires Linux launch workers, Unix pane sockets and actual PTY lifetime"
+  },
+  {
+    "binary": "app/app:lib",
+    "name": "chrome::gentle::launch_tests::disabled_gentle_launch_does_not_install_or_start_any_client",
+    "reason": "unix-only: uses Linux executable discovery fixtures and POSIX console processes"
   }
 ]

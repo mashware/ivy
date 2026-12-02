@@ -74,3 +74,13 @@ test("nonempty producer sections emit only receiving-boundary line fields", () =
     assert.ok(Object.keys(line).every(key => ["key", "text", "style", "mark"].includes(key)), JSON.stringify(line));
   }
 });
+
+test("UTF16 producer truncation cannot emit lone surrogates into native JSON", () => {
+  const source = fixture();
+  source.todo.items[0].title = "native title\uD83D tail";
+  source.pendingQuestion.question = "native question\uDC00 tail";
+  const doc = projectSnapshot(source, "native-one", new Date("2026-01-02T00:00:00Z"));
+  assert.ok(doc.lines.some(line => line.text.includes("native title� tail")));
+  assert.ok(doc.lines.some(line => line.text.includes("native question� tail")));
+  for (const line of doc.lines) assert.ok(line.text.isWellFormed(), JSON.stringify(line));
+});

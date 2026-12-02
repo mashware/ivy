@@ -21,7 +21,7 @@ export const record = (value: unknown): Row =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? value as Row : {};
 const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const word = (value: unknown, fallback = "Unavailable") =>
-  typeof value === "string" && value.length ? value.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ") : fallback;
+  typeof value === "string" && value.length ? value.toWellFormed().replace(/[\u0000-\u001f\u007f-\u009f]/g, " ") : fallback;
 const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? String(value) : "?";
 
 export function clipUtf8(text: string, maximum: number): string {
