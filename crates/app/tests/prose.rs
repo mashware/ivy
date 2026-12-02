@@ -2541,6 +2541,10 @@ const DOCUMENTS: &[(&str, &str)] = &[
         include_str!("../../../prototypes/gentle-rpc/README.md"),
     ),
     (
+        "prototypes/gentle-tui/README.md",
+        include_str!("../../../prototypes/gentle-tui/README.md"),
+    ),
+    (
         "docs/05-roadmap.md",
         include_str!("../../../docs/05-roadmap.md"),
     ),
@@ -2949,6 +2953,21 @@ fn no_document_mixes_the_two_languages() {
 /// their Spanish past every guard until the tree was swept by hand.
 // Per-file floors preserve coverage without imposing the older prototypes' size on the 88-line chrome demo.
 const PROTOTYPES: &[(&str, &str, usize)] = &[
+    (
+        "prototypes/gentle-tui/evidence.json",
+        include_str!("../../../prototypes/gentle-tui/evidence.json"),
+        300,
+    ),
+    (
+        "prototypes/gentle-tui/panel-proof.ts",
+        include_str!("../../../prototypes/gentle-tui/panel-proof.ts"),
+        200,
+    ),
+    (
+        "prototypes/gentle-tui/probe.py",
+        include_str!("../../../prototypes/gentle-tui/probe.py"),
+        590,
+    ),
     (
         "prototypes/gentle-rpc/conversation.py",
         include_str!("../../../prototypes/gentle-rpc/conversation.py"),
