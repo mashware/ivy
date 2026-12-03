@@ -1,21 +1,22 @@
 ---
 id: asp_console-panel-product-direction_jgg8qh
 slug: console-panel-product-direction
-name: Keep the full Gentle console as the working surface and project state into its existing Ivy panel
+name: Keep the full Gentle console as the working surface and project state into its
+  existing Ivy panel
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-12-02T12:53:23.631Z'
-updated_at: '2026-12-03T10:51:38Z'
-last_verified: '2026-12-03T10:51:38Z'
+updated_at: '2026-12-03T17:16:10.263192+00:00'
+last_verified: '2026-12-03T17:16:10.263192+00:00'
 file_paths:
 - docs/05-roadmap.md
 - docs/02-decisions.md
 - docs/05-roadmap-historical.md
 symbols: []
 content_hashes:
-  docs/05-roadmap.md: sha256:59458bac7387483da1ba544ea2f97026225a563f5e156851c043d3af2285f9a5
+  docs/05-roadmap.md: sha256:eb653c71b68b44d26e7e7e24eac66299446e74793d9b3285f92ce126cc139474
   docs/02-decisions.md: sha256:36358a103276f47511b988a4dbea4684b9fc367d2fa7abeed6246eb9bf8280f7
   docs/05-roadmap-historical.md: sha256:a158785f0251ff880f23fa685a016b73758aff2839f0f624aa98ec00838e4c11
 tags:

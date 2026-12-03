@@ -2,7 +2,7 @@
 
 [Tracking epic #324](https://github.com/mashware/ivy/issues/324) · [Previous roadmap, archived](05-roadmap-historical.md)
 
-The full Gentle Shell TUI is the working surface. Its originating Ivy console shows producer-declared state in its existing information panel. The separate native conversation direction from [#280](https://github.com/mashware/ivy/issues/280) is superseded; its shipped code remains until the retirement delivery below. Historical runtime evidence remains available in the [historical experiments](05-roadmap-historical.md#gentle-standalone-experiments-retired-3-december-2026) and [client matrix](gentle-client-matrix.md).
+The full Gentle Shell TUI is the working surface. Its originating Ivy console shows producer-declared state in its existing information panel. The separate native conversation direction from [#280](https://github.com/mashware/ivy/issues/280) is superseded; its exclusive interface and runtime were retired by the delivery below. Historical runtime evidence remains available in the [historical experiments](05-roadmap-historical.md#gentle-standalone-experiments-retired-3-december-2026) and [client matrix](gentle-client-matrix.md).
 
 # Part I — What each phase delivers
 
@@ -20,7 +20,7 @@ Gentle remains opt-in in Settings. Disabled means no discovery or launch and no 
 |---|---|---|
 | Ordinary TUI ownership proof | done: #325 / PR #327 | |
 | Installed owning-panel adapter | done: #328 | Ordinary TUI ownership proof |
-| Separate conversation retirement | pending | Installed owning-panel adapter |
+| Separate conversation retirement | done: #324 (retirement delivery) | Installed owning-panel adapter |
 | Real Codex feature acceptance | pending | Usable ordinary-console journey |
 
 ## Ordinary TUI ownership proof
@@ -42,10 +42,10 @@ Gentle remains opt-in in Settings. Disabled means no discovery or launch and no 
 
 ## Separate conversation retirement
 
-- [ ] Remove the rejected separate Gentle conversation and its redundant entry points after the ordinary-console path is usable.
-- [ ] Preserve the existing review surface and the useful generic console and panel capabilities.
+- [x] Remove the rejected separate Gentle conversation and its redundant entry points after the ordinary-console path is usable.
+- [x] Preserve the existing review surface and the useful generic console and panel capabilities.
 
-This is later epic work and is not included in #328.
+This delivery removes the rejected standalone experience after #328; final real Codex feature acceptance remains pending below.
 
 ## Real Codex feature acceptance
 

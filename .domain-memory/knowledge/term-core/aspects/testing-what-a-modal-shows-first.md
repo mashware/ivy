@@ -1,26 +1,33 @@
 ---
 id: asp_testing-what-a-modal-shows-first_77205n
 slug: testing-what-a-modal-shows-first
-name: >-
-  Testing what an egui Modal shows without scrolling: two passes, and the window
-  size the person had
+name: 'Testing what an egui Modal shows without scrolling: two passes, and the window
+  size the person had'
 type: aspect
 status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-27T15:47:15.883Z'
-updated_at: '2026-11-30T17:15:26.980Z'
-last_verified: '2026-11-30T17:15:26.980Z'
+updated_at: '2026-12-03T17:16:10.263192+00:00'
+last_verified: '2026-12-03T17:16:10.263192+00:00'
 file_paths:
-  - crates/app/src/usage.rs
-  - crates/app/src/usage/dashboard/tests.rs
-  - crates/app/src/usage/report.rs
-  - crates/app/src/usage/oauth/display_tests.rs
-  - crates/app/src/usage/chip/popover.rs
-  - crates/app/src/usage/chip/cost/tests.rs
-symbols: []
+- crates/app/src/usage.rs
+- crates/app/src/usage/dashboard/tests.rs
+- crates/app/src/usage/report.rs
+- crates/app/src/usage/oauth/display_tests.rs
+- crates/app/src/usage/chip/popover.rs
+- crates/app/src/usage/chip/cost/tests.rs
+- crates/app/src/viewer/review.rs
+symbols:
+- noninitial_file_hunk_and_scrolled_rows_survive_board_and_another_console
 content_hashes:
-  crates/app/src/usage.rs: 'sha256:4d33d3429247a3cdec071a6d5f54c25327af94a69921edf6230489784f7ea851'
+  crates/app/src/usage.rs: sha256:3dcc7036eec2aa1e8599bef40d828f4710445856793ed326041fc7bb3ac72e30
+  crates/app/src/usage/dashboard/tests.rs: sha256:80dbf812b8ce90f28fa15855684b48176536aed43752c35ca21c46147735f6e5
+  crates/app/src/usage/report.rs: sha256:9d4f7dadb5673d9580e5197fd2cb0d8d54a15297e64df31e968a6463b66dd318
+  crates/app/src/usage/oauth/display_tests.rs: sha256:48dfda312b8d4c60a7ad3058d6a112a6911dd884b816692d20ec310d88a511a5
+  crates/app/src/usage/chip/popover.rs: sha256:1751efe259a5521a818a40ffe138ac545acf05316026470408d38c1ca29f5d64
+  crates/app/src/usage/chip/cost/tests.rs: sha256:06e2d719ef222034f9f6d7a02a1cd3df9b449f97612a8e49ce25f767a4bac543
+  crates/app/src/viewer/review.rs: sha256:0db667b65672997e4a97fa730ac8b60923e7b425dda7f641c447bc09516301cc
 tags: []
 feature_id: feat_term-core_nx0g1r
 ---
@@ -63,6 +70,8 @@ Selecting a page does not prove its body was painted. Record the modal PaintList
 
 A negative painted-text assertion must name the active surface. A Daily late-response mutant initially survived because the test denied Overview's token label, which Daily never paints. With hide_result=false, asserting the actual waiting surface and absence of Daily's heading/model killed the same compiled identity-gate mutant. Evidence: #282 dashboard/report tests and isolated Linux/X11 native captures, 2026-11-30.
 
+A saved review hunk field does not prove the retained viewport. In the #324 retirement, the former field-only witness seeded hunk=1 on a one-hunk document without painting. A real-wheel second-file/second-hunk witness observes painted row text and positions through Board and another console. A test-only Board scroll reset left the former witness green but failed the painted oracle; a subsequent production-source mutation resetting scroll_to in viewer::suspend also failed that oracle. Fresh byte restoration and the12-test review filter passed. This is bounded Linux test evidence, not native-platform GUI acceptance.
+
 ## Where it lives
 
 crates/app/src/usage.rs tests (figures_are_laid_out_above_the_configuration)
@@ -74,3 +83,5 @@ verified on Linux during #300 with real wheel input and an inactive-source mutat
 crates/app/src/usage/chip/popover.rs and crates/app/src/usage/chip/cost/tests.rs; short-viewport wheel, visible-footer click and reopen regression witnesses from #301.
 
 crates/app/src/usage/dashboard/tests.rs: dashboard_navigation_metric_scroll_and_close_remain_reachable and late-scope witnesses; crates/app/src/usage/report.rs: observe, observe_scroll, selecting_pages_without_body_primitives_proves_nothing.
+
+Retirement preservation evidence: crates/app/src/viewer/review.rs, including the painted-row witness; bounded source/test evidence from3December2026.
