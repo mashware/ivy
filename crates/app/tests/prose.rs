@@ -186,41 +186,6 @@ const SOURCES: &[(&str, &str, usize)] = &[
         0,
     ),
     (
-        "src/board/native.rs",
-        include_str!("../src/board/native.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/projection.rs",
-        include_str!("../src/chrome/gentle_task/projection.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/review.rs",
-        include_str!("../src/chrome/gentle_task/review.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/transport/changes.rs",
-        include_str!("../src/chrome/gentle_task/transport/changes.rs"),
-        0,
-    ),
-    (
-        "src/viewer/native.rs",
-        include_str!("../src/viewer/native.rs"),
-        0,
-    ),
-    (
-        "src/viewer/native/ui.rs",
-        include_str!("../src/viewer/native/ui.rs"),
-        0,
-    ),
-    (
-        "src/viewer/native/local.rs",
-        include_str!("../src/viewer/native/local.rs"),
-        0,
-    ),
-    (
         "src/board/milestones/columns.rs",
         include_str!("../src/board/milestones/columns.rs"),
         0,
@@ -537,76 +502,6 @@ const SOURCES: &[(&str, &str, usize)] = &[
         0,
     ),
     (
-        "src/chrome/gentle_task/transport.rs",
-        include_str!("../src/chrome/gentle_task/transport.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/transport/process.rs",
-        include_str!("../src/chrome/gentle_task/transport/process.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/transport/wire.rs",
-        include_str!("../src/chrome/gentle_task/transport/wire.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/transport/conversation.rs",
-        include_str!("../src/chrome/gentle_task/transport/conversation.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/transport/terminal.rs",
-        include_str!("../src/chrome/gentle_task/transport/terminal.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/conversation_view.rs",
-        include_str!("../src/chrome/gentle_task/conversation_view.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/conversation_view/tests.rs",
-        include_str!("../src/chrome/gentle_task/conversation_view/tests.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/transport/snapshot.rs",
-        include_str!("../src/chrome/gentle_task/transport/snapshot.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/transport/process/owned.rs",
-        include_str!("../src/chrome/gentle_task/transport/process/owned.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/transport/helpers.rs",
-        include_str!("../src/chrome/gentle_task/transport/helpers.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/transport/wire/stop.rs",
-        include_str!("../src/chrome/gentle_task/transport/wire/stop.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/view.rs",
-        include_str!("../src/chrome/gentle_task/view.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task.rs",
-        include_str!("../src/chrome/gentle_task.rs"),
-        0,
-    ),
-    (
-        "src/chrome/gentle_task/transport/process/windows.rs",
-        include_str!("../src/chrome/gentle_task/transport/process/windows.rs"),
-        0,
-    ),
-    (
         "src/chrome/gentle.rs",
         include_str!("../src/chrome/gentle.rs"),
         0,
@@ -715,11 +610,6 @@ const SOURCES: &[(&str, &str, usize)] = &[
     (
         "src/viewer/focus.rs",
         include_str!("../src/viewer/focus.rs"),
-        0,
-    ),
-    (
-        "src/viewer/load/native.rs",
-        include_str!("../src/viewer/load/native.rs"),
         0,
     ),
     (
@@ -2517,10 +2407,6 @@ const DOCUMENTS: &[(&str, &str)] = &[
         include_str!("../../../prototypes/gentle-panel-adapter/README.md"),
     ),
     (
-        "docs/gentle-linux-validation-2026-11-29.md",
-        include_str!("../../../docs/gentle-linux-validation-2026-11-29.md"),
-    ),
-    (
         "docs/gentle-client-matrix.md",
         include_str!("../../../docs/gentle-client-matrix.md"),
     ),
@@ -2555,14 +2441,6 @@ const DOCUMENTS: &[(&str, &str)] = &[
     (
         "docs/05-roadmap-historical.md",
         include_str!("../../../docs/05-roadmap-historical.md"),
-    ),
-    (
-        "docs/gentle-workspace-study.md",
-        include_str!("../../../docs/gentle-workspace-study.md"),
-    ),
-    (
-        "prototypes/gentle-rpc/README.md",
-        include_str!("../../../prototypes/gentle-rpc/README.md"),
     ),
     (
         "prototypes/gentle-tui/README.md",
@@ -3046,36 +2924,6 @@ const PROTOTYPES: &[(&str, &str, usize)] = &[
         "prototypes/gentle-tui/probe.py",
         include_str!("../../../prototypes/gentle-tui/probe.py"),
         590,
-    ),
-    (
-        "prototypes/gentle-rpc/conversation.py",
-        include_str!("../../../prototypes/gentle-rpc/conversation.py"),
-        95,
-    ),
-    (
-        "prototypes/gentle-rpc/delegated.ts",
-        include_str!("../../../prototypes/gentle-rpc/delegated.ts"),
-        50,
-    ),
-    (
-        "prototypes/gentle-rpc/probe.py",
-        include_str!("../../../prototypes/gentle-rpc/probe.py"),
-        95,
-    ),
-    (
-        "prototypes/gentle-rpc/helpers.py",
-        include_str!("../../../prototypes/gentle-rpc/helpers.py"),
-        95,
-    ),
-    (
-        "prototypes/gentle-rpc/stop.py",
-        include_str!("../../../prototypes/gentle-rpc/stop.py"),
-        95,
-    ),
-    (
-        "prototypes/gentle-rpc/probe.ts",
-        include_str!("../../../prototypes/gentle-rpc/probe.ts"),
-        10,
     ),
     (
         "prototypes/settings-appearance.html",
