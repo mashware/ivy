@@ -753,7 +753,8 @@ mod tests {
 
     #[test]
     fn noninitial_file_hunk_and_scrolled_rows_survive_board_and_another_console() {
-        let mut window = crate::tests::window_of_tabs([["sleep 30", "sleep 30"]]);
+        let neighbor = format!("cd '{}' && sleep 30", std::env::temp_dir().display());
+        let mut window = crate::tests::window_of_tabs([["sleep 30", neighbor.as_str()]]);
         let project = std::env::temp_dir().join("ivy-retained-review-project");
         let ctx = egui::Context::default();
         let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 1400.0));

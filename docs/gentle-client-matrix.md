@@ -5,7 +5,7 @@ Gentle's supported working surface is its full TUI in an ordinary Ivy console, w
 ## Ordinary-console evidence
 
 | Date and environment | Observed result | Boundary |
-|---|---|---|---|
+|---|---|---|
 | 29 November 2026, Ubuntu 26.04, X11/Xvfb; Gentle Shell 4.0.0 / Pi 1.6.1 / Node 24.14.1 | Shell-only installation ran in the ordinary console; a launch without a desktop-visible runtime showed its discovery error | Historical ordinary-launch observation before the current installed adapter; no account or current adapter acceptance |
 | 29 November 2026, Linux X11/Xvfb; Claude Code 2.1.332 with optional Gentle AI 5.1.0 workspace configuration | Ordinary-console keyboard input received a project-defined response; a fresh shell independently wrote a file afterward | Existing first-party subscription reused; no browser reauthentication, full ecosystem validation or keyboard-only client-exit proof; this is Claude evidence, not Codex acceptance |
 | 30 November 2026, Linux X11/Xvfb; Gentle Shell 5.1.0 / Pi 1.6.1 / Node 24.14.1 | Corrected discovery found the npm user installation in `~/.local/bin`; an ordinary session completed a local-model turn in the selected directory with spaces; disabled integration exposed no launcher and started no client | Historical discovery evidence; Node on desktop PATH; custom prefixes, absent Node and provider authentication excluded |
