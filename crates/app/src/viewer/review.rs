@@ -752,6 +752,160 @@ mod tests {
     }
 
     #[test]
+    fn noninitial_file_hunk_and_scrolled_rows_survive_board_and_another_console() {
+        let mut window = crate::tests::window_of_tabs([["sleep 30", "sleep 30"]]);
+        let project = std::env::temp_dir().join("ivy-retained-review-project");
+        let ctx = egui::Context::default();
+        let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 1400.0));
+        window.sidebar.set_height(900.0);
+        crate::tests::one_frame_in(&mut window, &ctx, area, vec![]);
+        let panes: Vec<_> = window.all_panes().map(|pane| pane.name).collect();
+        crate::viewer::select_state(&mut window, false);
+        let mut diff = String::from(
+            "diff --git a/first.rs b/first.rs\n--- a/first.rs\n+++ b/first.rs\n@@ -1 +1 @@\n-old\n+first-file-only\n\
+             diff --git a/second.rs b/second.rs\n--- a/second.rs\n+++ b/second.rs\n",
+        );
+        for (start, name) in [(1, "first-hunk"), (200, "second-hunk")] {
+            diff.push_str(&format!("@@ -{start},60 +{start},60 @@\n"));
+            for line in 0..60 {
+                diff.push_str(&format!(" {name}-reading-row-{line:02}\n"));
+            }
+        }
+        window.viewer.kind = super::super::load::Kind::Local;
+        window.viewer.path = project.clone();
+        window.viewer.origin = Some(super::super::Source {
+            pane: panes[0],
+            label: "original console".into(),
+            cwd: Some(project.clone()),
+        });
+        window.viewer.loaded = Some(super::super::load::Loaded {
+            text: diff.clone(),
+            markdown: None,
+            code: None,
+            diff: Some(Document::parse(&diff).unwrap()),
+        });
+        window.viewer.review.draft = Some(Draft {
+            location: Location {
+                path: "second.rs".into(),
+                side: "new",
+                line: 220,
+            },
+            text: "retain this unsent second-hunk feedback".into(),
+        });
+        super::super::origin::open_diff_for_pane(&mut window, panes[0]);
+        window_frame(&mut window, &ctx, area, vec![]);
+        let labels = window_frame(&mut window, &ctx, area, vec![]);
+        let second = labels
+            .iter()
+            .find(|(text, _)| text == "second.rs")
+            .unwrap_or_else(|| panic!("missing second file: {labels:?}"))
+            .1;
+        let button = |pressed| egui::Event::PointerButton {
+            pos: second,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        window_frame(
+            &mut window,
+            &ctx,
+            area,
+            vec![egui::Event::PointerMoved(second), button(true)],
+        );
+        window_frame(&mut window, &ctx, area, vec![button(false)]);
+        let labels = window_frame(&mut window, &ctx, area, vec![]);
+        let first = labels
+            .iter()
+            .find(|(text, _)| text.contains("first-hunk-reading-row-05"))
+            .unwrap()
+            .1;
+        window_frame(
+            &mut window,
+            &ctx,
+            area,
+            vec![
+                egui::Event::PointerMoved(first),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    phase: egui::TouchPhase::Move,
+                    delta: egui::vec2(0.0, -1700.0),
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        let mut before = Vec::new();
+        for _ in 0..60 {
+            before = window_frame(&mut window, &ctx, area, vec![]);
+        }
+        let dock = window.sidebar.last_dock.unwrap();
+        let rows = |labels: &[(String, egui::Pos2)]| {
+            labels
+                .iter()
+                .filter(|(text, pos)| {
+                    text.contains("second-hunk-reading-row-") && dock.contains(*pos)
+                })
+                .map(|(text, pos)| (text.clone(), *pos))
+                .collect::<Vec<_>>()
+        };
+        let retained = rows(&before);
+        assert!(
+            retained.len() > 3,
+            "wheel must reach the real second hunk: {before:?}"
+        );
+        assert!(
+            !before
+                .iter()
+                .any(|(text, _)| text.contains("first-hunk-reading-row-00"))
+        );
+        assert!(
+            before
+                .iter()
+                .any(|(text, _)| text == "retain this unsent second-hunk feedback")
+        );
+
+        crate::sidebar::select(&mut window, crate::sidebar::Tool::Board);
+        window_frame(&mut window, &ctx, area, vec![]);
+        crate::board::activate(&mut window, &ctx, panes[1]);
+        assert_eq!(window.active().focus, panes[1]);
+        let other_directory = super::super::console_directory(&mut window, panes[1]).unwrap();
+        assert_ne!(other_directory, project);
+        super::super::origin::open_diff_for_pane(&mut window, panes[1]);
+        let denied = window_frame(&mut window, &ctx, area, vec![]);
+        assert!(
+            denied
+                .iter()
+                .any(|(text, _)| text.contains("Send or clear"))
+        );
+        crate::sidebar::select(&mut window, crate::sidebar::Tool::Board);
+        window_frame(&mut window, &ctx, area, vec![]);
+        crate::board::activate(&mut window, &ctx, panes[0]);
+        super::super::origin::open_diff_for_pane(&mut window, panes[0]);
+        window.viewer.message.clear();
+        let after = window_frame(&mut window, &ctx, area, vec![]);
+        let restored = rows(&after);
+        assert_eq!(
+            restored.len(),
+            retained.len(),
+            "painted second-hunk rows changed"
+        );
+        for ((text, pos), (actual_text, actual_pos)) in retained.iter().zip(&restored) {
+            assert_eq!(actual_text, text);
+            assert!(
+                pos.distance(*actual_pos) < 1.0,
+                "reading position changed: {pos:?} -> {actual_pos:?}"
+            );
+        }
+        assert!(
+            after
+                .iter()
+                .any(|(text, _)| text == "retain this unsent second-hunk feedback")
+        );
+        assert!(after.iter().any(|(text, _)| text.contains("Comment on")
+            && text.contains("second.rs")
+            && text.contains("220")));
+    }
+
+    #[test]
     fn explorer_transition_keeps_comments_and_rejects_a_different_document() {
         let mut window = crate::tests::window_of_tabs([["sleep 30", "sleep 30"]]);
         let ctx = egui::Context::default();
