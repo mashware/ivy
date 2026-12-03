@@ -47,15 +47,6 @@ pub(in crate::chrome) fn isolated(test: &str, receive: impl Fn(&Path, &str)) {
                     "#!/usr/bin/env node"
                 },
                 r#"printf '%s\n' "$PWD" "$PATH" "$#" "$@" > "$IVY_SCRIPT_OBSERVED"
-if [ "$#" -eq 0 ]; then exit 0; fi
-while IFS= read -r line; do
- case "$line" in
-  *'"id":"ivy-initial-task"'*)
-   printf '%s\n' "$line" > "$IVY_PROMPT_OBSERVED"
-   printf '%s\n' '{"type":"response","id":"ivy-initial-task","command":"prompt","success":true,"data":{"disposition":"handled"}}'
-   ;;
- esac
-done
 "#
             ),
         );
@@ -105,7 +96,6 @@ done
             .env("PATH", path)
             .env("IVY_NODE_OBSERVED", root.join("node-observed"))
             .env("IVY_SCRIPT_OBSERVED", root.join("script-observed"))
-            .env("IVY_PROMPT_OBSERVED", root.join("prompt-observed"))
             .env_remove("VOLTA_HOME");
         if case == "relative-volta" {
             command.env("VOLTA_HOME", "relative-volta");
@@ -150,13 +140,9 @@ pub(in crate::chrome) fn missing(case: &str) -> bool {
     matches!(case, "missing" | "explicit-volta-missing")
 }
 
-pub(in crate::chrome) fn verify(root: &Path, case: &str, rpc: bool) {
+pub(in crate::chrome) fn verify(root: &Path, case: &str) {
     let deadline = Instant::now() + Duration::from_secs(5);
-    let marker = root.join(if rpc {
-        "prompt-observed"
-    } else {
-        "script-observed"
-    });
+    let marker = root.join("script-observed");
     while !marker.exists() {
         assert!(
             Instant::now() < deadline,
@@ -166,8 +152,7 @@ pub(in crate::chrome) fn verify(root: &Path, case: &str, rpc: bool) {
     }
     let cwd = root.join("project with spaces;literal");
     let path = std::env::var("PATH").unwrap();
-    let args = if rpc { "2\n--mode\nrpc\n" } else { "0\n" };
-    let expected = format!("{}\n{path}\n{args}", cwd.display());
+    let expected = format!("{}\n{path}\n0\n", cwd.display());
     while std::fs::read_to_string(root.join("script-observed"))
         .ok()
         .as_deref()
@@ -190,22 +175,15 @@ pub(in crate::chrome) fn verify(root: &Path, case: &str, rpc: bool) {
         "volta" => root.join("explicit-volta/bin/node"),
         _ => home.join(".volta/bin/node"),
     };
-    let fixed = if rpc { "3" } else { "1" };
-    let tail = if rpc { "--mode\nrpc\n" } else { "" };
     assert_eq!(
         std::fs::read_to_string(root.join("node-observed")).unwrap(),
         format!(
-            "{}\n{}\n{path}\n{fixed}\n{}\n{tail}",
+            "{}\n{}\n{path}\n1\n{}\n",
             node.display(),
             cwd.display(),
             root.join("desktop bin;literal/gentle-shell").display()
         )
     );
-    if rpc {
-        let prompt: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(marker).unwrap()).unwrap();
-        assert_eq!(prompt["message"], "literal task ; $(do not execute)");
-    }
 }
 
 #[test]
@@ -226,7 +204,7 @@ fn ordinary_env_node_launch_reaches_the_selected_script() {
                 return;
             }
             let pane = result.unwrap();
-            verify(root, case, false);
+            verify(root, case);
             drop(pane);
         },
     );

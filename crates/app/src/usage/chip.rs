@@ -17,11 +17,6 @@ mod surface;
 pub(crate) use popover::show as show_summary;
 pub(crate) use surface::{Chip, paint};
 
-#[cfg(all(test, unix))]
-pub(crate) fn fixture_codex_reading(view: &mut super::View) {
-    view.chip.forced = Some(bar_tests::codex());
-}
-
 /// Rebuilds the chip from this frame's readings. Kept out of measured runs, where its work would
 /// land in the frame undeclared (D13).
 pub(super) fn begin_pass(view: &mut super::View, ctx: &egui::Context, now: i64) {
