@@ -644,6 +644,22 @@ mod tests {
     }
 
     #[test]
+    fn gentle_keeps_the_existing_near_black_tab_fallback() {
+        let theme = NamedTheme::Gentle.theme();
+        let r = Roles::of(&theme);
+        assert_eq!(r.base, rgb(0x060407));
+        assert!(project_ink_contrast(Color32::BLACK, r.base) < INVISIBLE);
+        assert_eq!(r.chrome, rgb(0x050305));
+        assert_eq!(r.tab, r.chrome);
+        assert!(tab_not_above_base(&r));
+        for surface in [r.base, r.panel, r.raised, r.hover, r.chrome, r.tab] {
+            for ink in [r.tx, r.tx2, r.tx3] {
+                assert!(project_ink_contrast(ink, surface) >= TEXT_CONTRAST);
+            }
+        }
+    }
+
+    #[test]
     fn every_theme_and_collapsed_configuration_keeps_its_text_readable() {
         let collapsed = |hex: u32| crate::settings::Colors {
             palette: [Some(rgb(hex)); 16],
@@ -694,14 +710,19 @@ mod tests {
                 r.tab,
                 r.base
             );
-            // An inactive tab reads as a card on the bar, and apart from the open tab's console.
-            assert!(
-                stands_apart(r.tab, &[r.chrome, r.base]),
-                "{named:?}: tab {:?} on chrome {:?} / base {:?}",
-                r.tab,
-                r.chrome,
-                r.base
-            );
+            // D94 leaves the tab on chrome when even black cannot separate from a near-black
+            // base. That surface fallback does not relax the text contrast assertions above.
+            if r.dark && project_ink_contrast(Color32::BLACK, r.base) < INVISIBLE {
+                assert_eq!(r.tab, r.chrome, "{named:?}: near-black fallback");
+            } else {
+                assert!(
+                    stands_apart(r.tab, &[r.chrome, r.base]),
+                    "{named:?}: tab {:?} on chrome {:?} / base {:?}",
+                    r.tab,
+                    r.chrome,
+                    r.base
+                );
+            }
             // A near-black or black console with readable text: nothing darker may stand apart,
             // and the tab must still not climb above the open one.
             for hex in [0x000000, 0x050505, 0x080808] {

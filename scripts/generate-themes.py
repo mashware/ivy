@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate bundled palette data from the pinned Windows Terminal JSON fixtures."""
+"""Generate bundled palettes from pinned imports and explicit ANSI adaptations."""
 import json
 import subprocess
 from pathlib import Path
@@ -10,6 +10,7 @@ names = {
     "Nord": "Nord", "GithubDarkDefault": "GitHub Dark Default",
     "GithubLightDefault": "GitHub Light Default", "RosePine": "Rose Pine",
     "RosePineDawn": "Rose Pine Dawn", "RosePineMoon": "Rose Pine Moon",
+    "Gentle": "Gentle",
 }
 keys = ["black", "red", "green", "yellow", "blue", "purple", "cyan", "white",
         "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue",

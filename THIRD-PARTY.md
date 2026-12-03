@@ -30,6 +30,7 @@ Theme origins, modifications and attribution are documented in
 - [GitHub](resources/themes/github-LICENSE)
 - [Nord](resources/themes/nord-LICENSE)
 - [Rose Pine](resources/themes/rose-pine-LICENSE)
+- [Gentle / Gentleman-Cute](resources/themes/gentle-shell-LICENSE)
 
 ## Bundled fonts
 

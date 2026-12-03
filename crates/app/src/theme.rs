@@ -71,6 +71,7 @@ pub enum NamedTheme {
     RosePine,
     RosePineDawn,
     RosePineMoon,
+    Gentle,
 }
 
 impl NamedTheme {
@@ -87,6 +88,7 @@ impl NamedTheme {
         Self::RosePine,
         Self::RosePineDawn,
         Self::RosePineMoon,
+        Self::Gentle,
     ];
 
     pub fn id(self) -> &'static str {
@@ -103,6 +105,7 @@ impl NamedTheme {
             Self::RosePine => "rose-pine",
             Self::RosePineDawn => "rose-pine-dawn",
             Self::RosePineMoon => "rose-pine-moon",
+            Self::Gentle => "gentle",
         }
     }
 
@@ -120,6 +123,7 @@ impl NamedTheme {
             Self::RosePine => "Rosé Pine",
             Self::RosePineDawn => "Rosé Pine Dawn",
             Self::RosePineMoon => "Rosé Pine Moon",
+            Self::Gentle => "Gentle",
         }
     }
 
@@ -541,11 +545,43 @@ pub(crate) fn mix(a: Color32, b: Color32, p: f32) -> Color32 {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn gentle_is_a_dark_catalog_theme_with_the_mapped_source_colors() {
+        let named = NamedTheme::from_written("GeNtLe").expect("Gentle must be registered");
+        assert_eq!(named.id(), "gentle");
+        assert_eq!(named.title(), "Gentle");
+        assert!(named.is_dark());
+        assert!(NamedTheme::ALL.contains(&named));
+        let actual = named.theme();
+        let rgb = |hex: u32| Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8);
+        assert_eq!(actual.background(), rgb(0x060407));
+        assert_eq!(actual.foreground(), rgb(0xf6eff3));
+        assert_eq!(actual.color(TermColor::Cursor), rgb(0xffb1dd));
+        assert_eq!(actual.focus(), rgb(0xb4e7c7));
+        assert_ne!(
+            actual.focus(),
+            actual.attention_color(Attention::Done, true)
+        );
+        assert!(project_ink_contrast(actual.focus(), actual.background()) >= 3.0);
+        assert!(project_ink_contrast(actual.foreground(), actual.background()) >= 4.5);
+        let expected = [
+            0x100a0f, 0xff718f, 0xb4e7c7, 0xf2b86d, 0xa9c7ee, 0xf095c8, 0xc4daf6, 0xd2cbd0,
+            0x76616b, 0xff718f, 0xb4e7c7, 0xf2b86d, 0xc4daf6, 0xffb1dd, 0xc4daf6, 0xf6eff3,
+        ];
+        for (index, hex) in expected.into_iter().enumerate() {
+            assert_eq!(
+                actual.color(TermColor::Indexed(index as u8)),
+                rgb(hex),
+                "slot {index}"
+            );
+        }
+    }
+
+    #[test]
     fn bundled_catalog_has_unique_stable_names_and_exact_source_colors() {
         use super::{NamedTheme, catalog};
         use std::collections::HashSet;
         let mut ids = HashSet::new();
-        assert_eq!(NamedTheme::ALL.len(), 12);
+        assert_eq!(NamedTheme::ALL.len(), 13);
         for &theme in NamedTheme::ALL {
             assert!(ids.insert(theme.id()));
             assert_eq!(
@@ -610,8 +646,95 @@ mod tests {
     }
 
     #[test]
+    fn gentle_mapping_reuses_the_pinned_semantic_roles() {
+        let source: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../resources/themes/Gentleman-Cute.source.json"
+        ))
+        .unwrap();
+        let mapped: serde_json::Value =
+            serde_json::from_str(include_str!("../../../resources/themes/Gentle.json")).unwrap();
+        let mapping = [
+            ("black", "bgPanel"),
+            ("red", "error"),
+            ("green", "mint"),
+            ("yellow", "warning"),
+            ("blue", "powderBlue"),
+            ("purple", "accent"),
+            ("cyan", "sky"),
+            ("white", "pearl"),
+            ("brightBlack", "dim"),
+            ("brightRed", "error"),
+            ("brightGreen", "mint"),
+            ("brightYellow", "warning"),
+            ("brightBlue", "sky"),
+            ("brightPurple", "activePink"),
+            ("brightCyan", "sky"),
+            ("brightWhite", "text"),
+            ("background", "bg"),
+            ("foreground", "text"),
+            ("cursorColor", "activePink"),
+        ];
+        assert_eq!(source["name"], "Gentleman-Cute");
+        for (slot, role) in mapping {
+            assert_eq!(
+                mapped[slot], source["vars"][role],
+                "{slot} must reuse {role}"
+            );
+            assert!(mapped[slot].is_string());
+        }
+        for (color, role) in [
+            ("success", "mint"),
+            ("error", "error"),
+            ("warning", "warning"),
+        ] {
+            assert_eq!(source["colors"][color], role);
+        }
+    }
+
+    #[test]
+    fn gentle_source_and_license_match_the_provenance_pins() {
+        use sha2::{Digest, Sha256};
+        let provenance: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../resources/themes/Gentle.provenance.json"
+        ))
+        .unwrap();
+        let pins = [
+            (
+                "themes/Gentleman-Cute.json",
+                "Gentleman-Cute.source.json",
+                "b1bf705e210e813dc8a7973ff2df0aeff3611421",
+                "2f5da2b8fa21abf99dd0774e35c8369af4e57cca7bb2a3016870f756322d97a2",
+                include_bytes!("../../../resources/themes/Gentleman-Cute.source.json").as_slice(),
+            ),
+            (
+                "LICENSE",
+                "gentle-shell-LICENSE",
+                "b0a8e9b81083294360c69b4ec45d3d39a2b28197",
+                "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48",
+                include_bytes!("../../../resources/themes/gentle-shell-LICENSE").as_slice(),
+            ),
+        ];
+        assert_eq!(provenance["source"], "gentle-shell");
+        assert_eq!(provenance["files"].as_array().unwrap().len(), pins.len());
+        for (record, (path, bundled, blob, sha256, bytes)) in
+            provenance["files"].as_array().unwrap().iter().zip(pins)
+        {
+            assert_eq!(record["path"], path);
+            assert_eq!(record["bundled"], bundled);
+            assert_eq!(record["commit"], "31e6202291c755472c5ce37c80128d85d3cddbf9");
+            assert_eq!(record["blob"], blob);
+            assert_eq!(record["sha256"], sha256);
+            assert_eq!(format!("{:x}", Sha256::digest(bytes)), sha256, "{path}");
+        }
+    }
+
+    #[test]
     fn generated_palettes_match_pinned_sources() {
         let fixtures = [
+            (
+                NamedTheme::Gentle,
+                include_str!("../../../resources/themes/Gentle.json"),
+            ),
             (
                 NamedTheme::CatppuccinMocha,
                 include_str!("../../../resources/themes/Catppuccin Mocha.json"),

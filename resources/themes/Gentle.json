@@ -1,0 +1,22 @@
+{
+  "name": "Gentle",
+  "black": "#100A0F",
+  "red": "#FF718F",
+  "green": "#B4E7C7",
+  "yellow": "#F2B86D",
+  "blue": "#A9C7EE",
+  "purple": "#F095C8",
+  "cyan": "#C4DAF6",
+  "white": "#D2CBD0",
+  "brightBlack": "#76616B",
+  "brightRed": "#FF718F",
+  "brightGreen": "#B4E7C7",
+  "brightYellow": "#F2B86D",
+  "brightBlue": "#C4DAF6",
+  "brightPurple": "#FFB1DD",
+  "brightCyan": "#C4DAF6",
+  "brightWhite": "#F6EFF3",
+  "background": "#060407",
+  "foreground": "#F6EFF3",
+  "cursorColor": "#FFB1DD"
+}

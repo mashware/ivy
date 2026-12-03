@@ -1,0 +1,19 @@
+{
+  "source": "gentle-shell",
+  "files": [
+    {
+      "path": "themes/Gentleman-Cute.json",
+      "commit": "31e6202291c755472c5ce37c80128d85d3cddbf9",
+      "blob": "b1bf705e210e813dc8a7973ff2df0aeff3611421",
+      "sha256": "2f5da2b8fa21abf99dd0774e35c8369af4e57cca7bb2a3016870f756322d97a2",
+      "bundled": "Gentleman-Cute.source.json"
+    },
+    {
+      "path": "LICENSE",
+      "commit": "31e6202291c755472c5ce37c80128d85d3cddbf9",
+      "blob": "b0a8e9b81083294360c69b4ec45d3d39a2b28197",
+      "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48",
+      "bundled": "gentle-shell-LICENSE"
+    }
+  ]
+}

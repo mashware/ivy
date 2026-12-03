@@ -454,6 +454,14 @@ The bundled catalog contains the following themes:
 | `rose-pine` | Rose Pine | Dark |
 | `rose-pine-dawn` | Rose Pine Dawn | Light |
 | `rose-pine-moon` | Rose Pine Moon | Dark |
+| `gentle` | Gentle (Gentleman-Cute adaptation) | Dark |
+
+Choose **Gentle** in Settings or write `theme = gentle` for the dark Gentleman-Cute
+palette. This is a color choice only: it works with `gentle.enabled = false` and does
+not discover or launch Gentle. The pinned source, MIT license and explicit
+semantic-to-ANSI mapping are in [the bundled theme sources](../resources/themes/README.md#gentle-a-gentleman-cute-adaptation);
+Gentleman-Cute does not define an official ANSI palette. Ivy keeps its green app
+focus and derived panel surfaces rather than adopting the source's pink borders.
 
 Ivy Night is the default: Settings shows it as «Ivy Night (default)», which omits the theme line. Names
 ignore letter case. Each theme supplies all twenty-two colours. A colour you write yourself replaces

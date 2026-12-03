@@ -21,7 +21,7 @@ Gentle remains opt-in in Settings. Disabled means no discovery or launch and no 
 | Ordinary TUI ownership proof | done: #325 / PR #327 | |
 | Installed owning-panel adapter | done: #328 | Ordinary TUI ownership proof |
 | Separate conversation retirement | done: #324 (retirement delivery) | Installed owning-panel adapter |
-| Real Codex feature acceptance | pending | Usable ordinary-console journey |
+| Real Codex feature acceptance | done on Linux: #334 | Usable ordinary-console journey |
 
 ## Ordinary TUI ownership proof
 
@@ -45,11 +45,11 @@ Gentle remains opt-in in Settings. Disabled means no discovery or launch and no 
 - [x] Remove the rejected separate Gentle conversation and its redundant entry points after the ordinary-console path is usable.
 - [x] Preserve the existing review surface and the useful generic console and panel capabilities.
 
-This delivery removes the rejected standalone experience after #328; final real Codex feature acceptance remains pending below.
+This delivery removes the rejected standalone experience after #328; the subsequent real Codex feature acceptance is recorded below.
 
 ## Real Codex feature acceptance
 
-- [ ] Complete a real feature using the actual Codex account/client through the ordinary working console.
-- [ ] Record the end-to-end result and each observed client/platform combination, including unsupported combinations and their working console path.
+- [x] Complete a real feature using the actual Codex account through Gentle's ordinary working console. — done on Linux (#334)
+- [x] Record the end-to-end result and each observed client/platform combination, including unsupported combinations and their working console path. — [client evidence](gentle-client-matrix.md#real-codex-feature-acceptance)
 
-This final epic check is separate from the deterministic local-model adapter experiment. It does not authorize a release or account changes. Existing platform work continues in [#185](https://github.com/mashware/ivy/issues/185) and [#278](https://github.com/mashware/ivy/issues/278).
+Gentle Shell 5.1.0 / Pi 1.6.1 completed the Gentle color-theme feature with the existing Codex OAuth account through the `openai-codex` provider, using a real ordinary Ivy console on Linux X11/Xvfb. This is separate from the deterministic local-model adapter experiment and does not claim a standalone Codex CLI run, native macOS/Windows acceptance, a release or account changes. Existing platform work continues in [#185](https://github.com/mashware/ivy/issues/185) and [#278](https://github.com/mashware/ivy/issues/278).

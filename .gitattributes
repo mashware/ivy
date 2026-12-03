@@ -1,0 +1,3 @@
+# Preserve the upstream bytes used by the Gentle provenance pins.
+resources/themes/Gentleman-Cute.source.json -text
+resources/themes/gentle-shell-LICENSE -text
