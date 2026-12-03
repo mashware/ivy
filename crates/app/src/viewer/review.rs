@@ -772,7 +772,7 @@ mod tests {
             }
         }
         window.viewer.kind = super::super::load::Kind::Local;
-        window.viewer.path = project.clone();
+        window.viewer.path = project.to_string_lossy().into_owned();
         window.viewer.origin = Some(super::super::Source {
             pane: panes[0],
             label: "original console".into(),
