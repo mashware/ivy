@@ -1767,6 +1767,17 @@ mod tests {
     }
 
     #[test]
+    fn gentle_theme_works_without_the_gentle_integration() {
+        let (settings, warnings) = parsed("theme = GeNtLe\ngentle.enabled = false");
+        assert_eq!(warnings.total(), 0);
+        assert!(!settings.gentle_enabled);
+        assert_eq!(settings.theme.map(|theme| theme.id()), Some("gentle"));
+        let actual = settings.resolved_theme();
+        assert_eq!(actual.background(), Color32::from_rgb(0x06, 0x04, 0x07));
+        assert_eq!(actual.foreground(), Color32::from_rgb(0xf6, 0xef, 0xf3));
+    }
+
+    #[test]
     fn explicit_colors_override_the_named_theme_in_either_line_order() {
         for text in [
             "theme = tokyonight\ncolor.4 = #010203",
@@ -1790,39 +1801,75 @@ mod tests {
 
     #[test]
     fn overriding_named_blue_preserves_every_other_named_color() {
-        let base = crate::theme::NamedTheme::TokyoNight.theme();
-        for text in [
-            "theme = tokyonight\ncolor.4 = #010203",
-            "color.4 = #010203\ntheme = tokyonight",
+        for name in [
+            crate::theme::NamedTheme::TokyoNight,
+            crate::theme::NamedTheme::Gentle,
         ] {
-            let (settings, warnings) = parsed(text);
+            let base = name.theme();
+            for text in [
+                format!("theme = {}\ncolor.4 = #010203", name.id()),
+                format!("color.4 = #010203\ntheme = {}", name.id()),
+            ] {
+                let (settings, warnings) = parsed(&text);
+                assert_eq!(warnings.total(), 0);
+                let actual = settings.resolved_theme();
+                assert_eq!(
+                    actual.color(term_core::TermColor::Indexed(4)),
+                    Color32::from_rgb(1, 2, 3),
+                    "explicit blue was lost for {text:?}"
+                );
+                for index in (0..16).filter(|index| *index != 4) {
+                    assert_eq!(
+                        actual.color(term_core::TermColor::Indexed(index)),
+                        base.color(term_core::TermColor::Indexed(index)),
+                        "ANSI color {index} changed for {text:?}"
+                    );
+                }
+                for (slot, actual, expected) in [
+                    ("background", actual.background(), base.background()),
+                    ("foreground", actual.foreground(), base.foreground()),
+                    (
+                        "cursor",
+                        actual.color(term_core::TermColor::Cursor),
+                        base.color(term_core::TermColor::Cursor),
+                    ),
+                    ("divider", actual.divider(), base.divider()),
+                    ("focus", actual.focus(), base.focus()),
+                    ("panel", actual.panel_background(), base.panel_background()),
+                ] {
+                    assert_eq!(actual, expected, "{slot} changed for {text:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn gentle_preserves_explicit_surface_colors_in_either_line_order() {
+        let colors = "background = #010203\nforeground = #040506\ncursor = #070809\ndivider = #0a0b0c\nfocus = #0d0e0f\npanel = #101112";
+        for text in [
+            format!("theme = gentle\n{colors}"),
+            format!("{colors}\ntheme = gentle"),
+        ] {
+            let (settings, warnings) = parsed(&text);
             assert_eq!(warnings.total(), 0);
             let actual = settings.resolved_theme();
-            assert_eq!(
-                actual.color(term_core::TermColor::Indexed(4)),
-                Color32::from_rgb(1, 2, 3),
-                "explicit blue was lost for {text:?}"
-            );
-            for index in (0..16).filter(|index| *index != 4) {
+            for (color, [r, g, b]) in [
+                (actual.background(), [1, 2, 3]),
+                (actual.foreground(), [4, 5, 6]),
+                (actual.color(term_core::TermColor::Cursor), [7, 8, 9]),
+                (actual.divider(), [10, 11, 12]),
+                (actual.focus(), [13, 14, 15]),
+                (actual.panel_background(), [16, 17, 18]),
+            ] {
+                assert_eq!(color, Color32::from_rgb(r, g, b), "{text:?}");
+            }
+            for index in 0..16 {
                 assert_eq!(
                     actual.color(term_core::TermColor::Indexed(index)),
-                    base.color(term_core::TermColor::Indexed(index)),
-                    "ANSI color {index} changed for {text:?}"
+                    crate::theme::NamedTheme::Gentle
+                        .theme()
+                        .color(term_core::TermColor::Indexed(index)),
                 );
-            }
-            for (slot, actual, expected) in [
-                ("background", actual.background(), base.background()),
-                ("foreground", actual.foreground(), base.foreground()),
-                (
-                    "cursor",
-                    actual.color(term_core::TermColor::Cursor),
-                    base.color(term_core::TermColor::Cursor),
-                ),
-                ("divider", actual.divider(), base.divider()),
-                ("focus", actual.focus(), base.focus()),
-                ("panel", actual.panel_background(), base.panel_background()),
-            ] {
-                assert_eq!(actual, expected, "{slot} changed for {text:?}");
             }
         }
     }
@@ -1849,7 +1896,7 @@ mod tests {
         assert_eq!(warnings.total(), 2);
         assert_eq!(
             warnings.kept()[0].to_string(),
-            "line 2: 'unknown' is not a known theme; choose one of: ivy-night, ivy-day, tokyonight, gruvbox-dark, catppuccin-mocha, catppuccin-latte, nord, github-dark-default, github-light-default, rose-pine, rose-pine-dawn, rose-pine-moon"
+            "line 2: 'unknown' is not a known theme; choose one of: ivy-night, ivy-day, tokyonight, gruvbox-dark, catppuccin-mocha, catppuccin-latte, nord, github-dark-default, github-light-default, rose-pine, rose-pine-dawn, rose-pine-moon, gentle"
         );
         assert_eq!(
             warnings.kept()[1].to_string(),

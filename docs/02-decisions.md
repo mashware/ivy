@@ -8801,6 +8801,19 @@ D64's existing begin-pass boundary without restarting any console.
 | Clearing overrides on theme selection | A base selection must not silently erase personal colors (D59). |
 | Inferring save success from the notice text | Notices describe outcomes; the actual transaction result must decide whether Settings closes. |
 
+**Gentle adaptation — [#334](https://github.com/mashware/ivy/issues/334).** Add the dark
+`gentle` base from the pinned Gentleman-Cute semantic palette, with its source and MIT notice
+retained in [the theme resources](../resources/themes/README.md#gentle-a-gentleman-cute-adaptation).
+Reuse source colors through an explicit ANSI mapping, including repeated bright slots where
+upstream supplies no brighter counterpart. Keep the source `bg` as the console background:
+even absolute black cannot reach the 1.03:1 surface-separation threshold against it, so D94's
+existing near-black fallback leaves inactive tabs on chrome. This is not a text-contrast floor.
+D94's green focus, derived surfaces and text-readability floors remain;
+D59 overrides still win and Ivy Night remains default. The color choice does not enable Gentle.
+Discarded: inventing a cyan or brightened colors (not source colors), claiming official ANSI
+slots (the source is semantic), and changing the source background or shared tab policy to
+force surface separation where the existing near-black fallback already defines the outcome.
+
 ## D66 — Integrated, theme-derived window chrome and transient pane maximization
 
 **8 November 2026 — #326.** The user approved the interactive HTML prototype: one global titlebar carries split-right/down, new tab, search and the application menu; tabs sit below; each pane carries an explicit label, information-panel toggle, maximize/restore and close. This approval is the new signal superseding D64's exclusion of custom titlebars. (Amended 18 November 2026 by **D99**: each pane also carries split right and split down. Amended 18 November 2026 by **D61**, #120: search moved from the titlebar to each pane's header.)

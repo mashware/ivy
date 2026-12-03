@@ -75,6 +75,15 @@ pub(super) fn palette(theme: NamedTheme) -> Option<([u32; 16], u32, u32, u32)> {
             0xe0def4,
             0xe0def4,
         )),
+        NamedTheme::Gentle => Some((
+            [
+                0x100a0f, 0xff718f, 0xb4e7c7, 0xf2b86d, 0xa9c7ee, 0xf095c8, 0xc4daf6, 0xd2cbd0,
+                0x76616b, 0xff718f, 0xb4e7c7, 0xf2b86d, 0xc4daf6, 0xffb1dd, 0xc4daf6, 0xf6eff3,
+            ],
+            0x060407,
+            0xf6eff3,
+            0xffb1dd,
+        )),
         _ => None,
     }
 }
