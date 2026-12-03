@@ -1,6 +1,6 @@
 # Historical roadmap
 
-Archived when the [native agent workspace roadmap](05-roadmap.md) became the active plan. The entries below reflect the previous planning cycle.
+Archived when the [active roadmap](05-roadmap.md) replaced the previous planning cycle. The Gentle section also preserves bounded observations from the subsequently retired standalone direction.
 
 In order. **Every phase is worth having on its own even if the next one is abandoned** — that is the
 rule that decides what goes into each of them.
@@ -669,3 +669,33 @@ deep one, not one of scheduling:
 **What would make it go in.** That after using Phase 4 for a while something is still missing, and
 that something is concrete: queuing work that does not have a console yet, or chaining without a
 script. If what is missing can be solved by ordering Phase 4's list better, no board is needed.
+
+
+## Gentle standalone experiments (retired 3 December 2026)
+
+The separate Gentle conversation was rejected in [#324](https://github.com/mashware/ivy/issues/324): it removed useful interaction from the complete TUI rather than integrating that TUI with its existing Ivy information panel. D133 retains the historical reasons and discarded alternatives; D139 defines the supported ordinary-console adapter. Retirement removes the executable RPC experiments and their standalone study/validation documents. The observations below preserve useful evidence, not operational instructions or acceptance of the corrected product direction. The [current client matrix](gentle-client-matrix.md) separates ordinary-console evidence from remaining checks.
+
+### Historical feasibility and protocol observations
+
+The documentary study examined Ivy `bd89e654` and public Gentle interfaces; it ran no client or signed-in account. Gentle's desktop client demonstrated a private RPC child per session, while OSC 7501 activity could signal attention without carrying a complete interactive exchange. Neither bridge usage counters nor a capability name established entitlement, billing or a live source owner. The study selected a private session host rather than embedding Tower; that product direction was subsequently superseded.
+
+On Linux, two Gentle Shell 5.1.0 / Pi 1.6.1 processes accepted their own current selection IDs and rejected foreign, completed and prior-process IDs. Cancellation resolved the original question; dropping a process after sending a reply left delivery unknown. The UI callback omitted the structured helper ID known to the task runner, so nearby activity or a title could not safely identify a helper. Task-mode helpers could ask; background-mode dialogs were cancelled. These were process observations using deterministic fixtures, not proof that writing stdin established continuation. [Routing experiment #286](https://github.com/mashware/ivy/issues/286).
+
+The same installed versions showed that foreground abort could leave a delegated helper and its model stream running. Targeted cancellation settled the owning helper, a neighboring session rejected the foreign ID, and its own work completed independently. Stopping one background shell job left its neighbor running. A follow-up retained its original session ID and message history. In a separate Linux shutdown observation, TERM followed by group KILL after a 750 ms grace period ended the launcher, made the detached child's pidfd readable and closed its model stream while the neighboring session completed. Reaping a launcher alone could not prove that every helper exited. [Stop work #296](https://github.com/mashware/ivy/issues/296) · [Helpers #298](https://github.com/mashware/ivy/issues/298).
+
+### Dated runtime and desktop evidence
+
+| Date and environment | Observed result | Boundary |
+|---|---|---|
+| 28 November 2026, Ubuntu 26.04, Node 24.14.1; Gentle Shell 5.1.0 and 5.0.0 / Pi 1.6.1 | Two isolated clients emitted Unicode deltas, authoritative final text, todo activity and producer-issued numeric IDs; follow-up kept its session while its neighbor stayed unchanged | Deterministic loopback model, temporary profiles, no subscription account; 5.0.0 supported the exercised snapshots and was not a missing-capability witness |
+| 28 November 2026, Linux X11/Xvfb, Gentle 5.1.0 | Release desktop showed streaming, producer tasks, independent console input, same-session follow-up, user-close and child-loss states | Isolated virtual desktop and local model; no official-provider login or other OS |
+| 28 November 2026, two worktrees with spaces, Gentle 5.1.0 | Declared changes/diff returned the owning worktree and refused traversal; desktop question B received only B's reply while A retained its image and review position; A alone received previewed review feedback | Profiles outside worktrees: Gentle excluded HOME/broad user directories from change roots; opaque roots were not local paths. [Conversation PR #303](https://github.com/mashware/ivy/pull/303) · [Review PR #305](https://github.com/mashware/ivy/pull/305) |
+| 28 November 2026, production-frame fixtures | Receiver bytes established exact session routing, retained visible review position, changed comments surviving delayed acceptance and busy/closed destinations retaining feedback; a 640-delta, 2,621,440-byte flood produced visible clipping without losing background questions or independent console input | Python RPC fixtures established receiver/display behavior, not an installed-client desktop or performance result |
+| 29 November 2026, Linux X11/Xvfb, Gentle absent from desktop PATH/bundle | Ordinary launch showed a discovery error; the former native launch retained the request and a disconnected history | Failure reporting only |
+| 29 November 2026, Gentle Shell 4.0.0 / Pi 1.6.1 / Node 24.14.1 | Shell-only installation ran in the ordinary console but desktop discovery refused it; isolated bundle lookup completed a local-model turn and marked task/helper/change capabilities unavailable | Actual older installed client; no external provider |
+| 29 November 2026, official Claude Code 2.1.332 with optional Gentle AI 5.1.0 | Ordinary-console keyboard input received the response defined only in the temporary generated project configuration; a fresh shell produced an external file witness afterward | Existing first-party login reused; no fresh browser sign-in, ecosystem-wide validation or keyboard-only client-exit proof |
+| 30 November 2026, Linux X11/Xvfb, Gentle 5.1.0 / Pi 1.6.1 / Node 24.14.1 | Before discovery correction, shell startup found `~/.local/bin` but desktop actions did not; afterward both launch forms completed local-model turns in a project with spaces; disabled integration exposed neither action nor started a client | Fresh release binaries with retained source/hash evidence, private profiles; Node on desktop PATH; arbitrary prefixes, missing Node and provider authentication excluded. D131 retains the bounded discovery decision |
+
+The 29 November desktop artifact had SHA-256 `35ad8f110d1abb68dac149a0c7efe7dfb3523477d9be00029529232961f9ca79`, retained from the preceding delivery. Runtime/tests were unchanged between tested `148ad1e3` and delivered `32606cee`; reuse of that binary identified the observed artifact rather than establishing reproducible builds. The Gentle AI archive checksum matched its published checksum and its three setup checks passed. The project-only instruction mapped `Ivy native console witness` to `IVY_GENTLE_INTERACTIVE_OK`; the independent shell witness was `ordinary-console-after-official-ok`. No credentials or account identifiers were published. Ctrl-C twice did not exit the official client's vim-mode interface; its owned process was terminated separately.
+
+A read-only Claude Code 2.1.332 authentication check on 28 November reported existing first-party login. That metadata alone did not establish interactive use; the 29 November keyboard witness supplied the narrower interactive observation above. Native macOS/Windows desktop discovery, paths, lifecycle and official-client interaction were not exercised and were explicitly deferred on 29 November. Linux builds and deterministic fixtures do not establish another platform's desktop behavior. These standalone observations do not complete [#280](https://github.com/mashware/ivy/issues/280) or the real Codex account acceptance remaining in #324.

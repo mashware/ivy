@@ -2,7 +2,7 @@
 
 [Tracking epic #324](https://github.com/mashware/ivy/issues/324) · [Previous roadmap, archived](05-roadmap-historical.md)
 
-The full Gentle Shell TUI is the working surface. Its originating Ivy console shows producer-declared state in its existing information panel. The separate native conversation direction from [#280](https://github.com/mashware/ivy/issues/280) is superseded; its shipped code remains until the retirement delivery below. Historical runtime evidence remains available in the [feasibility study](gentle-workspace-study.md) and [client matrix](gentle-client-matrix.md).
+The full Gentle Shell TUI is the working surface. Its originating Ivy console shows producer-declared state in its existing information panel. The separate native conversation direction from [#280](https://github.com/mashware/ivy/issues/280) is superseded; its shipped code remains until the retirement delivery below. Historical runtime evidence remains available in the [historical experiments](05-roadmap-historical.md#gentle-standalone-experiments-retired-3-december-2026) and [client matrix](gentle-client-matrix.md).
 
 # Part I — What each phase delivers
 
