@@ -128,8 +128,6 @@ pub(super) fn comments(review: &mut Review, ui: &mut egui::Ui) {
         }
         if add {
             let draft = review.draft.take().unwrap();
-            review.next_comment_id += 1;
-            review.comment_ids.push(review.next_comment_id);
             review.comments.push(Comment {
                 location: draft.location,
                 text: draft.text,
@@ -156,9 +154,6 @@ pub(super) fn comments(review: &mut Review, ui: &mut egui::Ui) {
     }
     if let Some(index) = remove {
         review.comments.remove(index);
-        if index < review.comment_ids.len() {
-            review.comment_ids.remove(index);
-        }
         review.preview = false;
     }
 }

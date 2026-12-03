@@ -152,7 +152,6 @@ pub fn run() -> eframe::Result {
             Ok(Box::new(window))
         }),
     );
-    chrome::gentle_task::shutdown();
     result
 }
 

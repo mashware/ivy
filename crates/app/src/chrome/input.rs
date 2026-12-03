@@ -10,7 +10,6 @@ pub(super) fn claim(
     tabs: Option<Rect>,
     menu_rect: Rect,
     maximized: bool,
-    task_owned: bool,
 ) -> bool {
     let ctx = ui.ctx().clone();
     let row = geometry.row;
@@ -46,7 +45,6 @@ pub(super) fn claim(
         && ui.is_enabled()
         && !maximized
         && !window.settings_editor.is_open()
-        && !task_owned
         && let Some(edge) = edge
         && ctx.input(|i| i.pointer.primary_pressed())
     {
@@ -59,8 +57,7 @@ pub(super) fn claim(
     {
         window.chrome.menu = false;
     }
-    let chrome_owned = task_owned
-        || window.chrome.dialogs_block_input(&ctx)
+    let chrome_owned = window.chrome.dialogs_block_input(&ctx)
         || window.usage.blocks(&ctx)
         || menu_owned
         || ((over || edge.is_some()) && gesture && !summary_captured)
