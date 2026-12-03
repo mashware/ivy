@@ -7,27 +7,33 @@ status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-28T22:02:03.246Z'
-updated_at: '2026-11-28T22:02:03.246Z'
-last_verified: '2026-11-28T22:02:03.246Z'
+updated_at: '2026-12-03T10:51:38Z'
+last_verified: '2026-12-03T10:51:38Z'
 file_paths:
-  - crates/app/src/chrome/gentle_task/transport/process/owned.rs
-  - crates/app/src/chrome/gentle_task/transport/process/windows.rs
-  - crates/app/src/chrome/gentle_task/transport/process.rs
+- docs/05-roadmap-historical.md
 symbols: []
-content_hashes: {}
+content_hashes:
+  docs/05-roadmap-historical.md: sha256:a158785f0251ff880f23fa685a016b73758aff2839f0f624aa98ec00838e4c11
 tags:
-  - testing
-  - review
+- testing
+- review
 feature_id: feat_term-core_nx0g1r
 ---
- ## What it does
+
+## Scope after retirement
+
+Reusable cross-platform extraction lesson from the standalone process graph retired on 3 December 2026 under #324. PR #303 and the former Windows failure below are historical evidence; no unrelated current Windows module is substituted.
+
+Historical provenance: docs/05-roadmap-historical.md#gentle-standalone-experiments-retired-3-december-2026.
+
+ ## Historical lesson and evidence
 
 Moving a helper can pass every Linux test while a Windows-only sibling retains
 its old module path. Native Windows CI in PR 303 failed E0425 before tests ran.
 Audit cfg-disabled callers after extraction and check both the explicit sibling
 path and pub(super) visibility; platform-specific compilation is the witness.
 
-## Where it lives
+## Former implementation (historical)
 
 crates/app/src/chrome/gentle_task/transport/process/owned.rs,
 crates/app/src/chrome/gentle_task/transport/process/windows.rs,

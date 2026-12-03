@@ -7,27 +7,26 @@ status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-12-01T20:08:49.062Z'
-updated_at: '2026-12-02T19:55:14.345Z'
-last_verified: '2026-12-02T19:55:14.345Z'
+updated_at: '2026-12-03T10:51:38Z'
+last_verified: '2026-12-03T10:51:38Z'
 file_paths:
-  - crates/app/src/chrome/gentle.rs
-  - crates/app/src/chrome/gentle_task/transport/process.rs
-  - resources/agent-integrations/gentle/fixture.ts
-  - resources/agent-integrations/gentle/transport.test.ts
+- crates/app/src/chrome/gentle.rs
+- resources/agent-integrations/gentle/fixture.ts
+- resources/agent-integrations/gentle/transport.test.ts
+- docs/05-roadmap-historical.md
 symbols:
-  - command
-  - run
+- command
 content_hashes:
   crates/app/src/chrome/gentle.rs: sha256:d50f5fd899f26fcbd432a8484c2e81176b459d19e4a486dc4aa9c662aad14a75
-  crates/app/src/chrome/gentle_task/transport/process.rs: sha256:9cd2714b5c21050419a2432b7fd8fd4b228de605a0d99c478f52124682ff1b7a
   resources/agent-integrations/gentle/fixture.ts: sha256:aafe0aa3b5f03a91791fd5159c6aa3775825ba1e58982e1e499a6b92be258837
   resources/agent-integrations/gentle/transport.test.ts: sha256:ce744b640399dcc92d281dc69411ea4ca3c3bc6f4bb1d378600ee00e005f13f2
+  docs/05-roadmap-historical.md: sha256:a158785f0251ff880f23fa685a016b73758aff2839f0f624aa98ec00838e4c11
 tags:
-  - gentle
-  - node
-  - volta
-  - runtime
-  - testing
+- gentle
+- node
+- volta
+- runtime
+- testing
 feature_id: feat_term-core_nx0g1r
 ---
 
@@ -39,4 +38,8 @@ A portable /usr/bin/env node fixture may invoke Volta's dispatcher, which forks 
 
 ## Where it lives
 
-Original runtime evidence: crates/app/src/chrome/gentle.rs and crates/app/src/chrome/gentle_task/transport/process.rs; actual Volta version/execPath controls and repaired native RPC task/helper/continuation with process snapshots and Node absent from desktop PATH. Exact-child fixture evidence from #328: resources/agent-integrations/gentle/fixture.ts and transport.test.ts. This is fixture/process-identity knowledge, not a claim that every external helper override avoids PATH.
+Current runtime construction: crates/app/src/chrome/gentle.rs — command preserves the selected interpreter's invocation identity under D131. Current exact-child fixture evidence from #328: resources/agent-integrations/gentle/fixture.ts and transport.test.ts preserve real runtime identity through quoted exec and observe exit through actual pipes.
+
+Historical runtime evidence included the removed crates/app/src/chrome/gentle_task/transport/process.rs: actual Volta version/execPath controls and repaired RPC task/helper/continuation with process snapshots and Node absent from desktop PATH. That consumer was retired under #324 on 3 December 2026. This is fixture/process-identity knowledge, not a claim that every external helper override avoids PATH.
+
+Historical provenance: docs/05-roadmap-historical.md#gentle-standalone-experiments-retired-3-december-2026.
