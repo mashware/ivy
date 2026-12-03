@@ -10,7 +10,6 @@ mod input;
 mod layout;
 mod milestones;
 mod model;
-mod native;
 mod observation;
 pub(crate) mod plans;
 pub(crate) mod probe;
@@ -20,12 +19,6 @@ mod view;
 
 use eframe::egui;
 use std::time::Instant;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum Destination {
-    Console(usize),
-    Gentle(u64),
-}
 
 pub(crate) struct State {
     pub(crate) plans: plans::Store,
@@ -45,8 +38,6 @@ pub(crate) struct State {
     ordinal: usize,
     original: Option<usize>,
     activate: Option<usize>,
-    native_activate: Option<Destination>,
-    native_entries: Vec<crate::chrome::gentle_task::BoardEntry>,
     /// The cards of the last painting in reading order, with where each sat in the grid.
     order: Vec<layout::Slot>,
     scroll_selected: bool,
@@ -87,8 +78,6 @@ impl Default for State {
             ordinal: 0,
             original: None,
             activate: None,
-            native_activate: None,
-            native_entries: Vec::new(),
             order: Vec::new(),
             scroll_selected: false,
             blocked_frame: None,
@@ -228,9 +217,7 @@ pub(crate) fn paint(window: &mut crate::Window, ui: &mut egui::Ui, area: egui::R
     if let Some(delay) = window.board.branches.next_refresh(Instant::now()) {
         ui.ctx().request_repaint_after(delay);
     }
-    window.board.native_entries = crate::chrome::gentle_task::board_entries(window);
     let mut sections = model::sections(window, std::time::SystemTime::now());
-    native::enrich(window, &mut sections);
     let plan_started = Instant::now();
     roadmap::refresh_files(window, ui.ctx());
     roadmap::enrich(window, &mut sections, std::time::SystemTime::now());
@@ -249,17 +236,6 @@ pub(crate) fn paint(window: &mut crate::Window, ui: &mut egui::Ui, area: egui::R
                 let signal = signals.get(&entry.pane).copied();
                 observation::classify(entry.snapshot.document.as_deref(), signal, wall).rank()
             })
-            .chain(
-                window
-                    .board
-                    .native_entries
-                    .iter()
-                    .filter(|entry| {
-                        entry.project.as_ref().map(|project| &project.key) == section.key.as_ref()
-                            && !entry.questions.is_empty()
-                    })
-                    .map(|_| observation::Column::Wait.rank()),
-            )
             .min()
             .unwrap_or(observation::Column::Idle.rank());
         (
@@ -286,18 +262,9 @@ pub(crate) fn paint(window: &mut crate::Window, ui: &mut egui::Ui, area: egui::R
         // Projects with a console: a roadmap-only project is a row in «By milestone» alone.
         projects: sections
             .iter()
-            .filter(|s| {
-                matches!(s.kind, model::Kind::Repository { .. })
-                    && (!s.entries.is_empty() || native::has(window, &s.key))
-            })
+            .filter(|s| matches!(s.kind, model::Kind::Repository { .. }) && !s.entries.is_empty())
             .count(),
-        claiming: claiming
-            + window
-                .board
-                .native_entries
-                .iter()
-                .filter(|entry| !entry.questions.is_empty())
-                .count(),
+        claiming,
     };
     if window.board.arrangement == filter::Arrangement::ByState {
         filter::apply(&mut sections, &window.board.filter, |entry| {
@@ -305,7 +272,6 @@ pub(crate) fn paint(window: &mut crate::Window, ui: &mut egui::Ui, area: egui::R
             observation::classify(entry.snapshot.document.as_deref(), signal, wall)
         });
     }
-    native::enrich(window, &mut sections);
     let panes: Vec<usize> = sections
         .iter()
         .flat_map(|s| &s.entries)
@@ -331,22 +297,10 @@ pub(crate) fn paint(window: &mut crate::Window, ui: &mut egui::Ui, area: egui::R
         .take()
         .filter(|target| window.board.order.iter().any(|slot| slot.pane == *target))
     {
-        activate_destination(window, ui.ctx(), Destination::Console(target));
-    }
-    if let Some(target) = window.board.native_activate.take() {
-        activate_destination(window, ui.ctx(), target);
+        activate(window, ui.ctx(), target);
     }
     window.board.timing.record_work(started.elapsed());
     window.timed_separately += window.board.timing.take_cost();
-}
-
-fn activate_destination(window: &mut crate::Window, ctx: &egui::Context, target: Destination) {
-    match target {
-        Destination::Console(pane) => activate(window, ctx, pane),
-        Destination::Gentle(session) => {
-            crate::chrome::gentle_task::open_conversation(window, session, ctx)
-        }
-    }
 }
 
 pub(crate) fn activate(window: &mut crate::Window, ctx: &egui::Context, target: usize) {

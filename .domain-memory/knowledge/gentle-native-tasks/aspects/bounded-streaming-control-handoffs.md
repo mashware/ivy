@@ -7,21 +7,27 @@ status: active
 superseded_by: null
 confidence: 80
 created_at: '2026-11-28T22:00:26.526Z'
-updated_at: '2026-11-28T22:00:26.526Z'
-last_verified: '2026-11-28T22:00:26.526Z'
+updated_at: '2026-12-03T10:51:38Z'
+last_verified: '2026-12-03T10:51:38Z'
 file_paths:
-  - crates/app/src/chrome/gentle_task/transport.rs
-  - crates/app/src/chrome/gentle_task/transport/wire.rs
-  - crates/app/src/chrome/gentle_task/transport/process.rs
+- docs/05-roadmap-historical.md
 symbols: []
-content_hashes: {}
+content_hashes:
+  docs/05-roadmap-historical.md: sha256:a158785f0251ff880f23fa685a016b73758aff2839f0f624aa98ec00838e4c11
 tags:
-  - gentle
-  - streaming
-  - backpressure
+- gentle
+- streaming
+- backpressure
 feature_id: feat_gentle-native-tasks_1hj07x
 ---
- ## What it does
+
+## Scope after retirement
+
+Reusable concurrency lesson from the standalone RPC transcript graph, retired on 3 December 2026 under #324. The two handoffs and their saturation evidence below are historical; they do not assert that the current installed adapter has those queues or bounds.
+
+Historical provenance: docs/05-roadmap-historical.md#gentle-standalone-experiments-retired-3-december-2026.
+
+ ## Historical lesson and evidence
 
 A display stream that bypasses only the supervisor-to-GUI queue can still block
 control traffic at the reader-to-supervisor queue. Coalesce display updates
@@ -29,7 +35,7 @@ before both bounded handoffs; a second blocking display queue merely moves the
 stall. Saturate each boundary and test shutdown independently, because a
 successful ordinary stream does not prove control remains live.
 
-## Where it lives
+## Former implementation (historical)
 
 crates/app/src/chrome/gentle_task/transport.rs, transport/wire.rs and
 transport/process.rs.

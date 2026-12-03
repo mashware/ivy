@@ -12725,7 +12725,7 @@ Direct account access is unnecessary for local history.
 
 ## D131 — Gentle appears when its user enables the integration
 
-**Decision.** A fresh profile offers Gentle in Preferences. Enabling it makes an explicit session launch available. Ivy starts the client when the user chooses that action. The user's own client owns authentication and agent execution. Session-specific views appear only when their session has content to show.
+**Decision.** A fresh profile offers Gentle in Preferences. Enabling it makes an explicit session launch available. Ivy starts the client when the user chooses that action. The user's own client owns authentication and agent execution. The existing console panel shows the enabled adapter's producer-declared state.
 
 **Reason.** Ivy hosts ordinary shells and several independent agent clients. A user who never works with Gentle should spend neither screen space nor startup work on it. Choosing to expose a launcher and choosing to start an agent are two distinct actions.
 
@@ -12742,8 +12742,9 @@ lookup behavior.
 
 Discarded executing shell startup files to learn paths, rewriting the child environment,
 and searching arbitrary custom prefixes: those expand execution and installation policy
-beyond the reproduced directory omission. A successful version check is not proof of native
-RPC readiness; acceptance also exercises a real client task with isolated configuration.
+beyond the reproduced directory omission. A successful version check is not proof of a
+working integration; acceptance also exercises the installed client with isolated configuration.
+The original native RPC launch observations are historical evidence under D133.
 
 **Linux interpreter amendment (1 December 2026, #319).** Finding the selected npm launcher
 does not find its interpreter: a real Gentle Shell 5.1.0 launcher declaring exactly
@@ -12753,7 +12754,8 @@ an absolute executable `node`: first the existing absolute `PATH` directories, t
 `HOME/.local/bin`, then absolute `VOLTA_HOME/bin`, or absolute `HOME/.volta/bin` when no
 absolute Volta root is declared. Preserve the original Node invocation path, including the
 `node` name of a Volta shim, and pass the selected Gentle script as a literal argument.
-Both ordinary and native RPC launches keep their selected project and remaining arguments.
+Ordinary launches keep their selected project and remaining arguments. The same behavior
+was also exercised by the native RPC launcher before its retirement under D133.
 Missing Node produces a launch failure; an unknown script form or native executable retains
 its direct invocation. No runtime is probed, installed or upgraded, and compatibility remains
 the selected client's and runtime's responsibility. The verified Node 24.14.1 client completed
@@ -12785,10 +12787,14 @@ separate native conversation as the working surface: it removes useful interacti
 the complete Gentle TUI and does not provide the requested integration. Ordinary Gentle
 consoles and their existing Ivy information panels are the delivery target under D139.
 The native-session clauses below record the earlier direction and its measured protocol
-constraints. Their exclusive implementation is scheduled for a separate removal delivery;
-it is not a prerequisite for the console-owned adapter.
+constraints. **Retired, 3 December 2026 (#324):** the separate launcher, conversation, process
+owner, Board destination, review wrapper and executable RPC prototypes are removed. Keeping
+them hidden would preserve the rejected lifecycle; building a replacement console workflow
+would expand this retirement beyond the existing TUI and panel. The historical decisions
+below describe unavailable controls, not current usage instructions. D139 governs the
+ordinary-console integration; real-account and native-platform acceptance remain separate.
 
-**Decision.** Offer an initial prompt through **New Gentle task** when the integration is enabled. Keep **New Gentle session** for interactive console use. The task runs in the selected project's directory in its own Gentle process. Use that process and the exact dialog ID to answer or cancel. A pending question may announce itself during another project's review. Opening it is an explicit action. Preserve the file, hunk and reading position throughout.
+**Historical decision.** Offer an initial prompt through **New Gentle task** when the integration is enabled. Keep **New Gentle session** for interactive console use. The task runs in the selected project's directory in its own Gentle process. Use that process and the exact dialog ID to answer or cancel. A pending question may announce itself during another project's review. Opening it is an explicit action. Preserve the file, hunk and reading position throughout.
 
 **Reason.** In the two-process experiment, identically worded questions belonged to different live processes. A reply written to the process had no receipt for helper continuation. Name the project and session; show an uncertain outcome when delivery cannot be established. Let the installed client own authentication.
 
@@ -12796,7 +12802,7 @@ it is not a prerequisite for the console-owned adapter.
 
 ### Stopping work while keeping the conversation (#296)
 
-**Decision.** Stop the current assignment within its owning Gentle session. Keep the client and conversation available for the next prompt. Match cancellation and status to the selected session and to each producer-issued work ID. Show unresolved work when an installed client cannot verify its outcome. Closing the session remains a separate action.
+**Historical decision.** Stop the current assignment within its owning Gentle session. Keep the client and conversation available for the next prompt. Match cancellation and status to the selected session and to each producer-issued work ID. Show unresolved work when an installed client cannot verify its outcome. Closing the session remains a separate action.
 
 **Reason.** With two Gentle Shell 5.1.0 sessions, aborting the foreground turn could leave a background helper running. The owner later reported that helper cancelled after a targeted request. A second session rejected the foreign helper ID and completed its own work. The user chose to preserve the conversation after a stop.
 
@@ -12804,7 +12810,7 @@ it is not a prerequisite for the console-owned adapter.
 
 ### Listing helpers by their owning session (#298)
 
-**Decision.** Display the bounded helper list reported by the installed Gentle client within its native session. Use the producer's helper ID, name and declared state. Keep the last snapshot visible with an unavailable or disconnected indication when a current observation fails. Empty lists contribute no helper controls.
+**Historical decision.** Display the bounded helper list reported by the installed Gentle client within its native session. Use the producer's helper ID, name and declared state. Keep the last snapshot visible with an unavailable or disconnected indication when a current observation fails. Empty lists contribute no helper controls.
 
 **Reason.** Different sessions can launch helpers with the same name. Only their private connection and producer-issued IDs establish ownership. Gentle 5.1.0 exposes a bounded list and owner-driven updates. A disappearing entry can have fallen outside that view.
 
@@ -12812,7 +12818,7 @@ it is not a prerequisite for the console-owned adapter.
 
 ### A native Gentle conversation beside ordinary consoles (#280)
 
-**Decision.** Keep a readable, nonmodal conversation for each explicitly started native task. User messages, streamed assistant text, authoritative final text and declared tool activity belong to that session. Keep question and stop controls with their existing owner. Read optional producer tasks and activity only after the installed client advertises the snapshot method; failed observations retain last-known values with an unavailable indication. Closing the view hides it; closing the session ends the client while retaining its in-memory history until explicit discard. Restarting Ivy does not reopen it.
+**Historical decision.** Keep a readable, nonmodal conversation for each explicitly started native task. User messages, streamed assistant text, authoritative final text and declared tool activity belong to that session. Keep question and stop controls with their existing owner. Read optional producer tasks and activity only after the installed client advertises the snapshot method; failed observations retain last-known values with an unavailable indication. Closing the view hides it; closing the session ends the client while retaining its in-memory history until explicit discard. Restarting Ivy does not reopen it.
 
 **Reason.** The private process already owns a continuing conversation, but a completed prompt otherwise leaves no native transcript to read. Both existing control handoffs have bounded queues. Display deltas must be folded before those queues, with bounded retained text, visible clipping and fair frame delivery, so text cannot occupy every question/receipt slot. A saturated semantic queue ends the connection explicitly through an independent terminal slot. A prompt receipt establishes acceptance, while the producer's settled event establishes the end of a turn. Optional snapshot support does not establish that the session's feed owner exists.
 
@@ -12820,7 +12826,7 @@ it is not a prerequisite for the console-owned adapter.
 
 ### Cross-project review destinations (#280)
 
-**Decision.** Board uses distinct console and native-session destinations. Project grouping keeps the common repository identity separate from each session's exact launch worktree. A native review retains its source snapshot, file, hunk and reading position when focus changes. Documents and images open only from explicitly chosen local paths; runtime change roots remain opaque and are used only with their owner's declared changes/diff methods. Feedback is previewed, sent only to its ready owning session, and retained through busy, closed or uncertain outcomes. A submission ID, exact text, draft version and comment IDs bind asynchronous acceptance to only what was submitted. Restarting Ivy does not reopen the session or review.
+**Historical decision.** Board uses distinct console and native-session destinations. Project grouping keeps the common repository identity separate from each session's exact launch worktree. A native review retains its source snapshot, file, hunk and reading position when focus changes. Documents and images open only from explicitly chosen local paths; runtime change roots remain opaque and are used only with their owner's declared changes/diff methods. Feedback is previewed, sent only to its ready owning session, and retained through busy, closed or uncertain outcomes. A submission ID, exact text, draft version and comment IDs bind asynchronous acceptance to only what was submitted. Restarting Ivy does not reopen the session or review.
 
 **Reason.** Console review sends through a PTY and clears on a queue write, while a native prompt is accepted asynchronously. A Gentle change root is an opaque session handle; its diff identifies HEAD at read time without a commit hash. These boundaries require separate feedback acceptance and explicit source identity.
 
@@ -13161,5 +13167,6 @@ an update already queued for application. A daemon or another state store, becau
 session already owns this information. A cached heartbeat or source-mtime timeout, because
 neither proves a live observer. A generic revoke-by-source API, because source names do not
 identify a connection. A transport retry loop, because an uncertain attach cannot safely replay
-a consumed grant. Native macOS/Windows acceptance and removal of the earlier exclusive UI
-remain separately evidenced epic work; this decision does not claim either has been delivered.
+a consumed grant. The earlier exclusive UI is retired under D133. Real Codex account
+acceptance and native macOS/Windows acceptance remain separately evidenced epic work;
+retirement does not establish either outcome or authorize a release.

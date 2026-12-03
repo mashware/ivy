@@ -219,34 +219,6 @@ const MODULES: &[(&str, &str)] = &[
         include_str!("../src/usage/chip/cost/tests.rs"),
     ),
     (
-        "app/src/board/native.rs",
-        include_str!("../src/board/native.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/projection.rs",
-        include_str!("../src/chrome/gentle_task/projection.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/review.rs",
-        include_str!("../src/chrome/gentle_task/review.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/transport/changes.rs",
-        include_str!("../src/chrome/gentle_task/transport/changes.rs"),
-    ),
-    (
-        "app/src/viewer/native.rs",
-        include_str!("../src/viewer/native.rs"),
-    ),
-    (
-        "app/src/viewer/native/ui.rs",
-        include_str!("../src/viewer/native/ui.rs"),
-    ),
-    (
-        "app/src/viewer/native/local.rs",
-        include_str!("../src/viewer/native/local.rs"),
-    ),
-    (
         "app/src/usage/quota_broker.rs",
         include_str!("../src/usage/quota_broker.rs"),
     ),
@@ -787,62 +759,6 @@ const MODULES: &[(&str, &str)] = &[
         include_str!("../src/project_view/tests.rs"),
     ),
     (
-        "app/src/chrome/gentle_task/transport.rs",
-        include_str!("../src/chrome/gentle_task/transport.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/transport/process.rs",
-        include_str!("../src/chrome/gentle_task/transport/process.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/transport/wire.rs",
-        include_str!("../src/chrome/gentle_task/transport/wire.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/transport/conversation.rs",
-        include_str!("../../app/src/chrome/gentle_task/transport/conversation.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/transport/terminal.rs",
-        include_str!("../../app/src/chrome/gentle_task/transport/terminal.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/conversation_view.rs",
-        include_str!("../../app/src/chrome/gentle_task/conversation_view.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/conversation_view/tests.rs",
-        include_str!("../../app/src/chrome/gentle_task/conversation_view/tests.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/transport/snapshot.rs",
-        include_str!("../../app/src/chrome/gentle_task/transport/snapshot.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/transport/process/owned.rs",
-        include_str!("../../app/src/chrome/gentle_task/transport/process/owned.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/transport/helpers.rs",
-        include_str!("../src/chrome/gentle_task/transport/helpers.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/transport/wire/stop.rs",
-        include_str!("../src/chrome/gentle_task/transport/wire/stop.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/view.rs",
-        include_str!("../src/chrome/gentle_task/view.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task.rs",
-        include_str!("../src/chrome/gentle_task.rs"),
-    ),
-    (
-        "app/src/chrome/gentle_task/transport/process/windows.rs",
-        include_str!("../src/chrome/gentle_task/transport/process/windows.rs"),
-    ),
-    (
         "app/src/chrome/gentle.rs",
         include_str!("../src/chrome/gentle.rs"),
     ),
@@ -942,10 +858,6 @@ const MODULES: &[(&str, &str)] = &[
     (
         "app/src/viewer/focus.rs",
         include_str!("../src/viewer/focus.rs"),
-    ),
-    (
-        "app/src/viewer/load/native.rs",
-        include_str!("../src/viewer/load/native.rs"),
     ),
     (
         "app/src/viewer/load.rs",

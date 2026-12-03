@@ -35,7 +35,6 @@ pub(crate) struct Chrome {
     menu_scroll: f32,
     menu_selected: Option<usize>,
     guide: connection::Guide,
-    gentle_task: gentle_task::GentleTasks,
     updates: updates::Dialog,
     held: bool,
     summary_held: bool,
@@ -50,9 +49,6 @@ pub(crate) struct Chrome {
     frames: usize,
     view_visible: usize,
     view_hidden: usize,
-    native_poll: Duration,
-    native_view: Duration,
-    native_passes: usize,
 }
 
 impl Chrome {
@@ -80,7 +76,7 @@ impl Chrome {
         self.enabled
     }
     pub(crate) fn dialogs_block_input(&self, ctx: &egui::Context) -> bool {
-        self.hides_tools(ctx) || self.gentle_task.blocks(ctx)
+        self.hides_tools(ctx)
     }
     pub(crate) fn hides_tools(&self, ctx: &egui::Context) -> bool {
         self.guide.blocked(ctx) || self.updates.blocked(ctx)
@@ -120,11 +116,6 @@ impl Chrome {
             to,
             "integrated chrome: enabled={}, frames={}, total={:?}",
             self.enabled, self.frames, self.total
-        )?;
-        writeln!(
-            to,
-            "native Gentle: passes={}, poll={:?}, view={:?} (included in integrated chrome; subtracted once)",
-            self.native_passes, self.native_poll, self.native_view
         )
     }
 }
@@ -134,7 +125,6 @@ pub(crate) use crate::opening::chrome_viewport as viewport;
 mod branding;
 mod connection;
 mod gentle;
-pub(crate) mod gentle_task;
 mod input;
 mod menu;
 pub(crate) mod strip;
@@ -152,7 +142,6 @@ enum Action {
     SplitDown,
     Search,
     Gentle,
-    GentleTask,
     Connect,
     Updates(bool),
     Menu,
@@ -271,18 +260,6 @@ pub(crate) fn before_keys(window: &mut Window, ui: &mut egui::Ui, metrics: &Cell
     let started = Instant::now();
     let ctx = ui.ctx().clone();
     let area = ui.max_rect();
-    let native = window.chrome.gentle_task.has_native_work();
-    let native_started = native.then(Instant::now);
-    gentle_task::poll(window, &ctx);
-    if let Some(started) = native_started {
-        window.chrome.native_poll += started.elapsed();
-        window.chrome.native_passes += 1;
-    }
-    let native_started = native.then(Instant::now);
-    let task_owned = gentle_task::before_keys(window, ui);
-    if let Some(started) = native_started {
-        window.chrome.native_view += started.elapsed();
-    }
     let geometry = strip(window, area);
     let row = geometry.row;
     let roles = crate::ui::style::roles(&ctx, &window.theme);
@@ -383,7 +360,7 @@ pub(crate) fn before_keys(window: &mut Window, ui: &mut egui::Ui, metrics: &Cell
         let response = ui.interact(rect, ui.id().with(id), Sense::click_and_drag());
         if response.double_clicked() {
             action = Some(Action::Maximize);
-        } else if response.drag_started() && !task_owned {
+        } else if response.drag_started() {
             ctx.send_viewport_cmd(ViewportCommand::StartDrag);
             // The desktop may keep the release; transfer egui's tracking too (D66).
             ctx.stop_dragging();
@@ -394,7 +371,7 @@ pub(crate) fn before_keys(window: &mut Window, ui: &mut egui::Ui, metrics: &Cell
         || window.pane_view.is_modal()
         || window.usage.blocks(&ctx)
         || window.chrome.dialogs_block_input(&ctx);
-    if task_owned || modal_owned {
+    if modal_owned {
         action = None;
         window.chrome.menu = false;
     }
@@ -417,9 +394,7 @@ pub(crate) fn before_keys(window: &mut Window, ui: &mut egui::Ui, metrics: &Cell
     if geometry.chip.is_some() {
         chip_cost += summarizing.elapsed();
     }
-    let owned = input::claim(
-        window, ui, &geometry, tabs, menu_rect, maximized, task_owned,
-    );
+    let owned = input::claim(window, ui, &geometry, tabs, menu_rect, maximized);
     let elapsed = started.elapsed();
     window.chrome.record_work(elapsed.saturating_sub(chip_cost));
     if geometry.chip.is_some() {
@@ -453,7 +428,6 @@ pub(crate) fn before_keys(window: &mut Window, ui: &mut egui::Ui, metrics: &Cell
                     | Action::Updates(_)
                     | Action::Search
                     | Action::Gentle
-                    | Action::GentleTask
             )
         );
     if board_handoff {
@@ -464,7 +438,6 @@ pub(crate) fn before_keys(window: &mut Window, ui: &mut egui::Ui, metrics: &Cell
         action,
         Some(
             Action::Search
-                | Action::GentleTask
                 | Action::Minimize
                 | Action::Maximize
                 | Action::Close
@@ -496,7 +469,6 @@ pub(crate) fn before_keys(window: &mut Window, ui: &mut egui::Ui, metrics: &Cell
         }
         Some(Action::Connect) => connection::open(window, &ctx, board_handoff),
         Some(Action::Gentle) => gentle::open(window, &ctx),
-        Some(Action::GentleTask) => gentle_task::start(window, &ctx),
         Some(Action::Updates(check)) => updates::open(window, &ctx, check, board_handoff),
         Some(Action::Menu) => window.chrome.menu = !window.chrome.menu,
         Some(Action::Preferences) => {
@@ -571,20 +543,16 @@ pub(crate) fn after_panels(window: &mut Window, ui: &mut egui::Ui, area: Rect) {
 mod tests {
     use super::*;
     #[test]
-    fn native_subspans_are_named_without_a_second_subtraction() {
-        let mut chrome = Chrome {
-            native_poll: Duration::from_micros(2),
-            native_view: Duration::from_micros(3),
-            native_passes: 1,
-            ..Default::default()
-        };
+    fn integrated_work_is_reported_and_taken_once() {
+        let mut chrome = Chrome::default();
         chrome.enable();
         chrome.record_work(Duration::from_micros(11));
+        chrome.close_frame();
         let mut report = Vec::new();
         chrome.publish(&mut report).unwrap();
         let report = String::from_utf8(report).unwrap();
         assert!(
-            report.contains("native Gentle: passes=1, poll=2µs, view=3µs"),
+            report.contains("integrated chrome: enabled=true, frames=1, total=11µs"),
             "{report}"
         );
         assert_eq!(chrome.take_cost(), Duration::from_micros(11));

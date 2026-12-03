@@ -41,7 +41,6 @@ pub(super) fn show(
             false,
         ),
         ("Connect agents", Action::Connect, None, true),
-        ("New Gentle task…", Action::GentleTask, None, false),
         ("New Gentle session", Action::Gentle, None, false),
         (
             "Search console",
@@ -273,7 +272,7 @@ pub(super) fn show(
 }
 
 fn available(action: Action, gentle_enabled: bool) -> bool {
-    !matches!(action, Action::Gentle | Action::GentleTask) || gentle_enabled
+    !matches!(action, Action::Gentle) || gentle_enabled
 }
 
 #[cfg(test)]
@@ -311,7 +310,7 @@ mod tests {
             output.drop_without_applying_deltas();
             assert!(preferences_visible, "the menu must actually be open");
             assert_eq!(gentle_visible, enabled);
-            assert_eq!(native_task_visible, enabled);
+            assert!(!native_task_visible, "standalone tasks are retired");
         }
     }
 }

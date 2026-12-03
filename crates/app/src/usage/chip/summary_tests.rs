@@ -476,19 +476,19 @@ crate::windows_unix_omission!(
 );
 
 crate::windows_unix_omission!(
-    gentle_composer_takes_over_an_open_summary_without_leaking_its_draft,
+    preferences_modal_takes_over_an_open_summary_without_leaking_input,
     "unix-only: uses stty raw mode and cat to witness independent console input"
 );
 
 #[cfg(unix)]
 #[test]
-fn gentle_composer_takes_over_an_open_summary_without_leaking_its_draft() {
+fn preferences_modal_takes_over_an_open_summary_without_leaking_input() {
     use std::time::Duration;
     use term_core::received::Received;
 
     let received = [
-        Received::new("chip-gentle-first"),
-        Received::new("chip-gentle-second"),
+        Received::new("chip-preferences-first"),
+        Received::new("chip-preferences-second"),
     ];
     let scripts = received
         .each_ref()
@@ -499,7 +499,8 @@ fn gentle_composer_takes_over_an_open_summary_without_leaking_its_draft() {
     }
     window.chrome.enable();
     window.headers = window.headers.integrated(true);
-    window.gentle_enabled = true;
+    window.settings_editor =
+        crate::settings::editor::Editor::resolved(crate::settings::Entry::Normal, None);
     let ctx = egui::Context::default();
     let area = area(1600.0);
     ready(&mut window, &ctx, area, codex());
@@ -520,16 +521,18 @@ fn gentle_composer_takes_over_an_open_summary_without_leaking_its_draft() {
     );
     assert_eq!(received[1].wait_for(6, Duration::from_secs(5)), b"BEFORE");
 
-    crate::chrome::gentle_task::start(&mut window, &ctx);
+    window.settings_editor.open_from_chrome();
     for _ in 0..2 {
         painted(&mut window, &ctx, area, vec![]);
     }
     let shapes = painted(&mut window, &ctx, area, vec![]);
     let labels = super::bar_tests::texts(&shapes);
-    assert!(labels.iter().any(|text| text == "Start task"), "{labels:?}");
+    for expected in ["Appearance", "Save changes"] {
+        assert!(labels.iter().any(|text| text == expected), "{labels:?}");
+    }
     assert!(
         !labels.iter().any(|text| text == "Open AI usage"),
-        "the summary remained painted over the Gentle composer: {labels:?}"
+        "the summary remained painted over Preferences: {labels:?}"
     );
     assert!(crate::usage::chip_summary(&window.usage).is_none());
     assert_eq!(window.active().focus, focused);
@@ -578,11 +581,6 @@ fn gentle_composer_takes_over_an_open_summary_without_leaking_its_draft() {
             egui::Event::Text(" RELEASE".into()),
         ],
     );
-    let draft = super::bar_tests::texts(&painted(&mut window, &ctx, area, vec![]));
-    assert!(
-        draft.iter().any(|text| text == "PRIVATE PASTED RELEASE"),
-        "the Gentle draft did not retain combined pointer/keyboard input: {draft:?}"
-    );
     painted(
         &mut window,
         &ctx,
@@ -607,7 +605,7 @@ fn gentle_composer_takes_over_an_open_summary_without_leaking_its_draft() {
     assert!(
         !super::bar_tests::texts(&resumed)
             .iter()
-            .any(|text| text == "Start task")
+            .any(|text| text == "Save changes")
     );
     assert_eq!(window.active().focus, focused);
     for pane in window.active_mut().panes_mut() {
@@ -617,7 +615,7 @@ fn gentle_composer_takes_over_an_open_summary_without_leaking_its_draft() {
         assert_eq!(
             input.wait_for(expected.len(), Duration::from_secs(5)),
             expected,
-            "composer input reached a console or changed the return target"
+            "Preferences input reached a console or changed the return target"
         );
     }
 }

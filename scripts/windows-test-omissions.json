@@ -1,31 +1,6 @@
 [
   {
     "binary": "app/app:lib",
-    "name": "chrome::gentle_task::conversation_view::tests::native_review_sends_only_to_its_owner_with_delayed_receipt",
-    "reason": "unix-only: drives executable Python shebang clients and private process pipes"
-  },
-  {
-    "binary": "app/app:lib",
-    "name": "chrome::gentle_task::conversation_view::tests::native_transcript_composer_and_neighbor_console_own_their_input_under_flood",
-    "reason": "unix-only: drives executable Python shebang clients and a POSIX PTY receiver"
-  },
-  {
-    "binary": "app/app:lib",
-    "name": "chrome::gentle_task::tests::reviewer_answers_the_background_session_at_the_same_visible_diff_line",
-    "reason": "unix-only: uses executable shebang fixtures and POSIX shell commands for a terminal directory witness"
-  },
-  {
-    "binary": "app/app:lib",
-    "name": "chrome::gentle_task::transport::tests::separate_rpc_children_receive_only_their_own_choice",
-    "reason": "unix-only: directly launches an executable Python shebang fixture using private pipes"
-  },
-  {
-    "binary": "app/app:lib",
-    "name": "tests::integrated_chrome::tests::gentle_task_composer_owns_its_draft_and_returns_input_to_the_same_console",
-    "reason": "unix-only: uses POSIX shell commands or Unix PTY input fixtures"
-  },
-  {
-    "binary": "app/app:lib",
     "name": "shell_integration::tests::git_bash_routes_the_native_launcher_instead_of_the_extensionless_npm_shim",
     "reason": "unix-only: exercises the MSYS lookup branch using executable POSIX shell fixtures"
   },
@@ -2315,7 +2290,7 @@
   },
   {
     "binary": "app/app:lib",
-    "name": "usage::chip::summary_tests::gentle_composer_takes_over_an_open_summary_without_leaking_its_draft",
+    "name": "usage::chip::summary_tests::preferences_modal_takes_over_an_open_summary_without_leaking_input",
     "reason": "unix-only: uses stty raw mode and cat to witness independent console input"
   },
   {
